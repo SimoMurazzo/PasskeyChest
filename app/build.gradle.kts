@@ -1,0 +1,80 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "app.passkeychest"
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+
+    defaultConfig {
+        applicationId = "app.passkeychest"
+        // Android 14 is the first release with third-party credential providers in the
+        // framework (no Google Play Services needed on the provider side).
+        minSdk = 34
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    // Optional release signing, driven by environment variables (used by CI when secrets exist).
+    val ksFile = System.getenv("SIGNING_KEYSTORE_FILE")
+    signingConfigs {
+        if (ksFile != null) {
+            create("release") {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (ksFile != null) signingConfig = signingConfigs.getByName("release")
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/versions/**", "META-INF/*.kotlin_module", "META-INF/LICENSE*", "META-INF/NOTICE*")
+    }
+
+    dependenciesInfo {
+        // No Google-signed dependency metadata blob in the APK.
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.credentials)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.bouncycastle.prov)
+    implementation(libs.cbor)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
+}

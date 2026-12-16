@@ -1,0 +1,157 @@
+package app.passkeychest
+
+import app.passkeychest.backup.BackupCodec
+import app.passkeychest.backup.BackupPasskey
+import app.passkeychest.backup.normalizePassphrase
+import app.passkeychest.crypto.PasskeyAlgorithm
+import app.passkeychest.crypto.PasskeyKeys
+import app.passkeychest.util.B64
+import app.passkeychest.webauthn.WebAuthn
+import com.upokecenter.cbor.CBORObject
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.signers.MLDSASigner
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.AEADBadTagException
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+class WebAuthnTest {
+
+    private val createJson = """
+        {"rp":{"id":"webauthn.io","name":"webauthn.io"},
+         "user":{"id":"dXNlcjE","name":"alice","displayName":"Alice"},
+         "challenge":"Y2hhbGxlbmdl",
+         "pubKeyCredParams":[{"type":"public-key","alg":-257},{"type":"public-key","alg":-49},{"type":"public-key","alg":-7}],
+         "excludeCredentials":[{"type":"public-key","id":"AAEC"}],
+         "extensions":{"credProps":true,"prf":{"eval":{"first":"AQID"}}}}
+    """.trimIndent()
+
+    @Test fun parsesCreateAndChoosesFirstSupportedAlgorithm() {
+        val o = WebAuthn.parseCreate(createJson)
+        assertEquals("webauthn.io", o.rpId)
+        assertArrayEquals("user1".toByteArray(), o.userId)
+        assertEquals(PasskeyAlgorithm.ML_DSA_65, WebAuthn.chooseAlgorithm(o.algorithms))
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(emptyList()))
+        // ML-DSA wins even when listed last; then ES256 over Ed25519; Ed25519 only as a fallback.
+        assertEquals(PasskeyAlgorithm.ML_DSA_87, WebAuthn.chooseAlgorithm(listOf(-8, -7, -50, -48)))
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-8, -7, -257)))
+        assertEquals(PasskeyAlgorithm.EDDSA, WebAuthn.chooseAlgorithm(listOf(-257, -8)))
+        assertEquals(null, WebAuthn.chooseAlgorithm(listOf(-257)))
+        assertTrue(o.prfRequested && o.credPropsRequested)
+        assertArrayEquals(byteArrayOf(0, 1, 2), o.excludeCredentials.single())
+    }
+
+    @Test fun rpIdOriginRules() {
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("webauthn.io", "https://webauthn.io"))
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("example.com", "https://login.example.com"))
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("example.com", "https://badexample.com"))
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("example.com", "http://example.com"))
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("com", "https://example.com"))
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("localhost", "http://localhost:8080"))
+    }
+
+    @Test fun prfMatchesSpecDefinition() {
+        val key = ByteArray(32) { it.toByte() }
+        val input = "hello".toByteArray()
+        val salt = MessageDigest.getInstance("SHA-256").digest("WebAuthn PRF".toByteArray() + byteArrayOf(0) + input)
+        val expected = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(salt)
+        assertArrayEquals(expected, WebAuthn.prf(key, input))
+    }
+
+    @Test fun es256RegistrationAndAssertionVerify() {
+        val key = PasskeyKeys.generate(PasskeyAlgorithm.ES256)
+        val credId = ByteArray(32) { 7 }
+        val authData = WebAuthn.registrationAuthData("webauthn.io", credId, key.coseKey, backupEligible = true)
+        // Flags: UP | UV | BE | BS | AT.
+        assertEquals(0x5d, authData[32].toInt() and 0xff)
+        assertArrayEquals(ByteArray(16), authData.copyOfRange(37, 53))
+        assertEquals(0x45, WebAuthn.registrationAuthData("webauthn.io", credId, key.coseKey, false)[32].toInt() and 0xff)
+        val att = CBORObject.DecodeFromBytes(WebAuthn.attestationObjectNone(authData))
+        assertEquals("none", att["fmt"].AsString())
+        assertArrayEquals(authData, att["authData"].GetByteString())
+        val cose = CBORObject.DecodeFromBytes(authData.copyOfRange(37 + 16 + 2 + 32, authData.size))
+        assertEquals(-7, cose[CBORObject.FromObject(3)].AsInt32())
+
+        val assertion = WebAuthn.assertionAuthData("webauthn.io", backupEligible = true)
+        assertEquals(0x1d, assertion[32].toInt() and 0xff)
+        assertEquals(0x05, WebAuthn.assertionAuthData("webauthn.io", false)[32].toInt() and 0xff)
+        val cdh = WebAuthn.sha256("cd".toByteArray())
+        val sig = PasskeyKeys.sign(PasskeyAlgorithm.ES256, key.privateKey, assertion + cdh)
+        val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key.spki))
+        assertTrue(Signature.getInstance("SHA256withECDSA").run { initVerify(pub); update(assertion + cdh); verify(sig) })
+    }
+
+    @Test fun mlDsaSignaturesVerifyAgainstCoseKey() {
+        for (alg in listOf(PasskeyAlgorithm.ML_DSA_44, PasskeyAlgorithm.ML_DSA_65, PasskeyAlgorithm.ML_DSA_87)) {
+            val key = PasskeyKeys.generate(alg)
+            assertEquals(32, key.privateKey.size)
+            val cose = CBORObject.DecodeFromBytes(key.coseKey)
+            assertEquals(7, cose[CBORObject.FromObject(1)].AsInt32())
+            assertEquals(alg.cose, cose[CBORObject.FromObject(3)].AsInt32())
+            val pub = MLDSAPublicKeyParameters(alg.mldsa!!, cose[CBORObject.FromObject(-1)].GetByteString())
+            val msg = "authData||hash".toByteArray()
+            val sig = PasskeyKeys.sign(alg, key.privateKey, msg)
+            assertTrue(MLDSASigner().run { init(false, pub); update(msg, 0, msg.size); verifySignature(sig) })
+        }
+    }
+
+    @Test fun ed25519SignaturesVerifyAgainstCoseKey() {
+        for (alg in listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519)) {
+            val key = PasskeyKeys.generate(alg)
+            val cose = CBORObject.DecodeFromBytes(key.coseKey)
+            assertEquals(1, cose[CBORObject.FromObject(1)].AsInt32()) // OKP
+            assertEquals(alg.cose, cose[CBORObject.FromObject(3)].AsInt32())
+            assertEquals(6, cose[CBORObject.FromObject(-1)].AsInt32()) // Ed25519
+            val pub = Ed25519PublicKeyParameters(cose[CBORObject.FromObject(-2)].GetByteString(), 0)
+            val msg = "authData||hash".toByteArray()
+            val sig = PasskeyKeys.sign(alg, key.privateKey, msg)
+            assertEquals(64, sig.size)
+            assertTrue(Ed25519Signer().run { init(false, pub); update(msg, 0, msg.size); verifySignature(sig) })
+            // SPKI must be the standard Ed25519 encoding (OID 1.3.101.112).
+            assertEquals("1.3.101.112", SubjectPublicKeyInfo.getInstance(key.spki).algorithm.algorithm.id)
+        }
+    }
+
+    @Test fun assertionResponseCarriesPrfForCredential() {
+        val get = WebAuthn.parseGet("""{"rpId":"webauthn.io","challenge":"Y2g","allowCredentials":[],
+            "extensions":{"prf":{"eval":{"first":"AQ"},"evalByCredential":{"BwcH":{"first":"Ag","second":"Aw"}}}}}""")
+        val prfKey = ByteArray(32) { 1 }
+        val json = JSONObject(WebAuthn.assertionResponse(byteArrayOf(7, 7, 7), "{}".toByteArray(), ByteArray(37), ByteArray(8),
+            byteArrayOf(9), get.prfFor("BwcH"), prfKey))
+        val results = json.getJSONObject("clientExtensionResults").getJSONObject("prf").getJSONObject("results")
+        assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(2))), results.getString("first"))
+        assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(3))), results.getString("second"))
+        assertArrayEquals(byteArrayOf(1), get.prfFor("other")!!.first)
+    }
+
+    @Test fun backupRoundTripAndTamperDetection() {
+        val p = BackupPasskey(byteArrayOf(1, 2), "webauthn.io", null, byteArrayOf(3), "alice", null,
+            PasskeyAlgorithm.ML_DSA_44, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 })
+        val pw = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
+        val file = BackupCodec.encrypt(listOf(p), pw)
+        val back = BackupCodec.decrypt(file, "  Alpha  bravo charlie delta echo foxtrot golf hotel india JULIET ").single()
+        assertArrayEquals(p.privateKey, back.privateKey)
+        assertEquals(PasskeyAlgorithm.ML_DSA_44, back.alg)
+        assertEquals(pw, normalizePassphrase(pw.uppercase()))
+        assertThrowsBadTag { BackupCodec.decrypt(file, "wrong $pw") }
+        // Changing a header field (bound as AAD) must break decryption.
+        val tampered = JSONObject(String(file)).apply { getJSONObject("kdf").put("iterations", 4) }.toString().toByteArray()
+        assertThrowsBadTag { BackupCodec.decrypt(tampered, pw) }
+    }
+
+    private fun assertThrowsBadTag(block: () -> Unit) {
+        try { block(); throw AssertionError("expected AEADBadTagException") } catch (_: AEADBadTagException) {}
+    }
+}

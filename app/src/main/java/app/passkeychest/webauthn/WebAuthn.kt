@@ -1,0 +1,282 @@
+package app.passkeychest.webauthn
+
+import app.passkeychest.crypto.Cbor
+import app.passkeychest.crypto.PasskeyAlgorithm
+import app.passkeychest.util.B64
+import com.upokecenter.cbor.CBORObject
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/** Inputs of the WebAuthn PRF extension for one credential. */
+class PrfInputs(val first: ByteArray, val second: ByteArray?)
+
+class CreateOptions(
+    val rpId: String?,
+    val rpName: String?,
+    val userId: ByteArray,
+    val userName: String,
+    val userDisplayName: String?,
+    val challenge: String,
+    val algorithms: List<Int>,
+    val excludeCredentials: List<ByteArray>,
+    val prfRequested: Boolean,
+    val prfEval: PrfInputs?,
+    val credPropsRequested: Boolean,
+)
+
+class GetOptions(
+    val rpId: String?,
+    val challenge: String,
+    val allowCredentials: List<ByteArray>,
+    val prfEval: PrfInputs?,
+    val prfEvalByCredential: Map<String, PrfInputs>,
+) {
+    fun prfFor(credentialIdB64: String): PrfInputs? = prfEvalByCredential[credentialIdB64] ?: prfEval
+}
+
+/**
+ * The WebAuthn "client + authenticator" work a credential provider does on Android: parse the
+ * JSON request, build authenticator data, attestation object, client data and response JSON.
+ * CBOR is produced by PeterO CBOR in CTAP2 canonical form; hashing/HMAC use the platform JCA.
+ */
+object WebAuthn {
+    private const val FLAG_UP = 0x01
+    private const val FLAG_UV = 0x04
+    // Backup Eligible: the key can leave the device (manual encrypted export).
+    private const val FLAG_BE = 0x08
+    // Backup State: set together with BE, as synced passkey providers do, so responses don't stand
+    // out. (Backups are manual exports; BE without BS would be a rare, identifying combination.)
+    private const val FLAG_BS = 0x10
+    private const val FLAG_AT = 0x40
+
+    /**
+     * All-zero AAGUID: the WebAuthn value for "authenticator not identified", shared by many
+     * authenticators, so relying parties cannot single out this app.
+     */
+    val AAGUID = ByteArray(16)
+
+    val TRANSPORTS = listOf("internal", "hybrid")
+
+    // ---------------- Request parsing ----------------
+
+    fun parseCreate(json: String): CreateOptions {
+        val o = JSONObject(json)
+        val rp = o.getJSONObject("rp")
+        val user = o.getJSONObject("user")
+        val ext = o.optJSONObject("extensions")
+        val prf = ext?.optJSONObject("prf")
+        return CreateOptions(
+            rpId = rp.optNonEmpty("id"),
+            rpName = rp.optNonEmpty("name"),
+            userId = B64.decode(user.getString("id")),
+            userName = user.optNonEmpty("name") ?: "",
+            userDisplayName = user.optNonEmpty("displayName"),
+            challenge = normalizeB64(o.getString("challenge")),
+            algorithms = o.optJSONArray("pubKeyCredParams").objects()
+                .filter { it.optString("type") == "public-key" }
+                .map { it.getInt("alg") },
+            excludeCredentials = credentialIds(o.optJSONArray("excludeCredentials")),
+            prfRequested = prf != null,
+            prfEval = prf?.optJSONObject("eval")?.let(::prfInputs),
+            credPropsRequested = ext?.optBoolean("credProps") == true,
+        )
+    }
+
+    fun parseGet(json: String): GetOptions {
+        val o = JSONObject(json)
+        val prf = o.optJSONObject("extensions")?.optJSONObject("prf")
+        val byCred = prf?.optJSONObject("evalByCredential")
+        return GetOptions(
+            rpId = o.optNonEmpty("rpId"),
+            challenge = normalizeB64(o.getString("challenge")),
+            allowCredentials = credentialIds(o.optJSONArray("allowCredentials")),
+            prfEval = prf?.optJSONObject("eval")?.let(::prfInputs),
+            prfEvalByCredential = byCred?.keys()?.asSequence()
+                ?.associate { normalizeB64(it) to prfInputs(byCred.getJSONObject(it)) } ?: emptyMap(),
+        )
+    }
+
+    /**
+     * Algorithm choice, among those the relying party offers:
+     * 1. ML-DSA (post-quantum), in the relying party's order, whenever offered;
+     * 2. otherwise ES256, what mainstream passkey providers use, so the choice doesn't stand out;
+     * 3. otherwise the first other supported algorithm (Ed25519).
+     * An empty list means "ES256 or RS256" per the spec, and we choose ES256.
+     */
+    fun chooseAlgorithm(requested: List<Int>): PasskeyAlgorithm? {
+        if (requested.isEmpty()) return PasskeyAlgorithm.ES256
+        val supported = requested.mapNotNull(PasskeyAlgorithm::fromCose)
+        return supported.firstOrNull { it.mldsa != null }
+            ?: supported.firstOrNull { it == PasskeyAlgorithm.ES256 }
+            ?: supported.firstOrNull()
+    }
+
+    // ---------------- Origins ----------------
+
+    /** Checks the WebAuthn rule that the RP ID is the origin's host or a registrable suffix of it. */
+    fun rpIdMatchesWebOrigin(rpId: String, origin: String): Boolean {
+        val uri = runCatching { URI(origin) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val id = rpId.lowercase()
+        val secure = uri.scheme == "https" || (uri.scheme == "http" && host == "localhost")
+        if (!secure || id.isEmpty() || id.startsWith(".")) return false
+        // Reject bare TLD-like IDs; browsers already enforce the public suffix list.
+        if (!id.contains('.') && id != "localhost") return false
+        return host == id || host.endsWith(".$id")
+    }
+
+    fun hostOf(origin: String): String? = runCatching { URI(origin).host?.lowercase() }.getOrNull()
+
+    fun apkKeyHashOrigin(signingCert: ByteArray): String =
+        "android:apk-key-hash:" + B64.encode(sha256(signingCert))
+
+    // ---------------- Authenticator data ----------------
+
+    fun registrationAuthData(rpId: String, credentialId: ByteArray, coseKey: ByteArray, backupEligible: Boolean): ByteArray =
+        ByteBuffer.allocate(32 + 1 + 4 + 16 + 2 + credentialId.size + coseKey.size)
+            .put(sha256(rpId.toByteArray()))
+            .put((FLAG_UP or FLAG_UV or FLAG_AT or be(backupEligible)).toByte())
+            .putInt(0) // signature counter: not used by multi-device-style passkeys
+            .put(AAGUID)
+            .putShort(credentialId.size.toShort())
+            .put(credentialId)
+            .put(coseKey)
+            .array()
+
+    fun assertionAuthData(rpId: String, backupEligible: Boolean): ByteArray =
+        ByteBuffer.allocate(37)
+            .put(sha256(rpId.toByteArray()))
+            .put((FLAG_UP or FLAG_UV or be(backupEligible)).toByte())
+            .putInt(0)
+            .array()
+
+    private fun be(eligible: Boolean) = if (eligible) FLAG_BE or FLAG_BS else 0
+
+    fun attestationObjectNone(authData: ByteArray): ByteArray = Cbor.encode(
+        CBORObject.NewMap()
+            .Add("fmt", "none")
+            .Add("attStmt", CBORObject.NewMap())
+            .Add("authData", authData),
+    )
+
+    // ---------------- Client data ----------------
+
+    fun clientDataJson(type: String, challenge: String, origin: String, androidPackageName: String?): ByteArray =
+        JSONObject()
+            .put("type", type)
+            .put("challenge", challenge)
+            .put("origin", origin)
+            .put("crossOrigin", false)
+            .apply { androidPackageName?.let { put("androidPackageName", it) } }
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+
+    // ---------------- PRF ----------------
+
+    /**
+     * WebAuthn PRF evaluated the way CTAP2 hmac-secret does it:
+     * HMAC-SHA-256(credentialPrfKey, SHA-256("WebAuthn PRF" || 0x00 || input)).
+     */
+    fun prf(prfKey: ByteArray, input: ByteArray): ByteArray {
+        val salt = MessageDigest.getInstance("SHA-256").run {
+            update("WebAuthn PRF".toByteArray(Charsets.US_ASCII))
+            update(0)
+            digest(input)
+        }
+        return Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(prfKey, "HmacSHA256"))
+            doFinal(salt)
+        }
+    }
+
+    private fun prfResults(prfKey: ByteArray, inputs: PrfInputs) = JSONObject()
+        .put("first", B64.encode(prf(prfKey, inputs.first)))
+        .apply { inputs.second?.let { put("second", B64.encode(prf(prfKey, it))) } }
+
+    // ---------------- Responses ----------------
+
+    fun registrationResponse(
+        options: CreateOptions,
+        credentialId: ByteArray,
+        clientDataJson: ByteArray,
+        authData: ByteArray,
+        spki: ByteArray,
+        alg: PasskeyAlgorithm,
+        prfKey: ByteArray,
+    ): String {
+        val ext = JSONObject()
+        if (options.credPropsRequested) ext.put("credProps", JSONObject().put("rk", true))
+        if (options.prfRequested) {
+            ext.put("prf", JSONObject().put("enabled", true).apply {
+                options.prfEval?.let { put("results", prfResults(prfKey, it)) }
+            })
+        }
+        val id = B64.encode(credentialId)
+        return JSONObject()
+            .put("id", id)
+            .put("rawId", id)
+            .put("type", "public-key")
+            .put("authenticatorAttachment", "platform")
+            .put("response", JSONObject()
+                .put("clientDataJSON", B64.encode(clientDataJson))
+                .put("attestationObject", B64.encode(attestationObjectNone(authData)))
+                .put("authenticatorData", B64.encode(authData))
+                .put("transports", JSONArray(TRANSPORTS))
+                .put("publicKey", B64.encode(spki))
+                .put("publicKeyAlgorithm", alg.cose))
+            .put("clientExtensionResults", ext)
+            .toString()
+    }
+
+    fun assertionResponse(
+        credentialId: ByteArray,
+        clientDataJson: ByteArray,
+        authData: ByteArray,
+        signature: ByteArray,
+        userHandle: ByteArray,
+        prf: PrfInputs?,
+        prfKey: ByteArray,
+    ): String {
+        val ext = JSONObject()
+        if (prf != null) ext.put("prf", JSONObject().put("results", prfResults(prfKey, prf)))
+        val id = B64.encode(credentialId)
+        return JSONObject()
+            .put("id", id)
+            .put("rawId", id)
+            .put("type", "public-key")
+            .put("authenticatorAttachment", "platform")
+            .put("response", JSONObject()
+                .put("clientDataJSON", B64.encode(clientDataJson))
+                .put("authenticatorData", B64.encode(authData))
+                .put("signature", B64.encode(signature))
+                .put("userHandle", B64.encode(userHandle)))
+            .put("clientExtensionResults", ext)
+            .toString()
+    }
+
+    // ---------------- Helpers ----------------
+
+    fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
+
+    private fun normalizeB64(s: String) = B64.encode(B64.decode(s))
+
+    private fun prfInputs(o: JSONObject) = PrfInputs(
+        B64.decode(o.getString("first")),
+        o.optNonEmpty("second")?.let(B64::decode),
+    )
+
+    private fun credentialIds(a: JSONArray?) = a.objects()
+        .filter { it.optString("type", "public-key") == "public-key" }
+        .map { B64.decode(it.getString("id")) }
+
+    private fun JSONArray?.objects(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+    private fun JSONObject.optNonEmpty(key: String): String? =
+        if (has(key) && !isNull(key)) getString(key).takeIf { it.isNotEmpty() } else null
+}

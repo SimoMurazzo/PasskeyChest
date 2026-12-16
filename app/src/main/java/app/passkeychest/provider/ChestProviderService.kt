@@ -1,0 +1,136 @@
+package app.passkeychest.provider
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.CancellationSignal
+import android.os.OutcomeReceiver
+import android.util.Log
+import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.CreateCredentialUnknownException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.provider.BeginCreateCredentialRequest
+import androidx.credentials.provider.BeginCreateCredentialResponse
+import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
+import androidx.credentials.provider.BeginGetCredentialRequest
+import androidx.credentials.provider.BeginGetCredentialResponse
+import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
+import androidx.credentials.provider.CreateEntry
+import androidx.credentials.provider.CredentialEntry
+import androidx.credentials.provider.CredentialProviderService
+import androidx.credentials.provider.ProviderClearCredentialStateRequest
+import androidx.credentials.provider.PublicKeyCredentialEntry
+import app.passkeychest.R
+import app.passkeychest.vault.Vault
+import app.passkeychest.webauthn.WebAuthn
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Entry point the Android Credential Manager framework binds to (Android 14+, no Play Services
+ * needed). The "begin" calls run without UI, so they only read metadata; all secret operations
+ * happen in [ProviderActivity] after the user authenticates.
+ */
+class ChestProviderService : CredentialProviderService() {
+
+    override fun onBeginCreateCredentialRequest(
+        request: BeginCreateCredentialRequest,
+        cancellationSignal: CancellationSignal,
+        callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>,
+    ) {
+        if (request !is BeginCreatePublicKeyCredentialRequest) {
+            callback.onError(CreateCredentialUnknownException("Only passkeys are supported"))
+            return
+        }
+        val count = runCatching { Vault.get(this).passkeys().size }.getOrDefault(0)
+        val entry = CreateEntry.Builder(getString(R.string.app_name), pendingIntent(ProviderActivity.ACTION_CREATE, null))
+            .setDescription("Passkey stored in this device's secure element")
+            .setPublicKeyCredentialCount(count)
+            .build()
+        callback.onResult(BeginCreateCredentialResponse.Builder().addCreateEntry(entry).build())
+    }
+
+    override fun onBeginGetCredentialRequest(
+        request: BeginGetCredentialRequest,
+        cancellationSignal: CancellationSignal,
+        callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>,
+    ) {
+        // Off the main thread: native-app callers need a network check (Digital Asset Links).
+        val job = scope.launch {
+            val response = runCatching { listEntries(request) }
+                .onFailure { Log.w(TAG, "Listing failed", it) }
+                .getOrElse { BeginGetCredentialResponse.Builder().build() }
+            if (isActive) callback.onResult(response)
+        }
+        cancellationSignal.setOnCancelListener { job.cancel() }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun listEntries(request: BeginGetCredentialRequest): BeginGetCredentialResponse {
+        val entries = mutableListOf<CredentialEntry>()
+        // Metadata is unreadable while the device is locked; then we simply offer nothing.
+        val all = runCatching { Vault.get(this).passkeys() }
+            .onFailure { Log.w(TAG, "Vault unavailable", it) }
+            .getOrDefault(emptyList())
+        // Same caller checks as the signing step, so a phishing page or app can't even make another
+        // site's passkeys appear in the picker: browsers must be privileged and the RP ID must
+        // match their origin; apps must be listed in the site's Digital Asset Links file.
+        // Unknown callers get nothing.
+        val caller = request.callingAppInfo?.let { info -> runCatching { PrivilegedApps.resolve(this, info) }.getOrNull() }
+        for (option in request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()) {
+            if (caller == null) break
+            val opts = runCatching { WebAuthn.parseGet(option.requestJson) }.getOrNull() ?: continue
+            val rpId = opts.rpId ?: WebAuthn.hostOf(caller.origin) ?: continue
+            if (!caller.mayUse(rpId)) continue
+            all.filter { p ->
+                p.rpId == rpId && (opts.allowCredentials.isEmpty() || opts.allowCredentials.any { it.contentEquals(p.credentialId) })
+            }.forEach { p ->
+                entries += PublicKeyCredentialEntry.Builder(
+                    this, p.userName.ifEmpty { p.userDisplayName ?: rpId },
+                    pendingIntent(ProviderActivity.ACTION_GET, p.idB64), option,
+                )
+                    .setDisplayName(p.label ?: p.userDisplayName)
+                    .apply { p.lastUsedAt?.let { setLastUsedTime(Instant.ofEpochMilli(it)) } }
+                    .build()
+            }
+        }
+        return BeginGetCredentialResponse.Builder().setCredentialEntries(entries).build()
+    }
+
+    override fun onClearCredentialStateRequest(
+        request: ProviderClearCredentialStateRequest,
+        cancellationSignal: CancellationSignal,
+        callback: OutcomeReceiver<Void?, ClearCredentialException>,
+    ) {
+        callback.onResult(null) // no session state is kept
+    }
+
+    private fun pendingIntent(action: String, credentialId: String?): PendingIntent {
+        val intent = Intent(this, ProviderActivity::class.java)
+            .setAction(action)
+            .setPackage(packageName)
+            .apply { credentialId?.let { putExtra(ProviderActivity.EXTRA_CREDENTIAL_ID, it) } }
+        // MUTABLE is required: the framework adds the request to the intent when the user picks it.
+        return PendingIntent.getActivity(
+            this, requestCodes.incrementAndGet(), intent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private companion object {
+        const val TAG = "ChestProvider"
+        val requestCodes = AtomicInteger()
+    }
+}

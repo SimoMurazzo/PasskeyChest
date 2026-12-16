@@ -1,0 +1,147 @@
+# Architecture and design decisions
+
+PasskeyChest is a passkey-only credential provider for Android 14+. This document explains how
+it is put together and why each choice was made. The security consequences are in
+[SECURITY.md](SECURITY.md).
+
+## Goals
+
+The original requirements, in priority order:
+
+1. Store **only passkeys**, and stay small enough to review.
+2. **No Google Play Services dependency** and **no network access**. One exception was added
+   later: native-app callers are checked against the site's Digital Asset Links file.
+3. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
+   **biometric or device PIN**.
+4. Work as the system **default credential provider**, so browsers and apps can use it.
+5. Support **PRF** (for apps that derive encryption keys from passkeys) and **ML-DSA**
+   (post-quantum signatures).
+6. **Manual, encrypted, portable backups** with a generated passphrase.
+
+## Platform integration
+
+```
+Browser / app ──► Android Credential Manager (framework, API 34+) ──► ChestProviderService
+                                                                         │  "begin" calls: list only, no UI
+                                                                         ▼
+                                                     ProviderActivity (user picked PasskeyChest)
+                                                         caller check → BiometricPrompt → sign → JSON back
+```
+
+- **Why Android 14 (minSdk 34):** it is the first release where third-party providers plug into
+  the framework's `CredentialProviderService` without Play Services. Jetpack `androidx.credentials`
+  only wraps the framework API.
+- **Two phases:** the framework first calls `onBeginCreate/GetCredentialRequest` with no UI and
+  a short time budget. Here the app only reads metadata and returns entries holding
+  `PendingIntent`s. Secrets are touched only in `ProviderActivity`, after the user picks an entry
+  and authenticates.
+- **Capability declaration:** `res/xml/provider.xml` declares
+  `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`. The framework matches this string exactly;
+  the `android.credentials.*` spelling makes the framework silently skip the provider.
+- **Chromium-based browsers** (Chrome, Vanadium, Brave) send passkeys to Play Services unless the
+  user picks *Settings → Autofill services → Autofill using another service* and restarts the
+  browser. The app cannot change this.
+- **Hybrid / caBLE** (scanning a desktop QR code with the phone) is run by Play Services, which
+  then forwards the request to the chosen provider. PasskeyChest needs no network for it, and it
+  does not work on phones without Play Services.
+
+## Key hierarchy and storage
+
+```
+StrongBox AES-256-GCM "meta" key   unlocked-device-required, no per-use auth
+  └─ wraps metaDek (software AES-256)
+       └─ encrypts the vault body: RP IDs, user names, labels, timestamps, sealed secrets
+StrongBox AES-256-GCM "auth" key   unlocked-device-required, biometric/PIN per operation (timeout 0)
+  └─ wraps secretDek (software AES-256)
+       └─ seals each passkey's private key + PRF key (AAD = credential ID) and the backup passphrase
+```
+
+Why it is shaped this way:
+
+- **Why two keys:** the framework asks for the list of passkeys without any UI, so metadata
+  must be readable without a prompt. Private material must not be. One key per trust level gives
+  each the right Keystore policy.
+- **Why envelope keys (DEKs):** StrongBox is a separate secure element. It is slow and handles
+  small buffers. Wrapping a 32-byte data key keeps each operation to a single StrongBox call,
+  however large the vault grows (ML-DSA keys are kilobytes).
+- **Why passkey keys are not generated inside StrongBox:** keys that never leave the chip can
+  never be backed up, and the requirement was portable backups. Keys are therefore generated in
+  software and sealed immediately. The trade-off is in [SECURITY.md](SECURITY.md#key-exposure-during-use).
+- **Why timeout 0 + CryptoObject:** the Keystore authorizes exactly the cipher passed to
+  `BiometricPrompt`, so no "authenticated for N seconds" window exists that another code path could
+  reuse.
+- **`setInvalidatedByBiometricEnrollment(false)`:** the key also accepts the device PIN. Anyone
+  able to enroll a fingerprint already knows the PIN, so invalidating the key on enrollment would
+  only destroy passkeys without adding protection.
+- **Storage:** one JSON file in `noBackupFilesDir`, written atomically (`AtomicFile`). Android
+  cloud backup and device transfer are disabled. Hardware keys don't migrate, so a copied file
+  would be useless anyway.
+
+## WebAuthn implementation
+
+The app acts as both WebAuthn **client and authenticator**: it parses the RP's JSON request,
+builds authenticator data and responses, and returns the JSON the browser or app forwards.
+
+- **Caller identity:** see [SECURITY.md](SECURITY.md#caller-and-origin-verification). One
+  `Caller.mayUse(rpId)` check runs both when listing passkeys and before signing. For browsers it
+  compares the RP ID with the vouched origin (offline). For apps it does a Digital Asset Links
+  lookup (`AssetLinks.kt`): HTTPS only, no redirects, 5 s timeouts, a 512 KiB cap, one level of
+  `include`, results cached for an hour (failures for a minute). Because of this network call,
+  listing runs on a background coroutine, not the binder thread.
+- **Algorithm choice:** among the algorithms the RP offers, the app picks ML-DSA (44/65/87) first
+  because it is post-quantum, then ES256, then Ed25519. ES256 comes before Ed25519 because it is
+  what mainstream providers pick, so the choice doesn't single the user out.
+- **Libraries, not hand-rolled crypto:** platform JCA/Conscrypt for AES-GCM, ECDSA, SHA-256 and
+  HMAC. BouncyCastle's lightweight API for ML-DSA (FIPS 204), Ed25519 and Argon2id. PeterO CBOR
+  in CTAP2 canonical mode for COSE keys and attestation objects. Jetpack's
+  `CallingAppInfo.getOrigin` for the privileged-browser check.
+- **Key formats:** ES256 private keys are PKCS#8; Ed25519 keys are the 32-byte RFC 8032 key;
+  ML-DSA keys are the 32-byte FIPS 204 seed. ML-DSA public keys use the COSE `AKP` key type with
+  algorithm IDs -48/-49/-50.
+- **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
+  `HMAC-SHA-256(prfKey, SHA-256("WebAuthn PRF" || 0x00 || input))`, the WebAuthn PRF salt
+  derivation on top of CTAP2 `hmac-secret`-style evaluation. Both `eval` and `evalByCredential`
+  are supported, at creation and at sign-in.
+- **Response properties:**
+
+  | Property | Value | Why |
+  |---|---|---|
+  | UP, UV flags | always set | every operation requires biometric/PIN |
+  | BE, BS flags | both set on new passkeys | match synced providers so responses don't stand out (see SECURITY.md) |
+  | AAGUID | all zeros | spec value for "not identified", shared by many authenticators |
+  | Credential ID | 16 random bytes | the length Google Password Manager and Bitwarden use |
+  | Attestation | `none` | there is no attestation key; claiming one would be meaningless |
+  | Signature counter | 0 | standard for syncable passkeys; counters break after a restore |
+  | Transports | `internal`, `hybrid` | hybrid works through Play Services |
+
+  Passkeys created by early builds keep BE/BS off, because relying parties may reject a passkey
+  whose BE flag changes.
+
+## Backups
+
+- **Format:** JSON with an Argon2id key (64 MiB, 3 passes) and AES-256-GCM. Every header field is
+  bound as associated data, and import rejects KDF parameters outside safe bounds. The full spec
+  is in the [README](../README.md#backups).
+- **Passphrase:** 10 words from the EFF large Diceware list (~129 bits of entropy). It is shown
+  once, and the user must type it back before it is stored. The stored copy is sealed under the
+  auth-bound key, so every export still needs biometric/PIN. Rotation affects future exports only.
+- **Why a stored passphrase:** the requirement was "ask once, then export silently". The
+  passphrase is never shown again, so a shoulder-surfer at export time learns nothing.
+- **Import never overwrites:** it skips credential IDs already present, and accounts (RP ID +
+  user handle) that already have a passkey on the device.
+
+## UI
+
+Jetpack Compose with Material 3, using a fixed brown palette (a chest) instead of dynamic colour.
+It has a single screen: a list of passkeys, a details dialog for renaming and deleting, and an
+overflow menu for backups and the system provider settings. `ProviderActivity` is translucent,
+and the only thing the user sees from it is the system biometric prompt.
+
+## Build and CI
+
+- AGP 9.5, Gradle 9.9 (wrapper pinned by SHA-256), Kotlin 2.5, compileSdk 37.1, targetSdk 37.
+- `ACCESS_NETWORK_STATE` and `USE_FINGERPRINT` are stripped from the merged manifest. `INTERNET`
+  is declared only for the Digital Asset Links fetch.
+- The `Build APK` workflow is manual (`workflow_dispatch`). Its actions are pinned to commit SHAs.
+  It runs the unit tests and uploads the debug and release APKs as artifacts. Release signing is
+  enabled only when the signing secrets exist.

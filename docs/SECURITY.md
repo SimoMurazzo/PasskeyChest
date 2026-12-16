@@ -1,0 +1,119 @@
+# Security model and limitations
+
+This document states what PasskeyChest protects against, what it doesn't, and the trade-offs
+that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## What is protected
+
+| Threat | Protection |
+|---|---|
+| Stolen or seized phone, locked | Both StrongBox keys require an unlocked device, so the vault can't be decrypted. |
+| Phone unlocked, attacker without biometric/PIN | Private keys need a fresh biometric/PIN authorization bound to the exact StrongBox operation. |
+| File-level copy of app data (backup tools, forensic image) | The vault is encrypted under non-exportable StrongBox keys. Cloud backup and device transfer are disabled. |
+| Phishing website | Browser-vouched origin plus RP ID check (below). |
+| Malicious app asking for another site's passkey | Digital Asset Links check (below). |
+| Network attacker | The only connection is an HTTPS fetch of `assetlinks.json`, with no redirects. A tampered or failed fetch means refusal, never access. |
+| Lost phone | Encrypted backup with a high-entropy passphrase. |
+
+## Caller and origin verification
+
+Every request arrives with `CallingAppInfo`: the calling package, its signing certificate and,
+for browsers, a web origin.
+
+### Browsers: phishing-resistant
+
+1. A browser may only assert a web origin if its package name **and** signing certificate are on
+   the privileged-apps list. The app bundles a snapshot of Google's public list
+   ([`privileged_browsers.json`](../app/src/main/res/raw/privileged_browsers.json)) and checks it
+   through Jetpack's `CallingAppInfo.getOrigin`.
+2. The app checks that the RP ID equals the origin's host, or is a suffix of it on a label
+   boundary, over HTTPS. The browser enforces the public suffix list itself before calling.
+3. Both checks run when passkeys are **listed** and again when one is **used**. So `evil.example`
+   cannot get a signature for `bank.example`, and cannot even make the bank's passkey appear in
+   the picker.
+
+A fake site therefore gets nothing. This is the same phishing resistance passkeys have
+everywhere.
+
+**Limitation:** the allowlist is a snapshot. A browser added to Google's list later is refused
+(it fails closed) until the file is updated. Rotating a browser's signing key also needs an
+update.
+
+### Native Android apps: Digital Asset Links
+
+When a non-browser app asks for a passkey, the only identity available is its package name and
+signing certificate. The response carries the origin `android:apk-key-hash:<sha256 of that cert>`.
+Before listing or using a passkey for an app, PasskeyChest checks **Digital Asset Links**, the
+same check Google Password Manager and Bitwarden perform:
+
+1. It fetches `https://<rp-id>/.well-known/assetlinks.json`: HTTPS only, no redirects, size- and
+   time-limited, with at most one level of `include` files, also HTTPS.
+2. The file must contain a statement with the relation
+   `delegate_permission/common.get_login_creds` targeting `android_app` with the caller's exact
+   package name, **and** list the SHA-256 fingerprint of every one of the app's signing
+   certificates.
+3. Otherwise the request is refused. This **fails closed**: when offline, on a fetch error or
+   for an unlisted app, the app gets nothing, and its passkeys don't even appear in the picker.
+
+A malicious app therefore cannot use your `bank.example` passkey, because the bank's file
+doesn't list it. The relying party can still verify the `android:apk-key-hash` origin as a second
+line of defence.
+
+**Remaining limitations**
+
+- **The site's file is trusted as published.** Anyone who controls the site's web server or TLS,
+  or a CA that misissues a certificate for it, can list any app.
+- **Native-app sign-in needs connectivity.** Offline, apps cannot use passkeys. Browsers are
+  unaffected.
+- **Results are cached for up to an hour.** A site that removes an app from its file takes up to
+  an hour to take effect on this device.
+- **Privacy:** the fetch tells the site's server that some app on this device is asking for its
+  passkey, along with your IP address. The request carries no identifiers or cookies, and it
+  happens only when you are signing in to that site from an app.
+
+## Key exposure during use
+
+Passkey private keys are **not** hardware-bound. StrongBox protects the keys that encrypt
+them, so that backups are possible. During a sign-in, an export or an import, the decrypted key
+material lives briefly in the app's memory and is wiped after use (best effort on the JVM).
+
+Consequence: an attacker with code execution **inside the app's process** at that moment, or
+with root, could copy keys. A fully hardware-bound passkey could not be copied, only used while
+the attacker is present. This is the inherent price of backups, and the same model as other
+syncing or exportable passkey managers.
+
+## Metadata visibility
+
+RP IDs, user names, labels and timestamps can be decrypted without a biometric prompt while the
+device is unlocked, because the system must list passkeys without UI. Other apps can't read
+them, since the data is in app-private storage under a StrongBox key. But anyone using the
+unlocked phone can open PasskeyChest and see which sites you have passkeys for.
+
+## Deliberate trade-offs
+
+- **BS (backed up) is claimed but not guaranteed.** New passkeys report BE=1, BS=1 like synced
+  providers, so responses don't stand out. Nothing is synced; a passkey is backed up only if the
+  user exported after creating it. A site that relies on BS to decide whether to suggest a
+  second sign-in method may stop doing so.
+- **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs, the BE/BS flags and an ES256
+  preference keep ordinary registrations looking like mainstream providers. Some signals remain:
+  - Choosing ML-DSA is rare, so it is identifying on the few sites that offer it.
+  - A site can probe for supported algorithms by offering only one. Each probe shows a visible
+    prompt and needs the user's consent.
+  - Transports and extension outputs may differ from other providers.
+- **Signature counter is always 0.** Relying parties can't detect a cloned passkey through the
+  counter, which is standard for syncable passkeys.
+- **Screenshots are allowed** (by request). The backup passphrase dialog can therefore be
+  screenshotted, and may appear in the recent-apps thumbnail.
+
+## Operational risks
+
+- **Removing the screen lock** permanently invalidates both StrongBox keys, and every passkey on
+  the device is lost. The app offers to erase the vault, and recovery is from a backup.
+- **Backup security** rests on the passphrase (~129 bits) and Argon2id. Where the backup file is
+  stored is the user's choice. Anyone who has both the file and the passphrase has every passkey
+  in it.
+- **A lost passphrase** cannot be recovered. The app never shows it again after the first
+  confirmation; rotating sets a new one for future exports only.
+- **No StrongBox, no app:** devices without StrongBox are refused by design. There is no
+  TEE-only fallback.

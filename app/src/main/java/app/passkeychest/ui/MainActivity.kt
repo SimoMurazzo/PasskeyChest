@@ -1,0 +1,622 @@
+package app.passkeychest.ui
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import android.text.format.DateUtils
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.passkeychest.R
+import app.passkeychest.backup.BackupCodec
+import app.passkeychest.backup.Diceware
+import app.passkeychest.backup.exportAll
+import app.passkeychest.backup.importAll
+import app.passkeychest.backup.normalizePassphrase
+import app.passkeychest.crypto.AuthFailedException
+import app.passkeychest.crypto.HardwareKeys
+import app.passkeychest.crypto.authorize
+import app.passkeychest.provider.ChestProviderService
+import app.passkeychest.vault.PasskeyEntry
+import app.passkeychest.vault.SecretSession
+import app.passkeychest.vault.Vault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+import javax.crypto.AEADBadTagException
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            ChestTheme { App(this) }
+        }
+    }
+
+    /** Runs [block] with the secret data key after a biometric/PIN prompt. */
+    suspend fun <T> withSecrets(title: String, subtitle: String?, block: (Vault, SecretSession) -> T): T {
+        val vault = Vault.get(this)
+        val auth = withContext(Dispatchers.IO) { vault.authRequest() }
+        authorize(auth.cipher, title, subtitle)
+        return withContext(Dispatchers.Default) { vault.unlock(auth).use { block(vault, it) } }
+    }
+
+    /** Whether the user has enabled PasskeyChest as a credential provider in system settings. */
+    fun isProviderEnabled(): Boolean = runCatching {
+        getSystemService(android.credentials.CredentialManager::class.java)
+            .isEnabledCredentialProviderService(ComponentName(this, ChestProviderService::class.java))
+    }.getOrDefault(false)
+
+    fun openProviderSettings() {
+        runCatching { CredentialManager.create(this).createSettingsPendingIntent().send() }
+            .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+}
+
+private sealed interface Dialog {
+    data object None : Dialog
+    /** Step 1 of setting a backup passphrase: show it. [forExport] continues into an export. */
+    data class ShowPassphrase(val passphrase: String, val forExport: Boolean) : Dialog
+    /** Step 2: the user types it back to prove it was written down. */
+    data class ConfirmPassphrase(val passphrase: String, val forExport: Boolean) : Dialog
+    data class ImportPassphrase(val file: ByteArray) : Dialog
+    data class Details(val entry: PasskeyEntry) : Dialog
+    data class ConfirmDelete(val entry: PasskeyEntry) : Dialog
+    data object ConfirmErase : Dialog
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun App(activity: MainActivity) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val diceware = remember { Diceware(resources.openRawResource(R.raw.eff_large_wordlist)) }
+
+    var readiness by remember { mutableStateOf(HardwareKeys.readiness(context)) }
+    var passkeys by remember { mutableStateOf<List<PasskeyEntry>>(emptyList()) }
+    var hasBackupPassword by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var providerEnabled by remember { mutableStateOf(true) }
+    var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    // A newly confirmed passphrase waiting for the first export to succeed before being stored.
+    var pendingPassphrase by remember { mutableStateOf<String?>(null) }
+
+    suspend fun refresh() {
+        readiness = HardwareKeys.readiness(context)
+        if (readiness != HardwareKeys.Readiness.Ready) return
+        providerEnabled = activity.isProviderEnabled()
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val v = Vault.get(context)
+                v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })) to v.hasBackupPassword()
+            }
+        }.onSuccess { (list, hasPw) ->
+            passkeys = list; hasBackupPassword = hasPw; loadError = null
+        }.onFailure { loadError = it.message ?: it.toString() }
+    }
+
+    fun run(label: String, action: suspend () -> String?) {
+        scope.launch {
+            busy = label
+            val message = try {
+                action()
+            } catch (e: AuthFailedException) {
+                if (e.cancelled) null else "Authentication failed: ${e.message}"
+            } catch (e: AEADBadTagException) {
+                "Wrong passphrase or damaged backup file"
+            } catch (e: Exception) {
+                "Error: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                busy = null
+            }
+            refresh()
+            message?.let { snackbar.showSnackbar(it) }
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { refresh() } }
+    LaunchedEffect(Unit) { refresh() }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val newPassphrase = pendingPassphrase
+        pendingPassphrase = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        run("Exporting…") {
+            val (count, data) = activity.withSecrets("Export passkeys", "Create an encrypted backup") { vault, session ->
+                newPassphrase?.let { vault.setBackupPassword(session, it) }
+                val passphrase = checkNotNull(vault.backupPassword(session)) { "No backup passphrase set" }
+                val items = vault.exportAll(session)
+                try {
+                    items.size to BackupCodec.encrypt(items, passphrase)
+                } finally {
+                    items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
+                }
+            }
+            withContext(Dispatchers.IO) {
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
+            }
+            "Exported $count passkey(s)"
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                }
+            }.getOrNull()
+            if (bytes == null || bytes.size > 16 * 1024 * 1024) snackbar.showSnackbar("Cannot read that file")
+            else dialog = Dialog.ImportPassphrase(bytes)
+        }
+    }
+
+    fun exportFileName() = "passkeychest-backup-${java.time.LocalDate.now()}.json"
+
+    var menuOpen by remember { mutableStateOf(false) }
+    val ready = readiness == HardwareKeys.Readiness.Ready
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("PasskeyChest") },
+                actions = {
+                    if (ready) {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "More options")
+                        }
+                        OverflowMenu(
+                            expanded = menuOpen,
+                            onDismiss = { menuOpen = false },
+                            enabled = busy == null,
+                            canRotate = hasBackupPassword,
+                            onExport = {
+                                if (hasBackupPassword) exportLauncher.launch(exportFileName())
+                                else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
+                            },
+                            onImport = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
+                            onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
+                            onProviderSettings = activity::openProviderSettings,
+                        )
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (busy != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (!ready) {
+                Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
+                return@Column
+            }
+            loadError?.let { err ->
+                Box(Modifier.padding(16.dp)) {
+                    ErrorCard(
+                        "The vault cannot be opened ($err). This happens if the screen lock was removed, " +
+                            "which permanently destroys the hardware keys. Erase the vault and restore a backup.",
+                    ) { dialog = Dialog.ConfirmErase }
+                }
+            }
+            if (!providerEnabled) {
+                Box(Modifier.padding(16.dp)) {
+                    SectionCard("Credential provider") {
+                        Text("Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.")
+                        FilledTonalButton(onClick = activity::openProviderSettings) { Text("Open settings") }
+                    }
+                }
+            }
+            if (passkeys.isEmpty() && loadError == null) {
+                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        "No passkeys yet.\nCreate one on a website, for example webauthn.io.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                return@Column
+            }
+            val hues = remember(passkeys) { assignSiteHues(passkeys.map { it.rpId }) }
+            LazyColumn(Modifier.fillMaxSize()) {
+                itemsIndexed(passkeys, key = { _, p -> p.idB64 }) { index, p ->
+                    if (index > 0) HorizontalDivider()
+                    PasskeyRow(p, hues.getValue(p.rpId)) { dialog = Dialog.Details(p) }
+                }
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        Dialog.None -> Unit
+        is Dialog.ShowPassphrase -> AlertDialog(
+            onDismissRequest = { dialog = Dialog.None },
+            title = { Text(if (d.forExport) "Your backup passphrase" else "New backup passphrase") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Write these 10 words down and keep them safe. They will not be shown again.")
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Text(
+                            d.passphrase.split(" ").mapIndexed { i, w -> "${i + 1}. $w" }.joinToString("\n"),
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialog = Dialog.ConfirmPassphrase(d.passphrase, d.forExport) }) { Text("I wrote it down") }
+            },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+        )
+        is Dialog.ConfirmPassphrase -> {
+            var typed by remember(d) { mutableStateOf("") }
+            val matches = normalizePassphrase(typed) == d.passphrase
+            AlertDialog(
+                onDismissRequest = { dialog = Dialog.None },
+                title = { Text("Confirm passphrase") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Type the 10 words, separated by spaces.")
+                        PassphraseField(typed) { typed = it }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = matches, onClick = {
+                        dialog = Dialog.None
+                        if (d.forExport) {
+                            pendingPassphrase = d.passphrase
+                            exportLauncher.launch(exportFileName())
+                        } else {
+                            run("Saving passphrase…") {
+                                activity.withSecrets("Change backup passphrase", null) { vault, session ->
+                                    vault.setBackupPassword(session, d.passphrase)
+                                }
+                                "Backup passphrase changed. Future exports use the new one."
+                            }
+                        }
+                    }) { Text("Confirm") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = Dialog.ShowPassphrase(d.passphrase, d.forExport) }) { Text("Show again") }
+                },
+            )
+        }
+        is Dialog.ImportPassphrase -> {
+            var typed by remember(d) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { dialog = Dialog.None },
+                title = { Text("Import backup") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Enter the 10-word passphrase of this backup.")
+                        PassphraseField(typed) { typed = it }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = typed.isNotBlank(), onClick = {
+                        dialog = Dialog.None
+                        val passphrase = typed
+                        run("Importing…") {
+                            val items = withContext(Dispatchers.Default) { BackupCodec.decrypt(d.file, passphrase) }
+                            try {
+                                val r = activity.withSecrets("Import passkeys", "${items.size} passkey(s) in backup") { vault, session ->
+                                    vault.importAll(session, items)
+                                }
+                                "Imported ${r.imported} passkey(s)" + if (r.skipped > 0) ", skipped ${r.skipped} already present" else ""
+                            } finally {
+                                items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
+                            }
+                        }
+                    }) { Text("Import") }
+                },
+                dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+            )
+        }
+        is Dialog.Details -> {
+            val p = d.entry
+            var name by remember(d) { mutableStateOf(p.label ?: "") }
+            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            AlertDialog(
+                onDismissRequest = { dialog = Dialog.None },
+                title = { Text(p.rpId) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it.take(Vault.MAX_LABEL) },
+                            label = { Text("Name") },
+                            placeholder = { Text(p.accountName) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DetailLine("Account", listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
+                            DetailLine("Algorithm", p.alg.label)
+                            DetailLine("Created", date.format(Date(p.createdAt)))
+                            p.lastUsedAt?.let { DetailLine("Last used", date.format(Date(it))) }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dialog = Dialog.None
+                        run("Saving…") {
+                            withContext(Dispatchers.IO) { Vault.get(context).rename(p.credentialId, name) }
+                            null
+                        }
+                    }) { Text("Save") }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = busy == null,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        onClick = { dialog = Dialog.ConfirmDelete(p) },
+                    ) { Text("Delete") }
+                },
+            )
+        }
+        is Dialog.ConfirmDelete -> AlertDialog(
+            onDismissRequest = { dialog = Dialog.None },
+            title = { Text("Delete passkey?") },
+            text = { Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. You may lose access to that account unless it is in a backup.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = Dialog.None
+                    run("Deleting…") {
+                        activity.withSecrets("Delete passkey", d.entry.rpId) { vault, _ -> vault.delete(d.entry.credentialId) }
+                        "Passkey deleted"
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+        )
+        Dialog.ConfirmErase -> AlertDialog(
+            onDismissRequest = { dialog = Dialog.None },
+            title = { Text("Erase vault?") },
+            text = { Text("All passkeys and the saved backup passphrase on this device will be permanently deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = Dialog.None
+                    run("Erasing…") {
+                        withContext(Dispatchers.IO) { Vault.get(context).wipeEverything() }
+                        "Vault erased"
+                    }
+                }) { Text("Erase") }
+            },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Material 3 Expressive menu: rounded, grouped sections with leading icons. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverflowMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    enabled: Boolean,
+    canRotate: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onRotate: () -> Unit,
+    onProviderSettings: () -> Unit,
+) {
+    class Entry(val label: String, val icon: Int, val enabled: Boolean, val action: () -> Unit)
+    val groups = listOf(
+        listOfNotNull(
+            Entry("Export backup", R.drawable.ic_upload, enabled, onExport),
+            Entry("Import backup", R.drawable.ic_download, enabled, onImport),
+            if (canRotate) Entry("Rotate backup passphrase", R.drawable.ic_autorenew, enabled, onRotate) else null,
+        ),
+        listOf(Entry("Passkey provider settings", R.drawable.ic_tune, true, onProviderSettings)),
+    )
+    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
+        groups.forEachIndexed { g, entries ->
+            if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(g, groups.size)) {
+                entries.forEachIndexed { i, e ->
+                    DropdownMenuItem(
+                        onClick = { onDismiss(); e.action() },
+                        text = { Text(e.label) },
+                        shape = MenuDefaults.itemShape(i, entries.size).shape,
+                        leadingIcon = { Icon(painterResource(e.icon), contentDescription = null) },
+                        enabled = e.enabled,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Assigns each site one of 12 evenly spaced hues. A site's preferred hue comes from a hash of its
+ * RP ID (so it stays the same over time); if a site earlier in the list already took that hue,
+ * the next free one is used, so sites on screen never share a colour (up to 12 sites).
+ */
+private fun assignSiteHues(rpIds: List<String>): Map<String, Float> {
+    val taken = BooleanArray(12)
+    return rpIds.distinct().associateWith { rpId ->
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(rpId.lowercase().toByteArray())
+        var slot = (digest[0].toInt() and 0xff) % 12
+        if (taken.any { !it }) while (taken[slot]) slot = (slot + 1) % 12
+        taken[slot] = true
+        slot * 30f
+    }
+}
+
+/** Container and content colours for a site hue, tuned for light and dark themes. */
+@Composable
+private fun siteColors(hue: Float): Pair<Color, Color> =
+    if (isSystemInDarkTheme()) Color.hsl(hue, 0.35f, 0.30f) to Color.hsl(hue, 0.65f, 0.80f)
+    else Color.hsl(hue, 0.60f, 0.87f) to Color.hsl(hue, 0.70f, 0.30f)
+
+@Composable
+private fun PasskeyRow(p: PasskeyEntry, hue: Float, onClick: () -> Unit) {
+    val (container, content) = siteColors(hue)
+    val now = System.currentTimeMillis()
+    fun ago(t: Long) = DateUtils.getRelativeTimeSpanString(t, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        verticalAlignment = Alignment.CenterVertically,
+        leadingContent = {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+                Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.titleMedium, color = content)
+            }
+        },
+        supportingContent = {
+            Column {
+                Text(p.rpId, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    p.lastUsedAt?.let { "Last used ${ago(it)}" } ?: "Created ${ago(p.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+    ) {
+        // A friendly name, if the user set one, stands in for the user name.
+        Text(p.label ?: p.accountName.ifEmpty { "(no name)" },
+            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun PassphraseField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text("Passphrase") },
+        minLines = 3,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Password, // keeps the keyboard from learning the words
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ErrorCard(message: String, onErase: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(message)
+            OutlinedButton(onClick = onErase) { Text("Erase vault") }
+        }
+    }
+}
+
+@Composable
+private fun RequirementCard(r: HardwareKeys.Readiness) {
+    val text = when (r) {
+        HardwareKeys.Readiness.NoStrongBox ->
+            "This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here."
+        HardwareKeys.Readiness.NoSecureLockScreen ->
+            "Set a screen lock PIN, pattern or password in system settings. It protects your passkeys."
+        is HardwareKeys.Readiness.NoAuthenticator ->
+            "No usable biometric or device credential is available (code ${r.code})."
+        HardwareKeys.Readiness.Ready -> ""
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Text(text, modifier = Modifier.padding(16.dp))
+    }
+}

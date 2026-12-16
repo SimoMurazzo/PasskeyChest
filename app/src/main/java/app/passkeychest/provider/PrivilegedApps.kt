@@ -1,0 +1,52 @@
+package app.passkeychest.provider
+
+import android.content.Context
+import androidx.credentials.provider.CallingAppInfo
+import app.passkeychest.R
+import app.passkeychest.webauthn.WebAuthn
+
+/** Who is asking: a web origin vouched for by a privileged browser, or a native Android app. */
+class Caller(
+    val origin: String,
+    val packageName: String,
+    val isBrowser: Boolean,
+    /** SHA-256 signing-certificate fingerprints (assetlinks format), for native apps. */
+    val certFingerprints: List<String> = emptyList(),
+) {
+    /**
+     * Whether this caller may use passkeys for [rpId]. Browsers: the RP ID must match the origin
+     * they vouch for (offline). Native apps: the site must list the app in its Digital Asset
+     * Links file (network, blocking; call off the main thread).
+     */
+    fun mayUse(rpId: String): Boolean =
+        if (isBrowser) WebAuthn.rpIdMatchesWebOrigin(rpId, origin)
+        else AssetLinks.isAppLinked(rpId, packageName, certFingerprints)
+}
+
+/**
+ * Browsers may only claim a web origin if their package name and signing certificate are on the
+ * privileged-apps list. We ship a snapshot of Google's public list
+ * (gstatic.com/gpm-passkeys-privileged-apps/apps.json), so browser checks need no network;
+ * Jetpack's [CallingAppInfo.getOrigin] performs the package + certificate check against it.
+ */
+object PrivilegedApps {
+    @Volatile private var cached: String? = null
+
+    fun allowlist(context: Context): String = cached ?: context.resources.openRawResource(R.raw.privileged_browsers)
+        .bufferedReader().use { it.readText() }.also { cached = it }
+
+    fun resolve(context: Context, info: CallingAppInfo): Caller {
+        if (info.isOriginPopulated()) {
+            val origin = runCatching { info.getOrigin(allowlist(context)) }.getOrNull()
+                ?: throw SecurityException("${info.packageName} claimed a web origin but is not a known browser")
+            return Caller(origin.trimEnd('/'), info.packageName, isBrowser = true)
+        }
+        // Native app: the origin is its signing certificate hash, and its right to use a site's
+        // passkeys is checked against that site's Digital Asset Links file (see Caller.mayUse).
+        val certs = info.signingInfo.apkContentsSigners.map { it.toByteArray() }
+        return Caller(
+            WebAuthn.apkKeyHashOrigin(certs.first()), info.packageName, isBrowser = false,
+            certFingerprints = certs.map { c -> WebAuthn.sha256(c).joinToString(":") { "%02X".format(it) } },
+        )
+    }
+}
