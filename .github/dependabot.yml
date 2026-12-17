@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # Gradle: libraries and plugins in gradle/libs.versions.toml, and the Gradle wrapper.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      # Compose BOM, AndroidX and the Kotlin/AGP toolchain move together; one PR each.
+      androidx:
+        patterns: ["androidx.*"]
+      build-tooling:
+        patterns: ["com.android.*", "org.jetbrains.kotlin*"]
+
+  # GitHub Actions used by the workflows. Actions are pinned to commit SHAs; Dependabot
+  # updates the SHA and the version comment next to it.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
