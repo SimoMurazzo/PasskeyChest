@@ -16,7 +16,7 @@ android {
         minSdk = 34
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
 
     // Optional release signing, driven by environment variables (used by CI when secrets exist).
