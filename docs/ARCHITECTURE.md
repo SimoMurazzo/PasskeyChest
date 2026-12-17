@@ -159,4 +159,5 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
   is declared only for the Digital Asset Links fetch and the optional site icons.
 - The `Build APK` workflow is manual (`workflow_dispatch`). Its actions are pinned to commit SHAs.
   It runs the unit tests and uploads the debug and release APKs as artifacts. Release signing is
-  enabled only when the signing secrets exist.
+  enabled only when the signing secrets exist. With the `release` input, a last step publishes the
+  signed APK as a GitHub release tagged `v<versionName>`.
