@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network is used only to fetch a site's Digital Asset Links file (assetlinks.json) when a
-         native app, not a browser, asks for that site's passkey. -->
+         native app, not a browser, asks for that site's passkey, and, if the user turns on
+         "Fetch site icons", to fetch a site's icon when a passkey is created there. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 

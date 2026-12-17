@@ -9,8 +9,9 @@ it is put together and why each choice was made. The security consequences are i
 The original requirements, in priority order:
 
 1. Store **only passkeys**, and stay small enough to review.
-2. **No Google Play Services dependency** and **no network access**. One exception was added
-   later: native-app callers are checked against the site's Digital Asset Links file.
+2. **No Google Play Services dependency** and **no network access**. Two exceptions were added
+   later: native-app callers are checked against the site's Digital Asset Links file, and the
+   user can opt in to fetching site icons.
 3. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
    **biometric or device PIN**.
 4. Work as the system **default credential provider**, so browsers and apps can use it.
@@ -133,9 +134,17 @@ builds authenticator data and responses, and returns the JSON the browser or app
 ## UI
 
 Jetpack Compose with Material 3, using a fixed brown palette (a chest) instead of dynamic colour.
-It has a single screen: a list of passkeys, a details dialog for renaming and deleting, and an
-overflow menu for backups and the system provider settings. `ProviderActivity` is translucent,
+It has two screens: a list of passkeys (with a details dialog for renaming and deleting) and a
+settings page behind the cog for backups, the site-icons setting and the system provider settings. `ProviderActivity` is translucent,
 and the only thing the user sees from it is the system biometric prompt.
+
+Site icons (`SiteIcons.kt`, opt-in) are fetched on a process-wide background coroutine right
+after `ProviderActivity` stores a new passkey, so registration never waits for the network. The
+fetcher reads `<link rel="icon">` and `apple-touch-icon` entries from the site's home page
+(preferring the smallest size of at least 96 px; SVG skipped), then falls back to
+`/favicon.ico`. The image is decoded with `BitmapFactory` and re-encoded as a 128×128 PNG. Icons
+live in the vault body keyed by RP ID and are dropped when a site's last passkey is deleted. The
+list shows them on a white disc; `ChestProviderService` passes them to the system picker.
 
 `MainActivity` has an app lock: a `BiometricPrompt` without a `CryptoObject` (biometric or device
 credential), shown automatically when the app comes to the foreground. The unlocked state lives in
@@ -147,7 +156,7 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
 
 - AGP 9.5, Gradle 9.9 (wrapper pinned by SHA-256), Kotlin 2.5, compileSdk 37.1, targetSdk 37.
 - `ACCESS_NETWORK_STATE` and `USE_FINGERPRINT` are stripped from the merged manifest. `INTERNET`
-  is declared only for the Digital Asset Links fetch.
+  is declared only for the Digital Asset Links fetch and the optional site icons.
 - The `Build APK` workflow is manual (`workflow_dispatch`). Its actions are pinned to commit SHAs.
   It runs the unit tests and uploads the debug and release APKs as artifacts. Release signing is
   enabled only when the signing secrets exist.

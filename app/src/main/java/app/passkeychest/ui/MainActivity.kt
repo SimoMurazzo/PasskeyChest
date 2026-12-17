@@ -1,6 +1,10 @@
 package app.passkeychest.ui
 
 import android.content.ComponentName
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -19,13 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -180,6 +178,8 @@ private fun App(activity: MainActivity) {
     var readiness by remember { mutableStateOf(HardwareKeys.readiness(context)) }
     var passkeys by remember { mutableStateOf<List<PasskeyEntry>>(emptyList()) }
     var hasBackupPassword by remember { mutableStateOf(false) }
+    var fetchIcons by remember { mutableStateOf(false) }
+    var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var providerEnabled by remember { mutableStateOf(true) }
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
@@ -192,16 +192,24 @@ private fun App(activity: MainActivity) {
         if (readiness != HardwareKeys.Readiness.Ready) return
         if (!AppLock.unlocked) {
             passkeys = emptyList()
+            siteIcons = emptyMap()
             return
         }
         providerEnabled = activity.isProviderEnabled()
         runCatching {
             withContext(Dispatchers.IO) {
                 val v = Vault.get(context)
-                v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })) to v.hasBackupPassword()
+                val icons = v.icons().mapNotNull { (rp, png) ->
+                    BitmapFactory.decodeByteArray(png, 0, png.size)?.let { rp to it.asImageBitmap() }
+                }.toMap()
+                Loaded(
+                    v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })),
+                    v.hasBackupPassword(), v.fetchIconsEnabled(), icons,
+                )
             }
-        }.onSuccess { (list, hasPw) ->
-            passkeys = list; hasBackupPassword = hasPw; loadError = null
+        }.onSuccess {
+            passkeys = it.passkeys; hasBackupPassword = it.hasBackupPassword
+            fetchIcons = it.fetchIcons; siteIcons = it.icons; loadError = null
         }.onFailure { loadError = it.message ?: it.toString() }
     }
 
@@ -285,7 +293,7 @@ private fun App(activity: MainActivity) {
 
     fun exportFileName() = "passkeychest-backup-${java.time.LocalDate.now()}.json"
 
-    var menuOpen by remember { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
     if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
@@ -293,28 +301,36 @@ private fun App(activity: MainActivity) {
         return
     }
 
-    Scaffold(
+    if (showSettings && ready) SettingsScreen(
+        snackbar = snackbar,
+        busy = busy != null,
+        hasBackupPassword = hasBackupPassword,
+        fetchIcons = fetchIcons,
+        providerEnabled = providerEnabled,
+        onBack = { showSettings = false },
+        onExport = {
+            if (hasBackupPassword) { activity.leavingOnPurpose(); exportLauncher.launch(exportFileName()) }
+            else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
+        },
+        onImport = { activity.leavingOnPurpose(); importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
+        onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
+        onToggleIcons = {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { Vault.get(context).setFetchIcons(!fetchIcons) } }
+                    .onFailure { snackbar.showSnackbar("Couldn't change setting: ${it.message}") }
+                refresh()
+            }
+        },
+        onProviderSettings = activity::openProviderSettings,
+    ) else Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("PasskeyChest") },
                 actions = {
                     if (ready) {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "More options")
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings")
                         }
-                        OverflowMenu(
-                            expanded = menuOpen,
-                            onDismiss = { menuOpen = false },
-                            enabled = busy == null,
-                            canRotate = hasBackupPassword,
-                            onExport = {
-                                if (hasBackupPassword) { activity.leavingOnPurpose(); exportLauncher.launch(exportFileName()) }
-                                else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
-                            },
-                            onImport = { activity.leavingOnPurpose(); importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
-                            onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
-                            onProviderSettings = activity::openProviderSettings,
-                        )
                     }
                 },
             )
@@ -358,7 +374,7 @@ private fun App(activity: MainActivity) {
             LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(passkeys, key = { _, p -> p.idB64 }) { index, p ->
                     if (index > 0) HorizontalDivider()
-                    PasskeyRow(p, hues.getValue(p.rpId)) { dialog = Dialog.Details(p) }
+                    PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
                 }
             }
         }
@@ -527,45 +543,12 @@ private fun App(activity: MainActivity) {
     }
 }
 
-/** Material 3 Expressive menu: rounded, grouped sections with leading icons. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun OverflowMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    enabled: Boolean,
-    canRotate: Boolean,
-    onExport: () -> Unit,
-    onImport: () -> Unit,
-    onRotate: () -> Unit,
-    onProviderSettings: () -> Unit,
-) {
-    class Entry(val label: String, val icon: Int, val enabled: Boolean, val action: () -> Unit)
-    val groups = listOf(
-        listOfNotNull(
-            Entry("Export backup", R.drawable.ic_upload, enabled, onExport),
-            Entry("Import backup", R.drawable.ic_download, enabled, onImport),
-            if (canRotate) Entry("Rotate backup passphrase", R.drawable.ic_autorenew, enabled, onRotate) else null,
-        ),
-        listOf(Entry("Passkey provider settings", R.drawable.ic_tune, true, onProviderSettings)),
-    )
-    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
-        groups.forEachIndexed { g, entries ->
-            if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(g, groups.size)) {
-                entries.forEachIndexed { i, e ->
-                    DropdownMenuItem(
-                        onClick = { onDismiss(); e.action() },
-                        text = { Text(e.label) },
-                        shape = MenuDefaults.itemShape(i, entries.size).shape,
-                        leadingIcon = { Icon(painterResource(e.icon), contentDescription = null) },
-                        enabled = e.enabled,
-                    )
-                }
-            }
-        }
-    }
-}
+private class Loaded(
+    val passkeys: List<PasskeyEntry>,
+    val hasBackupPassword: Boolean,
+    val fetchIcons: Boolean,
+    val icons: Map<String, ImageBitmap>,
+)
 
 /**
  * Assigns each site one of 12 evenly spaced hues. A site's preferred hue comes from a hash of its
@@ -608,7 +591,7 @@ private fun LockedScreen(onUnlock: () -> Unit) {
 }
 
 @Composable
-private fun PasskeyRow(p: PasskeyEntry, hue: Float, onClick: () -> Unit) {
+private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick: () -> Unit) {
     val (container, content) = siteColors(hue)
     val now = System.currentTimeMillis()
     fun ago(t: Long) = DateUtils.getRelativeTimeSpanString(t, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
@@ -617,9 +600,16 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, onClick: () -> Unit) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-                Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleMedium, color = content)
+            if (icon != null) {
+                // A neutral disc keeps transparent and dark icons visible in both themes.
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    Image(icon, contentDescription = null, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)))
+                }
+            } else {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+                    Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleMedium, color = content)
+                }
             }
         },
         supportingContent = {

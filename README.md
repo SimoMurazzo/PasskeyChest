@@ -2,7 +2,8 @@
 
 A minimal Android passkey provider. It stores only passkeys, keeps them under StrongBox-backed
 encryption. Its only network access is fetching a site's Digital Asset Links file when a native
-app (not a browser) asks for that site's passkey.
+app (not a browser) asks for that site's passkey, plus, if you turn it on, fetching a site's icon
+when you create a passkey there.
 
 Design rationale: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Threat model and known
 limitations: [docs/SECURITY.md](docs/SECURITY.md).
@@ -41,6 +42,10 @@ limitations: [docs/SECURITY.md](docs/SECURITY.md).
    using another service**, then fully restart the browser.
 3. Go to <https://webauthn.io>, register, then authenticate. Use the advanced settings there to
    test PRF and user verification.
+4. Optional: **Settings (cog) → Fetch site icons** (off by default). When on, creating a passkey also fetches
+   that site's icon, shown in the list and in the system passkey picker. Sites without an icon,
+   and passkeys created while the setting was off or imported from a backup, keep the coloured
+   letter. Turning it off stops fetching; icons already fetched stay.
 
 ## How data is protected
 

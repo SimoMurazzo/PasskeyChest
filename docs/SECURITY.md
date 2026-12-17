@@ -12,7 +12,7 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | File-level copy of app data (backup tools, forensic image) | The vault is encrypted under non-exportable StrongBox keys. Cloud backup and device transfer are disabled. |
 | Phishing website | Browser-vouched origin plus RP ID check (below). |
 | Malicious app asking for another site's passkey | Digital Asset Links check (below). |
-| Network attacker | The only connection is an HTTPS fetch of `assetlinks.json`, with no redirects. A tampered or failed fetch means refusal, never access. |
+| Network attacker | Connections are HTTPS only: the `assetlinks.json` fetch (no redirects; a tampered or failed fetch means refusal, never access) and, if enabled, site icons (below). |
 | Lost phone | Encrypted backup with a high-entropy passphrase. |
 
 ## Caller and origin verification
@@ -105,6 +105,25 @@ The app lock is a UI gate, not a cryptographic one. It isn't bound to a key oper
   above).
 - Binding metadata to authentication would mean authenticating before the picker can list
   accounts, which this design deliberately avoids.
+
+## Site icons (optional)
+
+Off by default. When turned on, creating a passkey makes the app fetch the site's home page
+(`https://<rpId>/`) and the icon it declares, or `/favicon.ico`. Requests go straight to the site
+(no third-party favicon service), over HTTPS only, with 5 s timeouts and 512 KiB caps, and happen
+right after you registered on that site, so the site learns nothing it didn't already know.
+Icons are stored inside the encrypted vault like other metadata, and aren't included in backups.
+
+Remaining risks:
+
+- **Image parsing:** the downloaded image is decoded by Android's image decoders inside the app
+  process, which holds the vault keys' handles. A decoder bug triggered by a hostile image would
+  run with the app's privileges. Dimensions are checked before decoding, and the result is
+  re-encoded to a 128×128 PNG, so only pixels are stored and the picker never sees the original.
+- **Network observers** see a connection to the site at registration time (they already saw the
+  browser's own connection).
+- **Redirects** are followed, HTTPS only, so an icon may come from another host the site points to
+  (a CDN). It is only an image; it never affects which site a passkey belongs to.
 
 ## Deliberate trade-offs
 

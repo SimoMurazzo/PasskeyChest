@@ -103,6 +103,8 @@ class ProviderActivity : ComponentActivity() {
                     val credentialId = Aead.randomBytes(16)
                     vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
                         options.userName, options.userDisplayName, alg)
+                    // Optional (off by default): the site icon, fetched after the response is sent.
+                    SiteIcons.fetchInBackground(this@ProviderActivity, rpId)
                     val clientData = WebAuthn.clientDataJson("webauthn.create", options.challenge, caller.origin,
                         caller.packageName.takeUnless { caller.isBrowser })
                     WebAuthn.registrationResponse(

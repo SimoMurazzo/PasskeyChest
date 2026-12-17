@@ -20,6 +20,8 @@ import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import app.passkeychest.R
 import app.passkeychest.vault.Vault
 import app.passkeychest.webauthn.WebAuthn
@@ -82,6 +84,12 @@ class ChestProviderService : CredentialProviderService() {
         val all = runCatching { Vault.get(this).passkeys() }
             .onFailure { Log.w(TAG, "Vault unavailable", it) }
             .getOrDefault(emptyList())
+        // Site icons (only if the user turned them on), decoded lazily per listed site.
+        val stored = runCatching { Vault.get(this).icons() }.getOrDefault(emptyMap())
+        val icons = HashMap<String, Icon?>()
+        fun iconOf(rpId: String) = icons.getOrPut(rpId) {
+            stored[rpId]?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let(Icon::createWithBitmap)
+        }
         // Same caller checks as the signing step, so a phishing page or app can't even make another
         // site's passkeys appear in the picker: browsers must be privileged and the RP ID must
         // match their origin; apps must be listed in the site's Digital Asset Links file.
@@ -100,6 +108,7 @@ class ChestProviderService : CredentialProviderService() {
                     pendingIntent(ProviderActivity.ACTION_GET, p.idB64), option,
                 )
                     .setDisplayName(p.label ?: p.userDisplayName)
+                    .apply { iconOf(rpId)?.let { setIcon(it) } }
                     .apply { p.lastUsedAt?.let { setLastUsedTime(Instant.ofEpochMilli(it)) } }
                     .build()
             }

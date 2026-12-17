@@ -13,7 +13,7 @@ import javax.net.ssl.HttpsURLConnection
  * Digital Asset Links check for native app callers: the relying party's site must publish
  * `https://<rpId>/.well-known/assetlinks.json` granting [RELATION] to the calling app's package
  * name and signing certificate(s). This is what stops a malicious app from using passkeys of
- * another site. It is the app's only network access, and browsers never trigger it.
+ * another site. Browsers never trigger it.
  *
  * Fails closed: any fetch or parse problem means "not verified".
  * Fetching follows the Digital Asset Links rules: HTTPS only, no redirects, and `include`
@@ -28,6 +28,9 @@ object AssetLinks {
     private const val CACHE_MS = 60 * 60 * 1000L
     private val HOST = Regex("^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,62}$")
 
+    /** A lower-case DNS name with a letter-led TLD (no IP literals, ports or paths). */
+    fun isValidHost(host: String) = HOST.matches(host)
+
     private class Entry(val ok: Boolean, val expires: Long)
     private val cache = ConcurrentHashMap<String, Entry>()
 
@@ -37,7 +40,7 @@ object AssetLinks {
      */
     fun isAppLinked(rpId: String, packageName: String, certFingerprints: List<String>): Boolean {
         val host = rpId.lowercase()
-        if (!HOST.matches(host) || certFingerprints.isEmpty()) return false
+        if (!isValidHost(host) || certFingerprints.isEmpty()) return false
         val key = "$host|$packageName|${certFingerprints.sorted().joinToString(",")}"
         cache[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return it.ok }
         val ok = runCatching {

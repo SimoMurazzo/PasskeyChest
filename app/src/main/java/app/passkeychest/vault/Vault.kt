@@ -72,19 +72,27 @@ class SecretSession internal constructor(private val dek: ByteArray) : AutoClose
  * Encrypted on-disk store, a single JSON file:
  * ```
  * { "v":1, "metaDek": <StrongBox meta key wrap>, "secretDek": <StrongBox auth key wrap>,
- *   "body": AES-GCM(metaDek, {"passkeys":[...], "backupPassword": AES-GCM(secretDek, pw)}) }
+ *   "body": AES-GCM(metaDek, {"passkeys":[...], "backupPassword": AES-GCM(secretDek, pw),
+ *                            "fetchIcons": bool, "icons": {rpId: PNG}}) }
  * ```
  * Envelope encryption keeps StrongBox (slow, tiny buffers) operations down to one 32-byte unwrap.
  */
 class Vault private constructor(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "vault.json"))
 
-    private class State(
+    private data class State(
         val metaDekWrapped: ByteArray,
         val secretDekWrapped: ByteArray?,
         val passkeys: List<PasskeyEntry>,
         val backupPassword: ByteArray?,
-    )
+        /** Opt-in: fetch site icons when a passkey is created. */
+        val fetchIcons: Boolean = false,
+        /** Site icons (small PNGs) by RP ID; only for sites that still have a passkey. */
+        val icons: Map<String, ByteArray> = emptyMap(),
+    ) {
+        /** Drops icons of sites that no longer have any passkey. */
+        fun pruned() = copy(icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } })
+    }
 
     // ---- Metadata (no user authentication; device must be unlocked) ----
 
@@ -101,21 +109,46 @@ class Vault private constructor(context: Context) {
     @Synchronized
     fun delete(credentialId: ByteArray) {
         val s = load()
-        save(State(s.metaDekWrapped, s.secretDekWrapped, s.passkeys.filterNot { it.credentialId.contentEquals(credentialId) }, s.backupPassword))
+        save(s.copy(passkeys = s.passkeys.filterNot { it.credentialId.contentEquals(credentialId) }).pruned())
     }
 
     @Synchronized
     fun rename(credentialId: ByteArray, label: String?) {
         val clean = label?.trim()?.take(MAX_LABEL)?.ifEmpty { null }
         val s = load()
-        save(State(s.metaDekWrapped, s.secretDekWrapped, s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLabel(clean) else it }, s.backupPassword))
+        save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLabel(clean) else it }))
     }
 
     @Synchronized
     fun markUsed(credentialId: ByteArray) {
         val s = load()
         val now = System.currentTimeMillis()
-        save(State(s.metaDekWrapped, s.secretDekWrapped, s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLastUsed(now) else it }, s.backupPassword))
+        save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLastUsed(now) else it }))
+    }
+
+    // ---- Site icons (optional; metadata like the rest) ----
+
+    @Synchronized
+    fun fetchIconsEnabled(): Boolean = load().fetchIcons
+
+    /** Only controls fetching: icons already stored are kept either way. */
+    @Synchronized
+    fun setFetchIcons(enabled: Boolean) {
+        save(load().copy(fetchIcons = enabled))
+    }
+
+    @Synchronized
+    fun icon(rpId: String): ByteArray? = load().icons[rpId]
+
+    @Synchronized
+    fun icons(): Map<String, ByteArray> = load().icons
+
+    /** Stores [png] for [rpId], unless the setting was turned off or the site has no passkey. */
+    @Synchronized
+    fun setIcon(rpId: String, png: ByteArray) {
+        val s = load()
+        if (!s.fetchIcons || s.passkeys.none { it.rpId == rpId }) return
+        save(s.copy(icons = s.icons + (rpId to png)))
     }
 
     // ---- Secrets (each operation needs a fresh biometric/PIN authorization) ----
@@ -135,7 +168,7 @@ class Vault private constructor(context: Context) {
             check(s.secretDekWrapped == null) { "Vault was initialized concurrently, try again" }
             val dek = Aead.randomBytes(32)
             val wrapped = request.cipher.iv + request.cipher.doFinal(dek)
-            save(State(s.metaDekWrapped, wrapped, s.passkeys, s.backupPassword))
+            save(s.copy(secretDekWrapped = wrapped))
             return SecretSession(dek)
         }
         val wrapped = checkNotNull(s.secretDekWrapped)
@@ -168,7 +201,7 @@ class Vault private constructor(context: Context) {
         val kept = s.passkeys.filterNot {
             (it.rpId == rpId && it.userId.contentEquals(userId)) || it.credentialId.contentEquals(credentialId)
         }
-        save(State(s.metaDekWrapped, s.secretDekWrapped, kept + entry, s.backupPassword))
+        save(s.copy(passkeys = kept + entry).pruned())
         return entry
     }
 
@@ -176,7 +209,7 @@ class Vault private constructor(context: Context) {
     fun setBackupPassword(session: SecretSession, password: String) {
         val s = load()
         val sealed = session.seal(password.toByteArray(Charsets.UTF_8), AAD_BACKUP_PASSWORD)
-        save(State(s.metaDekWrapped, s.secretDekWrapped, s.passkeys, sealed))
+        save(s.copy(backupPassword = sealed))
     }
 
     @Synchronized
@@ -211,6 +244,8 @@ class Vault private constructor(context: Context) {
                 outer.optString("secretDek").takeIf { it.isNotEmpty() }?.let(B64::decode),
                 (0 until list.length()).map { entryFromJson(list.getJSONObject(it)) },
                 body.optString("backupPassword").takeIf { it.isNotEmpty() }?.let(B64::decode),
+                body.optBoolean("fetchIcons", false),
+                body.optJSONObject("icons")?.let { o -> o.keys().asSequence().associateWith { B64.decode(o.getString(it)) } }.orEmpty(),
             )
         } finally {
             metaDek.fill(0)
@@ -226,6 +261,8 @@ class Vault private constructor(context: Context) {
         val body = JSONObject()
             .put("passkeys", JSONArray(state.passkeys.map(::entryToJson)))
             .apply { state.backupPassword?.let { put("backupPassword", B64.encode(it)) } }
+            .put("fetchIcons", state.fetchIcons)
+            .put("icons", JSONObject(state.icons.mapValues { B64.encode(it.value) }))
         val outer = JSONObject()
             .put("v", 1)
             .put("metaDek", B64.encode(state.metaDekWrapped))
