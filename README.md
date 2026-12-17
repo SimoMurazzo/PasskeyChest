@@ -13,6 +13,9 @@ limitations: [docs/SECURITY.md](docs/SECURITY.md).
 - Every passkey use, creation, export, import and deletion asks for a **Class 3 biometric, or the
   device PIN/pattern/password**. The prompt is bound to the StrongBox key operation
   (`CryptoObject`, timeout 0).
+- **App lock:** opening the app asks for a biometric or the device PIN. The app locks again as soon
+  as it leaves the foreground. The lock only hides the passkey list; the keys are protected as
+  described below.
 - Algorithms: **ES256**, **Ed25519** (COSE -8 `EdDSA` and -19) and **ML-DSA-44/65/87**
   (COSE -48/-49/-50, `AKP` keys). Among the algorithms the relying party (RP) offers, the app
   picks ML-DSA first (post-quantum), then ES256 (what mainstream providers use, so the choice

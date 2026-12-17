@@ -14,6 +14,23 @@ class AuthFailedException(val code: Int, message: String) : Exception(message) {
             code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
 }
 
+/** Shows the biometric/PIN prompt without a key operation (used to unlock the app's UI). */
+suspend fun Activity.confirmUser(title: String): Unit =
+    suspendCancellableCoroutine { cont ->
+        val signal = CancellationSignal()
+        cont.invokeOnCancellation { signal.cancel() }
+        BiometricPrompt.Builder(this)
+            .setTitle(title)
+            .setAllowedAuthenticators(HardwareKeys.AUTHENTICATORS)
+            .build()
+            .authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = cont.resume(Unit)
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (cont.isActive) cont.resumeWithException(AuthFailedException(errorCode, errString.toString()))
+                }
+            })
+    }
+
 /**
  * Shows the system prompt (Class 3 biometric, falling back to the device PIN/pattern/password)
  * and returns [cipher] once the Keystore has authorized it for exactly one operation.

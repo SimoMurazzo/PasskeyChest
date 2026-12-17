@@ -8,7 +8,7 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | Threat | Protection |
 |---|---|
 | Stolen or seized phone, locked | Both StrongBox keys require an unlocked device, so the vault can't be decrypted. |
-| Phone unlocked, attacker without biometric/PIN | Private keys need a fresh biometric/PIN authorization bound to the exact StrongBox operation. |
+| Phone unlocked, attacker without biometric/PIN | Private keys need a fresh biometric/PIN authorization bound to the exact StrongBox operation. The app lock hides the passkey list. |
 | File-level copy of app data (backup tools, forensic image) | The vault is encrypted under non-exportable StrongBox keys. Cloud backup and device transfer are disabled. |
 | Phishing website | Browser-vouched origin plus RP ID check (below). |
 | Malicious app asking for another site's passkey | Digital Asset Links check (below). |
@@ -86,8 +86,25 @@ syncing or exportable passkey managers.
 
 RP IDs, user names, labels and timestamps can be decrypted without a biometric prompt while the
 device is unlocked, because the system must list passkeys without UI. Other apps can't read
-them, since the data is in app-private storage under a StrongBox key. But anyone using the
-unlocked phone can open PasskeyChest and see which sites you have passkeys for.
+them, since the data is in app-private storage under a StrongBox key.
+
+### App lock
+
+Opening PasskeyChest requires a biometric or the device PIN, so someone holding your unlocked
+phone can't browse the passkey list. The app locks whenever it leaves the foreground. It stays
+unlocked for its own file pickers, the provider settings screen and screen rotation. While locked,
+the screen doesn't read the vault and drops the loaded list from memory.
+
+The app lock is a UI gate, not a cryptographic one. It isn't bound to a key operation
+(no `CryptoObject`), and the metadata key doesn't require authentication. So:
+
+- Private keys don't depend on it. Each use still needs its own StrongBox-bound authorization.
+- Metadata stays readable by the app's own code. The system's passkey picker still lists your
+  accounts (site, user name, label) to any app or website that requests a sign-in, without
+  authentication. Only passkeys for sites the caller may use are listed (see caller verification
+  above).
+- Binding metadata to authentication would mean authenticating before the picker can list
+  accounts, which this design deliberately avoids.
 
 ## Deliberate trade-offs
 

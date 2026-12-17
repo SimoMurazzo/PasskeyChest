@@ -137,6 +137,12 @@ It has a single screen: a list of passkeys, a details dialog for renaming and de
 overflow menu for backups and the system provider settings. `ProviderActivity` is translucent,
 and the only thing the user sees from it is the system biometric prompt.
 
+`MainActivity` has an app lock: a `BiometricPrompt` without a `CryptoObject` (biometric or device
+credential), shown automatically when the app comes to the foreground. The unlocked state lives in
+memory and resets in `onStop`. The exceptions are configuration changes and the app's own
+intents (document pickers, provider settings), which set a one-shot "away on purpose" flag. See
+[SECURITY.md](SECURITY.md#app-lock) for what it does and doesn't protect.
+
 ## Build and CI
 
 - AGP 9.5, Gradle 9.9 (wrapper pinned by SHA-256), Kotlin 2.5, compileSdk 37.1, targetSdk 37.

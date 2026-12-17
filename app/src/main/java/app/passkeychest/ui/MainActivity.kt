@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.Surface
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +90,7 @@ import app.passkeychest.backup.normalizePassphrase
 import app.passkeychest.crypto.AuthFailedException
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.crypto.authorize
+import app.passkeychest.crypto.confirmUser
 import app.passkeychest.provider.ChestProviderService
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.SecretSession
@@ -98,7 +102,31 @@ import java.text.DateFormat
 import java.util.Date
 import javax.crypto.AEADBadTagException
 
+/**
+ * UI lock: the app's screen needs biometric/PIN every time it comes back to the foreground.
+ * Process-wide so rotating the screen doesn't ask again. This only hides the UI; the keys keep
+ * their own per-use authentication.
+ */
+object AppLock {
+    var unlocked by mutableStateOf(false)
+    /** Set while the app sends the user to its own file picker or settings, which must not relock it. */
+    var awayOnPurpose = false
+}
+
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !AppLock.awayOnPurpose) AppLock.unlocked = false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppLock.awayOnPurpose = false
+    }
+
+    /** Call right before launching our own file picker or settings screen. */
+    fun leavingOnPurpose() { AppLock.awayOnPurpose = true }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -122,6 +150,7 @@ class MainActivity : ComponentActivity() {
     }.getOrDefault(false)
 
     fun openProviderSettings() {
+        leavingOnPurpose()
         runCatching { CredentialManager.create(this).createSettingsPendingIntent().send() }
             .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
@@ -161,6 +190,10 @@ private fun App(activity: MainActivity) {
     suspend fun refresh() {
         readiness = HardwareKeys.readiness(context)
         if (readiness != HardwareKeys.Readiness.Ready) return
+        if (!AppLock.unlocked) {
+            passkeys = emptyList()
+            return
+        }
         providerEnabled = activity.isProviderEnabled()
         runCatching {
             withContext(Dispatchers.IO) {
@@ -191,7 +224,28 @@ private fun App(activity: MainActivity) {
         }
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { refresh() } }
+    // Ask once per return to the foreground; after a cancel, wait for the Unlock button.
+    var autoPrompted by remember { mutableStateOf(false) }
+    fun unlock() {
+        scope.launch {
+            try {
+                activity.confirmUser("Unlock PasskeyChest")
+                AppLock.unlocked = true
+            } catch (_: AuthFailedException) {
+                // stay locked
+            }
+            refresh()
+        }
+    }
+    // Leaving the foreground re-arms the automatic prompt for the next return.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { autoPrompted = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch { refresh() }
+        if (!AppLock.unlocked && !autoPrompted && HardwareKeys.readiness(context) == HardwareKeys.Readiness.Ready) {
+            autoPrompted = true
+            unlock()
+        }
+    }
     LaunchedEffect(Unit) { refresh() }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -234,6 +288,11 @@ private fun App(activity: MainActivity) {
     var menuOpen by remember { mutableStateOf(false) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
+    if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
+        LockedScreen(onUnlock = ::unlock)
+        return
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -249,10 +308,10 @@ private fun App(activity: MainActivity) {
                             enabled = busy == null,
                             canRotate = hasBackupPassword,
                             onExport = {
-                                if (hasBackupPassword) exportLauncher.launch(exportFileName())
+                                if (hasBackupPassword) { activity.leavingOnPurpose(); exportLauncher.launch(exportFileName()) }
                                 else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
                             },
-                            onImport = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
+                            onImport = { activity.leavingOnPurpose(); importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
                             onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
                             onProviderSettings = activity::openProviderSettings,
                         )
@@ -344,6 +403,7 @@ private fun App(activity: MainActivity) {
                         dialog = Dialog.None
                         if (d.forExport) {
                             pendingPassphrase = d.passphrase
+                            activity.leavingOnPurpose()
                             exportLauncher.launch(exportFileName())
                         } else {
                             run("Saving passphrase…") {
@@ -528,6 +588,24 @@ private fun assignSiteHues(rpIds: List<String>): Map<String, Float> {
 private fun siteColors(hue: Float): Pair<Color, Color> =
     if (isSystemInDarkTheme()) Color.hsl(hue, 0.35f, 0.30f) to Color.hsl(hue, 0.65f, 0.80f)
     else Color.hsl(hue, 0.60f, 0.87f) to Color.hsl(hue, 0.70f, 0.30f)
+
+@Composable
+private fun LockedScreen(onUnlock: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            Image(
+                painterResource(R.mipmap.ic_launcher_art), contentDescription = null,
+                // The launcher art has 10% transparent padding per side; scale it to fill the circle.
+                modifier = Modifier.size(120.dp).clip(CircleShape).graphicsLayer { scaleX = 1.3f; scaleY = 1.3f },
+            )
+            Text("PasskeyChest is locked", style = MaterialTheme.typography.titleLarge)
+            FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+        }
+    }
+}
 
 @Composable
 private fun PasskeyRow(p: PasskeyEntry, hue: Float, onClick: () -> Unit) {
