@@ -128,6 +128,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Keep the passkey list out of the recent-apps thumbnail (screenshots stay allowed,
+        // unlike FLAG_SECURE): Recents shows a blank card instead of the last unlocked screen.
+        setRecentsScreenshotEnabled(false)
         setContent {
             ChestTheme { App(this) }
         }

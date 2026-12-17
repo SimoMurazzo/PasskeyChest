@@ -139,8 +139,11 @@ Remaining risks:
   - Transports and extension outputs may differ from other providers.
 - **Signature counter is always 0.** Relying parties can't detect a cloned passkey through the
   counter, which is standard for syncable passkeys.
-- **Screenshots are allowed** (by request). The backup passphrase dialog can therefore be
-  screenshotted, and may appear in the recent-apps thumbnail.
+- **Screenshots are allowed** (by request), so the backup passphrase dialog can be
+  screenshotted. `FLAG_SECURE` is not used. Instead the app disables only its recent-apps
+  snapshot (`setRecentsScreenshotEnabled(false)`), so Recents shows a blank card rather than the
+  last unlocked screen. Other apps can't take screenshots of PasskeyChest either way; a
+  screenshot needs the user's action or an accessibility service the user enabled.
 
 ## Operational risks
 
