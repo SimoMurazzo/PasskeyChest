@@ -1,6 +1,8 @@
 package app.passkeychest.ui
 
 import android.content.ComponentName
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.ImageBitmap
@@ -34,7 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +45,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,7 +70,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import android.text.format.DateUtils
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
         // Keep the passkey list out of the recent-apps thumbnail (screenshots stay allowed,
         // unlike FLAG_SECURE): Recents shows a blank card instead of the last unlocked screen.
         setRecentsScreenshotEnabled(false)
+        AppTheme.load(this)
         setContent {
             ChestTheme { App(this) }
         }
@@ -182,6 +183,8 @@ private fun App(activity: MainActivity) {
     var passkeys by remember { mutableStateOf<List<PasskeyEntry>>(emptyList()) }
     var hasBackupPassword by remember { mutableStateOf(false) }
     var fetchIcons by remember { mutableStateOf(false) }
+    val woodTheme = !AppTheme.material
+    val wood = woodPalette()
     var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var providerEnabled by remember { mutableStateOf(true) }
@@ -299,8 +302,10 @@ private fun App(activity: MainActivity) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
+    val woodScreen = woodTheme && ready
+
     if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
-        LockedScreen(onUnlock = ::unlock)
+        LockedScreen(onUnlock = ::unlock, wood = if (woodTheme) wood else null)
         return
     }
 
@@ -325,14 +330,21 @@ private fun App(activity: MainActivity) {
             }
         },
         onProviderSettings = activity::openProviderSettings,
-    ) else Scaffold(
+        wood = if (woodTheme) wood else null,
+        onToggleMaterial = { AppTheme.setMaterial(context, !AppTheme.material) },
+    ) else Box(Modifier.fillMaxSize()) {
+    // Drawn as a separate, cached layer under the Scaffold, so scrolling doesn't redraw it.
+    if (woodScreen) Box(Modifier.fillMaxSize().chestInterior(wood))
+    Scaffold(
+        containerColor = if (woodScreen) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("PasskeyChest") },
+                colors = woodTopBarColors(if (woodScreen) wood else null),
+                title = { WoodTitle("PasskeyChest", if (woodScreen) wood else null) },
                 actions = {
                     if (ready) {
                         IconButton(onClick = { showSettings = true }) {
-                            Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings")
+                            WoodIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
                         }
                     }
                 },
@@ -366,26 +378,50 @@ private fun App(activity: MainActivity) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
                         "No passkeys yet.\nCreate one on a website, for example webauthn.io.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = if (woodScreen) wood.style(MaterialTheme.typography.bodyLarge, secondary = true)
+                            else MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.woodTextRelief(if (woodScreen) wood else null),
                     )
                 }
                 return@Column
             }
             val hues = remember(passkeys) { assignSiteHues(passkeys.map { it.rpId }) }
-            LazyColumn(Modifier.fillMaxSize()) {
+            if (woodScreen) LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(passkeys, key = { it.idB64 }) { p ->
+                    PlankRow(p, hues.getValue(p.rpId), siteIcons[p.rpId], wood) { dialog = Dialog.Details(p) }
+                }
+            } else LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // Material 3 Expressive grouped list: separate tiles, large outer corners, small inner ones.
                 itemsIndexed(passkeys, key = { _, p -> p.idB64 }) { index, p ->
-                    if (index > 0) HorizontalDivider()
-                    PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
+                    val big = 20.dp
+                    val small = 4.dp
+                    val shape = RoundedCornerShape(
+                        topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
+                        bottomStart = if (index == passkeys.lastIndex) big else small, bottomEnd = if (index == passkeys.lastIndex) big else small,
+                    )
+                    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                        PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
+                    }
                 }
             }
         }
     }
+    }
 
+    val dialogWood = if (woodTheme) wood else null
     when (val d = dialog) {
         Dialog.None -> Unit
-        is Dialog.ShowPassphrase -> AlertDialog(
+        is Dialog.ShowPassphrase -> ChestDialog(
+            wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
             title = { Text(if (d.forExport) "Your backup passphrase" else "New backup passphrase") },
             text = {
@@ -408,7 +444,8 @@ private fun App(activity: MainActivity) {
         is Dialog.ConfirmPassphrase -> {
             var typed by remember(d) { mutableStateOf("") }
             val matches = normalizePassphrase(typed) == d.passphrase
-            AlertDialog(
+            ChestDialog(
+                wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
                 title = { Text("Confirm passphrase") },
                 text = {
@@ -441,7 +478,8 @@ private fun App(activity: MainActivity) {
         }
         is Dialog.ImportPassphrase -> {
             var typed by remember(d) { mutableStateOf("") }
-            AlertDialog(
+            ChestDialog(
+                wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
                 title = { Text("Import backup") },
                 text = {
@@ -473,8 +511,9 @@ private fun App(activity: MainActivity) {
         is Dialog.Details -> {
             val p = d.entry
             var name by remember(d) { mutableStateOf(p.label ?: "") }
-            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            AlertDialog(
+            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, java.util.Locale.ENGLISH)
+            ChestDialog(
+                wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
                 title = { Text(p.rpId) },
                 text = {
@@ -513,7 +552,8 @@ private fun App(activity: MainActivity) {
                 },
             )
         }
-        is Dialog.ConfirmDelete -> AlertDialog(
+        is Dialog.ConfirmDelete -> ChestDialog(
+            wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
             title = { Text("Delete passkey?") },
             text = { Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. You may lose access to that account unless it is in a backup.") },
@@ -524,11 +564,12 @@ private fun App(activity: MainActivity) {
                         activity.withSecrets("Delete passkey", d.entry.rpId) { vault, _ -> vault.delete(d.entry.credentialId) }
                         "Passkey deleted"
                     }
-                }) { Text("Delete") }
+                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
         )
-        Dialog.ConfirmErase -> AlertDialog(
+        Dialog.ConfirmErase -> ChestDialog(
+            wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
             title = { Text("Erase vault?") },
             text = { Text("All passkeys and the saved backup passphrase on this device will be permanently deleted.") },
@@ -539,7 +580,7 @@ private fun App(activity: MainActivity) {
                         withContext(Dispatchers.IO) { Vault.get(context).wipeEverything() }
                         "Vault erased"
                     }
-                }) { Text("Erase") }
+                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Erase") }
             },
             dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
         )
@@ -572,54 +613,109 @@ private fun assignSiteHues(rpIds: List<String>): Map<String, Float> {
 /** Container and content colours for a site hue, tuned for light and dark themes. */
 @Composable
 private fun siteColors(hue: Float): Pair<Color, Color> =
-    if (isSystemInDarkTheme()) Color.hsl(hue, 0.35f, 0.30f) to Color.hsl(hue, 0.65f, 0.80f)
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.hsl(hue, 0.35f, 0.30f) to Color.hsl(hue, 0.65f, 0.80f)
     else Color.hsl(hue, 0.60f, 0.87f) to Color.hsl(hue, 0.70f, 0.30f)
 
 @Composable
-private fun LockedScreen(onUnlock: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?) {
+    Box(Modifier.fillMaxSize()) {
+        if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
+        else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         Column(
+            Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Image(
-                painterResource(R.mipmap.ic_launcher_art), contentDescription = null,
-                // The launcher art has 10% transparent padding per side; scale it to fill the circle.
-                modifier = Modifier.size(120.dp).clip(CircleShape).graphicsLayer { scaleX = 1.3f; scaleY = 1.3f },
-            )
-            Text("PasskeyChest is locked", style = MaterialTheme.typography.titleLarge)
-            FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+            val art = @Composable {
+                Image(
+                    painterResource(R.mipmap.ic_launcher_art), contentDescription = null,
+                    // The launcher art has 10% transparent padding per side; scale it to fill the circle.
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f },
+                )
+            }
+            if (wood != null) BrassFrame(wood, frameSize = 150.dp, innerSize = 120.dp) { art() }
+            else Box(Modifier.size(120.dp).clip(CircleShape)) { art() }
+            Text("PasskeyChest is locked",
+                style = wood?.style(MaterialTheme.typography.titleLarge)
+                    ?: MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onBackground),
+                modifier = Modifier.woodTextRelief(wood))
+            if (wood != null) WoodButton("Unlock", wood, onUnlock)
+            else FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+        }
+    }
+}
+
+@Composable
+private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
+    if (icon != null) {
+        // A neutral disc keeps transparent and dark icons visible in both themes.
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)))
+        }
+    } else {
+        val (container, content) = siteColors(hue)
+        Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+            Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
+                style = MaterialTheme.typography.titleMedium, color = content)
+        }
+    }
+}
+
+/**
+ * "Created 5 min ago", "Last used yesterday"… Formatted here in English, like the rest of the app,
+ * instead of with DateUtils, which follows the phone's language and gave mixed text ("9 min fa").
+ */
+private fun lastActivity(p: PasskeyEntry): String =
+    p.lastUsedAt?.let { "Last used ${ago(it)}" } ?: "Created ${ago(p.createdAt)}"
+
+private fun ago(t: Long): String {
+    val minutes = (System.currentTimeMillis() - t) / 60_000
+    val day = 24 * 60
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < day -> "${minutes / 60} h ago"
+        minutes < 2 * day -> "yesterday"
+        minutes < 7 * day -> "${minutes / day} days ago"
+        else -> "on " + java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+            .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()))
+    }
+}
+
+/** A passkey as a wooden plank, for the optional chest look. */
+@Composable
+private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: WoodPalette, onClick: () -> Unit) {
+    // Stable per passkey, so each plank keeps its own grain (and maybe a knot).
+    val seed = remember(p.idB64) { (p.idB64.hashCode() and 0xffff) / 97f }
+    Plank(seed, wood, onClick = onClick) {
+        Row(Modifier.padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrassFrame(wood) { SiteAvatar(p, hue, icon) }
+            Spacer(Modifier.width(14.dp))
+            val t = wood.onPlank()
+            Column(Modifier.woodTextRelief(t)) {
+                Text(p.label ?: p.accountName.ifEmpty { "(no name)" },
+                    style = t.style(MaterialTheme.typography.titleMedium),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.rpId, style = t.style(MaterialTheme.typography.bodyMedium, secondary = true),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(lastActivity(p), style = t.style(MaterialTheme.typography.bodySmall, secondary = true))
+            }
         }
     }
 }
 
 @Composable
 private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick: () -> Unit) {
-    val (container, content) = siteColors(hue)
-    val now = System.currentTimeMillis()
-    fun ago(t: Long) = DateUtils.getRelativeTimeSpanString(t, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
-        leadingContent = {
-            if (icon != null) {
-                // A neutral disc keeps transparent and dark icons visible in both themes.
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Image(icon, contentDescription = null, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)))
-                }
-            } else {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-                    Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.titleMedium, color = content)
-                }
-            }
-        },
+        leadingContent = { SiteAvatar(p, hue, icon) },
         supportingContent = {
             Column {
                 Text(p.rpId, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    p.lastUsedAt?.let { "Last used ${ago(it)}" } ?: "Created ${ago(p.createdAt)}",
+                    lastActivity(p),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

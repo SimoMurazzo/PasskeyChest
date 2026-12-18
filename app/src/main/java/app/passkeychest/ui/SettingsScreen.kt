@@ -2,7 +2,15 @@ package app.passkeychest.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,63 +52,93 @@ internal fun SettingsScreen(
     onRotate: () -> Unit,
     onToggleIcons: () -> Unit,
     onProviderSettings: () -> Unit,
+    /** Non-null when the wooden chest look is on. */
+    wood: WoodPalette?,
+    onToggleMaterial: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
+    Box(Modifier.fillMaxSize()) {
+        if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
+        Scaffold(
+            containerColor = if (wood != null) Color.Transparent else MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    colors = woodTopBarColors(wood),
+                    title = { WoodTitle("Settings", wood) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            WoodIcon(R.drawable.ic_arrow_back, "Back", wood)
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+                Section("Backup", wood, seed = 11.3f) {
+                    Item(wood, R.drawable.ic_upload, "Export backup",
+                        if (hasBackupPassword) "Encrypted with your backup passphrase"
+                        else "You'll get a new passphrase to write down first",
+                        enabled = !busy, onClick = onExport)
+                    Item(wood, R.drawable.ic_download, "Import backup", "Adds passkeys from a backup file",
+                        enabled = !busy, onClick = onImport)
+                    if (hasBackupPassword) {
+                        Item(wood, R.drawable.ic_autorenew, "Rotate backup passphrase", "Future backups use a new passphrase",
+                            enabled = !busy, onClick = onRotate)
                     }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
 
-            Header("Backup")
-            Item(R.drawable.ic_upload, "Export backup",
-                if (hasBackupPassword) "Encrypted with your backup passphrase"
-                else "You'll get a new passphrase to write down first",
-                enabled = !busy, onClick = onExport)
-            Item(R.drawable.ic_download, "Import backup", "Adds passkeys from a backup file",
-                enabled = !busy, onClick = onImport)
-            if (hasBackupPassword) {
-                Item(R.drawable.ic_autorenew, "Rotate backup passphrase", "Future backups use a new passphrase",
-                    enabled = !busy, onClick = onRotate)
+                Section("Appearance", wood, seed = 27.9f) {
+                    Item(wood, R.drawable.ic_palette, "Use Material theme",
+                        "Colours from your wallpaper, instead of the wooden chest",
+                        enabled = true, onClick = onToggleMaterial, role = Role.Switch) {
+                        if (wood != null) WoodSwitch(checked = false, p = wood)
+                        else Switch(checked = true, onCheckedChange = null)
+                    }
+                    Item(wood, R.drawable.ic_image, "Fetch site icons",
+                        "When you create a passkey, download the site's icon from the site itself",
+                        enabled = !busy, onClick = onToggleIcons, role = Role.Switch) {
+                        if (wood != null) WoodSwitch(checked = fetchIcons, p = wood, enabled = !busy)
+                        else Switch(checked = fetchIcons, onCheckedChange = null, enabled = !busy)
+                    }
+                }
+
+                Section("System", wood, seed = 41.6f) {
+                    Item(wood, R.drawable.ic_tune, "Passkey provider settings",
+                        if (providerEnabled) "PasskeyChest is enabled" else "PasskeyChest isn't enabled yet",
+                        enabled = true, onClick = onProviderSettings)
+                }
+                Spacer(Modifier.height(16.dp))
             }
-
-            Header("Appearance")
-            Item(R.drawable.ic_image, "Fetch site icons",
-                "When you create a passkey, download the site's icon from the site itself",
-                enabled = !busy, onClick = onToggleIcons, role = Role.Switch) {
-                Switch(checked = fetchIcons, onCheckedChange = null, enabled = !busy)
-            }
-
-            Header("System")
-            Item(R.drawable.ic_tune, "Passkey provider settings",
-                if (providerEnabled) "PasskeyChest is enabled" else "PasskeyChest isn't enabled yet",
-                enabled = true, onClick = onProviderSettings)
         }
     }
 }
 
+/** A titled group of settings; with the wooden look, the group sits on its own plank. */
 @Composable
-private fun Header(text: String) {
+private fun Section(title: String, wood: WoodPalette?, seed: Float, content: @Composable () -> Unit) {
     Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+        title,
+        style = wood?.style(MaterialTheme.typography.titleSmall)
+            ?: MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.primary),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).woodTextRelief(wood),
     )
+    // Material 3 Expressive grouped list: each setting is its own tile (see Item), 2 dp apart; the
+    // group's clip rounds the outer corners of the first and last tile.
+    if (wood == null) Column(
+        Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp)),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) { content() }
+    else Plank(seed, wood, Modifier.padding(horizontal = 10.dp)) {
+        Column(Modifier.padding(vertical = 6.dp)) { content() }
+    }
 }
 
 @Composable
 private fun Item(
+    wood: WoodPalette?,
     icon: Int,
     title: String,
     summary: String,
@@ -110,13 +148,36 @@ private fun Item(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val alpha = if (enabled) 1f else 0.38f
+    val secondary = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant
+    // Settings rows sit on planks: pyrographed text there.
+    val titleStyle = wood?.onPlank()?.style(MaterialTheme.typography.bodyLarge, alpha = alpha)
+        ?: MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+    val summaryStyle = wood?.onPlank()?.style(MaterialTheme.typography.bodyMedium, secondary = true, alpha = alpha)
+        ?: MaterialTheme.typography.bodyMedium.copy(color = secondary.copy(alpha = alpha))
+    if (wood == null) {
+        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            ItemContent(wood, icon, title, summary, enabled, onClick, role, trailing, alpha, secondary, titleStyle, summaryStyle)
+        }
+    } else ItemContent(wood, icon, title, summary, enabled, onClick, role, trailing, alpha, secondary, titleStyle, summaryStyle)
+}
+
+@Composable
+private fun ItemContent(
+    wood: WoodPalette?, icon: Int, title: String, summary: String, enabled: Boolean, onClick: () -> Unit,
+    role: Role, trailing: (@Composable () -> Unit)?, alpha: Float, secondary: Color, titleStyle: TextStyle, summaryStyle: TextStyle,
+) {
     ListItem(
         modifier = Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) },
-        supportingContent = { Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) },
+        leadingContent = {
+            if (wood != null) WoodIcon(icon, null, wood, secondary = true, alpha = alpha)
+            else Icon(painterResource(icon), contentDescription = null, tint = secondary.copy(alpha = alpha))
+        },
+        supportingContent = {
+            Text(summary, style = summaryStyle, modifier = Modifier.woodTextRelief(wood?.onPlank()))
+        },
         trailingContent = trailing,
     ) {
-        Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+        Text(title, style = titleStyle, modifier = Modifier.woodTextRelief(wood?.onPlank()))
     }
 }

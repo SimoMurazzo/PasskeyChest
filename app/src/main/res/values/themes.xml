@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.PasskeyChest" parent="android:Theme.Material.Light.NoActionBar">
-        <!-- Brown instead of white while the app starts. -->
+        <!-- Dark walnut (the default wooden chest look) instead of white while the app starts. -->
         <item name="android:windowBackground">@color/window_background</item>
     </style>
 
