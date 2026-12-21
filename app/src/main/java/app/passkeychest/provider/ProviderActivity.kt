@@ -23,6 +23,7 @@ import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCreden
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
+import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.AuthFailedException
 import app.passkeychest.crypto.HardwareKeys
@@ -81,7 +82,7 @@ class ProviderActivity : ComponentActivity() {
         if (!withContext(Dispatchers.IO) { caller.mayUse(rpId) }) {
             throw CreateFailure(CreatePublicKeyCredentialDomException(SecurityError(), notAllowedMessage(caller, rpId)))
         }
-        val alg = WebAuthn.chooseAlgorithm(options.algorithms)
+        val alg = WebAuthn.chooseAlgorithm(options.algorithms, AlgorithmPriority.load(this))
             ?: throw CreateFailure(CreatePublicKeyCredentialDomException(NotSupportedError(), "No supported algorithm"))
         val vault = Vault.get(this)
         val excluded = withContext(Dispatchers.IO) {

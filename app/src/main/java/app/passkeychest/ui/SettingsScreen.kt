@@ -52,6 +52,9 @@ internal fun SettingsScreen(
     onRotate: () -> Unit,
     onToggleIcons: () -> Unit,
     onProviderSettings: () -> Unit,
+    /** The algorithm new passkeys prefer, shown under the entry to the priority page. */
+    firstAlgorithm: String,
+    onAlgorithms: () -> Unit,
     /** Non-null when the wooden chest look is on. */
     wood: WoodPalette?,
     onToggleMaterial: () -> Unit,
@@ -110,6 +113,11 @@ internal fun SettingsScreen(
                         if (providerEnabled) "PasskeyChest is enabled" else "PasskeyChest isn't enabled yet",
                         enabled = true, onClick = onProviderSettings)
                 }
+
+                Section("Advanced", wood, seed = 5.7f) {
+                    Item(wood, R.drawable.ic_swap_vert, "Algorithm priority",
+                        "New passkeys prefer $firstAlgorithm", enabled = true, onClick = onAlgorithms)
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -118,7 +126,7 @@ internal fun SettingsScreen(
 
 /** A titled group of settings; with the wooden look, the group sits on its own plank. */
 @Composable
-private fun Section(title: String, wood: WoodPalette?, seed: Float, first: Boolean = false, content: @Composable () -> Unit) {
+internal fun Section(title: String, wood: WoodPalette?, seed: Float, first: Boolean = false, content: @Composable () -> Unit) {
     // The first title starts where the first plank does on the home screen, 8 dp under the bar.
     Text(
         title,
@@ -138,7 +146,7 @@ private fun Section(title: String, wood: WoodPalette?, seed: Float, first: Boole
 }
 
 @Composable
-private fun Item(
+internal fun Item(
     wood: WoodPalette?,
     icon: Int,
     title: String,

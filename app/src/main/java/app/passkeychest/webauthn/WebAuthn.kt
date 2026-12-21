@@ -1,6 +1,7 @@
 package app.passkeychest.webauthn
 
 import app.passkeychest.crypto.Cbor
+import app.passkeychest.crypto.AlgorithmOption
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.util.B64
 import com.upokecenter.cbor.CBORObject
@@ -102,18 +103,18 @@ object WebAuthn {
     }
 
     /**
-     * Algorithm choice, among those the relying party offers:
-     * 1. ML-DSA (post-quantum), in the relying party's order, whenever offered;
-     * 2. otherwise ES256, what mainstream passkey providers use, so the choice doesn't stand out;
-     * 3. otherwise the first other supported algorithm (Ed25519).
+     * Algorithm choice, among those the relying party offers: the first option in [priority]
+     * (the user's ranking, see [AlgorithmPriority]) that the relying party accepts. Within one
+     * option (Ed25519 has two identifiers), the relying party's order decides.
+     * The default ranking puts ML-DSA (post-quantum) first, then ES256, what mainstream passkey
+     * providers use, then Ed25519.
      * An empty list means "ES256 or RS256" per the spec, and we choose ES256.
      */
-    fun chooseAlgorithm(requested: List<Int>): PasskeyAlgorithm? {
+    fun chooseAlgorithm(requested: List<Int>, priority: List<AlgorithmOption> = AlgorithmOption.DEFAULT): PasskeyAlgorithm? {
         if (requested.isEmpty()) return PasskeyAlgorithm.ES256
         val supported = requested.mapNotNull(PasskeyAlgorithm::fromCose)
-        return supported.firstOrNull { it.mldsa != null }
-            ?: supported.firstOrNull { it == PasskeyAlgorithm.ES256 }
-            ?: supported.firstOrNull()
+        for (option in priority) supported.firstOrNull { it in option.algorithms }?.let { return it }
+        return null
     }
 
     // ---------------- Origins ----------------

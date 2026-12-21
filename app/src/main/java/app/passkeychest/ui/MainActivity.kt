@@ -80,6 +80,7 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.passkeychest.R
+import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.backup.BackupCodec
 import app.passkeychest.backup.Diceware
 import app.passkeychest.backup.exportAll
@@ -300,6 +301,7 @@ private fun App(activity: MainActivity) {
     fun exportFileName() = "passkeychest-backup-${java.time.LocalDate.now()}.json"
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
     val woodScreen = woodTheme && ready
@@ -309,7 +311,10 @@ private fun App(activity: MainActivity) {
         return
     }
 
-    if (showSettings && ready) SettingsScreen(
+    if (showSettings && showAlgorithms && ready) AlgorithmsScreen(
+        wood = if (woodTheme) wood else null,
+        onBack = { showAlgorithms = false },
+    ) else if (showSettings && ready) SettingsScreen(
         snackbar = snackbar,
         busy = busy != null,
         hasBackupPassword = hasBackupPassword,
@@ -330,6 +335,8 @@ private fun App(activity: MainActivity) {
             }
         },
         onProviderSettings = activity::openProviderSettings,
+        firstAlgorithm = remember(showAlgorithms) { AlgorithmPriority.load(context).first().label },
+        onAlgorithms = { showAlgorithms = true },
         wood = if (woodTheme) wood else null,
         onToggleMaterial = { AppTheme.setMaterial(context, !AppTheme.material) },
     ) else Box(Modifier.fillMaxSize()) {

@@ -1,0 +1,50 @@
+package app.passkeychest.crypto
+
+import android.content.Context
+import androidx.core.content.edit
+
+/**
+ * The algorithms a user can rank, in the default order. Ed25519 covers both of its COSE
+ * identifiers ("EdDSA" and the fully specified one), which share keys and signatures.
+ */
+enum class AlgorithmOption(
+    internal val key: String,
+    val label: String,
+    val summary: String,
+    val algorithms: List<PasskeyAlgorithm>,
+) {
+    ML_DSA_87("ml-dsa-87", "ML-DSA-87", "Post-quantum, strongest, largest signatures", listOf(PasskeyAlgorithm.ML_DSA_87)),
+    ML_DSA_65("ml-dsa-65", "ML-DSA-65", "Post-quantum, balanced", listOf(PasskeyAlgorithm.ML_DSA_65)),
+    ML_DSA_44("ml-dsa-44", "ML-DSA-44", "Post-quantum, smallest signatures", listOf(PasskeyAlgorithm.ML_DSA_44)),
+    ES256("es256", "ECDSA P-256", "What most passkey providers use", listOf(PasskeyAlgorithm.ES256)),
+    ED25519("ed25519", "Ed25519", "Modern elliptic curve, small and fast", listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519));
+
+    val postQuantum: Boolean get() = algorithms.any { it.postQuantum }
+
+    companion object {
+        val DEFAULT: List<AlgorithmOption> = entries.toList()
+    }
+}
+
+/**
+ * The user's ranking of [AlgorithmOption]s, used when a site offers more than one. Not secret, so
+ * it lives in plain preferences, readable by the provider without unlocking the vault.
+ */
+object AlgorithmPriority {
+    private const val FILE = "algorithms"
+    private const val KEY = "order"
+
+    fun load(context: Context): List<AlgorithmOption> =
+        parse(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null))
+
+    fun save(context: Context, order: List<AlgorithmOption>) =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(KEY, order.joinToString(",") { it.key }) }
+
+    /** Unknown or repeated keys are dropped; options missing from [stored] follow in default order. */
+    internal fun parse(stored: String?): List<AlgorithmOption> {
+        val ranked = stored.orEmpty().split(',')
+            .mapNotNull { k -> AlgorithmOption.entries.firstOrNull { it.key == k.trim() } }
+            .distinct()
+        return ranked + AlgorithmOption.DEFAULT.filter { it !in ranked }
+    }
+}

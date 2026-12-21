@@ -3,6 +3,8 @@ package app.passkeychest
 import app.passkeychest.backup.BackupCodec
 import app.passkeychest.backup.BackupPasskey
 import app.passkeychest.backup.normalizePassphrase
+import app.passkeychest.crypto.AlgorithmOption
+import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.crypto.PasskeyKeys
 import app.passkeychest.util.B64
@@ -37,6 +39,25 @@ class WebAuthnTest {
          "excludeCredentials":[{"type":"public-key","id":"AAEC"}],
          "extensions":{"credProps":true,"prf":{"eval":{"first":"AQID"}}}}
     """.trimIndent()
+
+    @Test fun choosesByUserPriority() {
+        val classicFirst = listOf(AlgorithmOption.ES256, AlgorithmOption.ED25519, AlgorithmOption.ML_DSA_44, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_87)
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-50, -7, -8), classicFirst))
+        assertEquals(PasskeyAlgorithm.ML_DSA_44, WebAuthn.chooseAlgorithm(listOf(-50, -48), classicFirst))
+        // Ed25519's two identifiers count as one option: the relying party's order decides.
+        val edFirst = listOf(AlgorithmOption.ED25519, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44)
+        assertEquals(PasskeyAlgorithm.ED25519, WebAuthn.chooseAlgorithm(listOf(-7, -19, -8), edFirst))
+        // An empty list still means ES256, whatever the ranking.
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(emptyList(), edFirst))
+    }
+
+    @Test fun readsStoredPriority() {
+        assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse(null))
+        assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse("bogus"))
+        // Repeats dropped, missing options appended in default order.
+        assertEquals(listOf(AlgorithmOption.ES256, AlgorithmOption.ML_DSA_44, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ED25519),
+            AlgorithmPriority.parse("es256,ml-dsa-44,es256"))
+    }
 
     @Test fun parsesCreateAndChoosesFirstSupportedAlgorithm() {
         val o = WebAuthn.parseCreate(createJson)
