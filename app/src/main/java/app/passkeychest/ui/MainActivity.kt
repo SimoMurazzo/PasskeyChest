@@ -709,7 +709,7 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
             }
             if (p.alg.postQuantum) {
                 Spacer(Modifier.width(12.dp))
-                PyroAtom(t)
+                PyroAtom(t, size = 40.dp)
             }
         }
     }
