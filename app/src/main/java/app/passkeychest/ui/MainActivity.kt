@@ -390,7 +390,7 @@ private fun App(activity: MainActivity) {
             if (woodScreen) LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(passkeys, key = { it.idB64 }) { p ->
                     PlankRow(p, hues.getValue(p.rpId), siteIcons[p.rpId], wood) { dialog = Dialog.Details(p) }

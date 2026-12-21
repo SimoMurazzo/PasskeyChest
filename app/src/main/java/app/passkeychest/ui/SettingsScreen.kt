@@ -77,7 +77,7 @@ internal fun SettingsScreen(
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                Section("Backup", wood, seed = 11.3f) {
+                Section("Backup", wood, seed = 11.3f, first = true) {
                     Item(wood, R.drawable.ic_upload, "Export backup",
                         if (hasBackupPassword) "Encrypted with your backup passphrase"
                         else "You'll get a new passphrase to write down first",
@@ -118,12 +118,13 @@ internal fun SettingsScreen(
 
 /** A titled group of settings; with the wooden look, the group sits on its own plank. */
 @Composable
-private fun Section(title: String, wood: WoodPalette?, seed: Float, content: @Composable () -> Unit) {
+private fun Section(title: String, wood: WoodPalette?, seed: Float, first: Boolean = false, content: @Composable () -> Unit) {
+    // The first title starts where the first plank does on the home screen, 8 dp under the bar.
     Text(
         title,
         style = wood?.style(MaterialTheme.typography.titleSmall)
             ?: MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).woodTextRelief(wood),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (first) 8.dp else 24.dp, bottom = 8.dp).woodTextRelief(wood),
     )
     // Material 3 Expressive grouped list: each setting is its own tile (see Item), 2 dp apart; the
     // group's clip rounds the outer corners of the first and last tile.
