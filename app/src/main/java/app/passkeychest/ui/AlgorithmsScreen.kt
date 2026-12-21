@@ -145,9 +145,9 @@ private fun AlgorithmRow(
                 style = t?.style(MaterialTheme.typography.bodyLarge)
                     ?: MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 modifier = Modifier.woodTextRelief(t))
-            if (option.postQuantum && wood != null) {
+            if (option.postQuantum) {
                 Spacer(Modifier.width(8.dp))
-                PyroAtom(wood.onPlank(), size = 20.dp)
+                if (wood != null) PyroAtom(wood.onPlank(), size = 20.dp) else MaterialAtom(size = 20.dp)
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,9 +83,16 @@ private fun DrawScope.sphere(c: Offset, r: Float) {
  * charred lines, solid burnt dots for the electrons and a nucleus darkened at its rim.
  */
 @Composable
-fun PyroAtom(p: WoodPalette, size: Dp = 46.dp) {
-    val ink = p.text
-    val halo = p.textShadow?.color ?: ink.copy(alpha = 0.3f)
+fun PyroAtom(p: WoodPalette, size: Dp = 46.dp) =
+    LineAtom(ink = p.text, halo = p.textShadow?.color ?: p.text.copy(alpha = 0.3f), size = size)
+
+/** The atom as a flat Material glyph, in the theme's primary colour. */
+@Composable
+fun MaterialAtom(size: Dp = 24.dp) =
+    LineAtom(ink = MaterialTheme.colorScheme.primary, halo = Color.Transparent, size = size)
+
+@Composable
+private fun LineAtom(ink: Color, halo: Color, size: Dp) {
     Canvas(
         Modifier
             .size(size)

@@ -722,6 +722,7 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = { SiteAvatar(p, hue, icon) },
+        trailingContent = if (p.alg.postQuantum) ({ MaterialAtom(size = 40.dp) }) else null,
         supportingContent = {
             Column {
                 Text(p.rpId, maxLines = 1, overflow = TextOverflow.Ellipsis)
