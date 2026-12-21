@@ -30,6 +30,9 @@ enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa
     ML_DSA_65(-49, "ML-DSA-65", MLDSAParameters.ml_dsa_65),
     ML_DSA_87(-50, "ML-DSA-87", MLDSAParameters.ml_dsa_87);
 
+    /** ML-DSA (FIPS 204): resistant to attacks by quantum computers. */
+    val postQuantum: Boolean get() = mldsa != null
+
     companion object {
         fun fromCose(alg: Int): PasskeyAlgorithm? = entries.firstOrNull { it.cose == alg }
     }

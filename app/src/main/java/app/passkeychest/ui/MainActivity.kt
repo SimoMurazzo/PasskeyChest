@@ -692,13 +692,17 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
             BrassFrame(wood) { SiteAvatar(p, hue, icon) }
             Spacer(Modifier.width(14.dp))
             val t = wood.onPlank()
-            Column(Modifier.woodTextRelief(t)) {
+            Column(Modifier.weight(1f).woodTextRelief(t)) {
                 Text(p.label ?: p.accountName.ifEmpty { "(no name)" },
                     style = t.style(MaterialTheme.typography.titleMedium),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(p.rpId, style = t.style(MaterialTheme.typography.bodyMedium, secondary = true),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(lastActivity(p), style = t.style(MaterialTheme.typography.bodySmall, secondary = true))
+            }
+            if (p.alg.postQuantum) {
+                Spacer(Modifier.width(12.dp))
+                PyroAtom(t)
             }
         }
     }
