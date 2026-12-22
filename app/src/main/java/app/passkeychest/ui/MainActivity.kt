@@ -239,6 +239,9 @@ private fun App(activity: MainActivity) {
         }
     }
 
+    // First launch: the disclaimer comes before anything else, including the unlock prompt.
+    var disclaimerAccepted by remember { mutableStateOf(Disclaimer.accepted(context)) }
+
     // Ask once per return to the foreground; after a cancel, wait for the Unlock button.
     var autoPrompted by remember { mutableStateOf(false) }
     fun unlock() {
@@ -256,7 +259,7 @@ private fun App(activity: MainActivity) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { autoPrompted = false }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch { refresh() }
-        if (!AppLock.unlocked && !autoPrompted && HardwareKeys.readiness(context) == HardwareKeys.Readiness.Ready) {
+        if (disclaimerAccepted && !AppLock.unlocked && !autoPrompted && HardwareKeys.readiness(context) == HardwareKeys.Readiness.Ready) {
             autoPrompted = true
             unlock()
         }
@@ -305,6 +308,18 @@ private fun App(activity: MainActivity) {
     val ready = readiness == HardwareKeys.Readiness.Ready
 
     val woodScreen = woodTheme && ready
+
+    if (!disclaimerAccepted) {
+        DisclaimerScreen(wood = if (woodTheme) wood else null, onAccept = {
+            Disclaimer.accept(context)
+            disclaimerAccepted = true
+            if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
+                autoPrompted = true
+                unlock()
+            }
+        })
+        return
+    }
 
     if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
         LockedScreen(onUnlock = ::unlock, wood = if (woodTheme) wood else null)
