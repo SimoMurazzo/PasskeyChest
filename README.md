@@ -5,6 +5,25 @@ encryption. Its only network access is fetching a site's Digital Asset Links fil
 app (not a browser) asks for that site's passkey, plus, if you turn it on, fetching a site's icon
 when you create a passkey there.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/disclaimer.png" width="160" alt="First-launch notice"></td>
+    <td><img src="docs/screenshots/home.png" width="160" alt="Passkey list"></td>
+    <td><img src="docs/screenshots/details.png" width="160" alt="Passkey details"></td>
+    <td><img src="docs/screenshots/settings.png" width="160" alt="Settings"></td>
+    <td><img src="docs/screenshots/sheet.png" width="160" alt="System sheet when creating a passkey"></td>
+  </tr>
+  <tr>
+    <td align="center">First launch</td>
+    <td align="center">Passkeys</td>
+    <td align="center">Passkey details</td>
+    <td align="center">Settings</td>
+    <td align="center">Creating a passkey</td>
+  </tr>
+</table>
+
+Screenshots use made-up accounts on `example.com` sites. The atom marks a post-quantum passkey.
+
 Design rationale: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Threat model and known
 limitations: [docs/SECURITY.md](docs/SECURITY.md).
 
