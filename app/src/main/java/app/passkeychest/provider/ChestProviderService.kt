@@ -99,10 +99,14 @@ class ChestProviderService : CredentialProviderService() {
             if (caller == null) break
             val opts = runCatching { WebAuthn.parseGet(option.requestJson) }.getOrNull() ?: continue
             val rpId = opts.rpId ?: WebAuthn.hostOf(caller.origin) ?: continue
-            if (!caller.mayUse(rpId)) continue
-            all.filter { p ->
+            val matches = all.filter { p ->
                 p.rpId == rpId && (opts.allowCredentials.isEmpty() || opts.allowCredentials.any { it.contentEquals(p.credentialId) })
-            }.forEach { p ->
+            }
+            // Vault first, caller check second: for native apps the check fetches the site's
+            // assetlinks.json, and this runs with no user interaction. Checking only sites we
+            // hold a matching passkey for keeps an app from making us contact a host it chooses.
+            if (matches.isEmpty() || !caller.mayUse(rpId)) continue
+            matches.forEach { p ->
                 entries += PublicKeyCredentialEntry.Builder(
                     this, p.userName.ifEmpty { p.userDisplayName ?: rpId },
                     pendingIntent(ProviderActivity.ACTION_GET, p.idB64), option,
