@@ -119,6 +119,13 @@ class Vault private constructor(context: Context) {
         save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLabel(clean) else it }))
     }
 
+    /** Marks every passkey of this account except the most recently created one as "(old)". */
+    @Synchronized
+    fun markOlderPasskeys(rpId: String, userId: ByteArray) {
+        val s = load()
+        save(s.copy(passkeys = markOlder(s.passkeys, rpId, userId)))
+    }
+
     @Synchronized
     fun markUsed(credentialId: ByteArray) {
         val s = load()
@@ -328,5 +335,15 @@ private const val OLD_SUFFIX = " (old)"
 internal fun oldLabel(name: String): String =
     if (name.endsWith(OLD_SUFFIX.trim())) name
     else (name.take(Vault.MAX_LABEL - OLD_SUFFIX.length).trimEnd() + OLD_SUFFIX).trim()
+
+/**
+ * [passkeys] with every passkey of the account ([rpId], [userId]) marked "(old)", except the most
+ * recently created one, which is left untouched. Nothing is removed.
+ */
+internal fun markOlder(passkeys: List<PasskeyEntry>, rpId: String, userId: ByteArray): List<PasskeyEntry> {
+    fun PasskeyEntry.inAccount() = this.rpId == rpId && this.userId.contentEquals(userId)
+    val newest = passkeys.filter { it.inAccount() }.maxByOrNull { it.createdAt } ?: return passkeys
+    return passkeys.map { if (it.inAccount() && it !== newest) it.withLabel(oldLabel(it.label ?: it.accountName)) else it }
+}
 
 fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null

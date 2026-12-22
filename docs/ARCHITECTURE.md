@@ -128,8 +128,11 @@ builds authenticator data and responses, and returns the JSON the browser or app
   auth-bound key, so every export still needs biometric/PIN. Rotation affects future exports only.
 - **Why a stored passphrase:** the requirement was "ask once, then export silently". The
   passphrase is never shown again, so a shoulder-surfer at export time learns nothing.
-- **Import never overwrites:** it skips credential IDs already present, and accounts (RP ID +
-  user handle) that already had a passkey on the device before the import.
+- **Import only adds:** it skips credential IDs already present and imports everything else. It
+  never deletes or replaces a passkey. When it adds a passkey to an account (RP ID + user handle)
+  that already had one on the device, the most recently created passkey of that account is left
+  as it is and the others are marked "(old)". Accounts new to the device keep the names from
+  the backup.
 - **Creating never overwrites either:** when a site registers a new passkey for an account that
   already has one here (it didn't list it in `excludeCredentials`), the prompt says so and the
   existing passkey is kept with "(old)" added to its name. It still works and is never deleted

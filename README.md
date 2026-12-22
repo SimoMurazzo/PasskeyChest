@@ -95,8 +95,10 @@ the vault, and you restore from a backup.
   it under the auth-bound key. Later exports reuse it silently and never show it again.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
   files keep their old passphrase.
-- **Import** asks for the passphrase of that file. It skips passkeys already present, and accounts
-  that already have a passkey on this device.
+- **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already
+  present and never deletes or replaces one. If it adds a passkey to an account that already has
+  one on this device, the most recently created stays as it is and the others get "(old)" added
+  to their names.
 - Creating a second passkey for an account never deletes the first: it is kept with "(old)" added
   to its name, until you delete it yourself.
 
