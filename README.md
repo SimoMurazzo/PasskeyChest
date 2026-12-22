@@ -97,6 +97,8 @@ the vault, and you restore from a backup.
   files keep their old passphrase.
 - **Import** asks for the passphrase of that file. It skips passkeys already present, and accounts
   that already have a passkey on this device.
+- Creating a second passkey for an account never deletes the first: it is kept with "(old)" added
+  to its name, until you delete it yourself.
 
 File format (JSON):
 

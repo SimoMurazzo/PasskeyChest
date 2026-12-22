@@ -179,8 +179,10 @@ class Vault private constructor(context: Context) {
         PasskeySecret.decode(session.open(entry.sealedSecret, entry.credentialId))
 
     /**
-     * Stores a passkey. An existing passkey for the same site and user account is replaced, as the
-     * WebAuthn spec requires for discoverable credentials. Returns the stored entry.
+     * Stores a passkey and returns the stored entry. A passkey already here for the same site and
+     * user account is never deleted: its private key and PRF key may still be needed (the site may
+     * reject the new one, or hold data encrypted with the old PRF output). With [markExistingOld]
+     * it is kept under its name plus "(old)"; the user deletes it by hand when it is no longer needed.
      */
     @Synchronized
     fun add(
@@ -191,6 +193,7 @@ class Vault private constructor(context: Context) {
         createdAt: Long = System.currentTimeMillis(),
         label: String? = null,
         backupEligible: Boolean = true,
+        markExistingOld: Boolean = true,
     ): PasskeyEntry {
         val entry = PasskeyEntry(
             credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
@@ -198,8 +201,9 @@ class Vault private constructor(context: Context) {
             backupEligible,
         )
         val s = load()
-        val kept = s.passkeys.filterNot {
-            (it.rpId == rpId && it.userId.contentEquals(userId)) || it.credentialId.contentEquals(credentialId)
+        val kept = s.passkeys.filterNot { it.credentialId.contentEquals(credentialId) }.map {
+            if (markExistingOld && it.rpId == rpId && it.userId.contentEquals(userId)) it.withLabel(oldLabel(it.label ?: it.accountName))
+            else it
         }
         save(s.copy(passkeys = kept + entry).pruned())
         return entry
@@ -317,5 +321,12 @@ class Vault private constructor(context: Context) {
             instance ?: synchronized(this) { instance ?: Vault(context.applicationContext).also { instance = it } }
     }
 }
+
+private const val OLD_SUFFIX = " (old)"
+
+/** [name] marked as an older passkey of its account: "(old)" appended once, within [Vault.MAX_LABEL]. */
+internal fun oldLabel(name: String): String =
+    if (name.endsWith(OLD_SUFFIX.trim())) name
+    else (name.take(Vault.MAX_LABEL - OLD_SUFFIX.length).trimEnd() + OLD_SUFFIX).trim()
 
 fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null

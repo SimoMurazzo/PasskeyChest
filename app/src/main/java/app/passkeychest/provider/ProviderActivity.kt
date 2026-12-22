@@ -85,15 +85,19 @@ class ProviderActivity : ComponentActivity() {
         val alg = WebAuthn.chooseAlgorithm(options.algorithms, AlgorithmPriority.load(this))
             ?: throw CreateFailure(CreatePublicKeyCredentialDomException(NotSupportedError(), "No supported algorithm"))
         val vault = Vault.get(this)
-        val excluded = withContext(Dispatchers.IO) {
-            vault.passkeys().any { p -> p.rpId == rpId && options.excludeCredentials.any { it.contentEquals(p.credentialId) } }
-        }
-        if (excluded) {
+        val stored = withContext(Dispatchers.IO) { vault.passkeys() }
+        if (stored.any { p -> p.rpId == rpId && options.excludeCredentials.any { it.contentEquals(p.credentialId) } }) {
             throw CreateFailure(CreatePublicKeyCredentialDomException(InvalidStateError(), "A passkey for this account already exists here"))
         }
+        // The site didn't exclude it, so a second passkey for this account is created. Say so
+        // before the user approves; the existing one is kept (see Vault.add).
+        val hasExisting = stored.any { it.rpId == rpId && it.userId.contentEquals(options.userId) }
 
         val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(auth.cipher, "Create passkey for $rpId", subtitleFor(options.userName, caller))
+        authorize(
+            auth.cipher, "Create passkey for $rpId", subtitleFor(options.userName, caller),
+            description = "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
+        )
 
         val json = withContext(Dispatchers.Default) {
             vault.unlock(auth).use { session ->

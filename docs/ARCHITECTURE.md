@@ -129,7 +129,13 @@ builds authenticator data and responses, and returns the JSON the browser or app
 - **Why a stored passphrase:** the requirement was "ask once, then export silently". The
   passphrase is never shown again, so a shoulder-surfer at export time learns nothing.
 - **Import never overwrites:** it skips credential IDs already present, and accounts (RP ID +
-  user handle) that already have a passkey on the device.
+  user handle) that already had a passkey on the device before the import.
+- **Creating never overwrites either:** when a site registers a new passkey for an account that
+  already has one here (it didn't list it in `excludeCredentials`), the prompt says so and the
+  existing passkey is kept with "(old)" added to its name. It still works and is never deleted
+  automatically, because its private key or PRF key may still be needed: the site may reject the
+  new passkey, or hold data encrypted with the old PRF output. This departs from the WebAuthn
+  rule of one discoverable credential per account, in favour of never losing a key.
 
 ## UI
 

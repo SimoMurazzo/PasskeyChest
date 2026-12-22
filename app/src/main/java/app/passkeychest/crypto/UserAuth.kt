@@ -35,13 +35,14 @@ suspend fun Activity.confirmUser(title: String): Unit =
  * Shows the system prompt (Class 3 biometric, falling back to the device PIN/pattern/password)
  * and returns [cipher] once the Keystore has authorized it for exactly one operation.
  */
-suspend fun Activity.authorize(cipher: Cipher, title: String, subtitle: String?): Cipher =
+suspend fun Activity.authorize(cipher: Cipher, title: String, subtitle: String?, description: String? = null): Cipher =
     suspendCancellableCoroutine { cont ->
         val signal = CancellationSignal()
         cont.invokeOnCancellation { signal.cancel() }
         BiometricPrompt.Builder(this)
             .setTitle(title)
             .apply { subtitle?.let(::setSubtitle) }
+            .apply { description?.let(::setDescription) }
             .setAllowedAuthenticators(HardwareKeys.AUTHENTICATORS)
             .build()
             .authenticate(
