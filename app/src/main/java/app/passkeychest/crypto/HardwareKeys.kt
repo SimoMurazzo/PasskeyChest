@@ -12,6 +12,7 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Log
 import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -64,8 +65,20 @@ object HardwareKeys {
     /** True when keys are not in StrongBox: only possible in debug builds (see [BuildFlags]). */
     fun isInsecureDebugMode(context: Context): Boolean = BuildFlags.ALLOW_NON_STRONGBOX && !hasStrongBox(context)
 
+    /** Aliases whose key was confirmed to be in StrongBox during this process (a Keystore call each). */
+    private val verifiedStrongBox = ConcurrentHashMap.newKeySet<String>()
+
     private fun getOrCreate(alias: String, userAuth: Boolean): SecretKey {
-        (keyStore.getKey(alias, null) as SecretKey?)?.let { return it }
+        (keyStore.getKey(alias, null) as SecretKey?)?.let { existing ->
+            // Checked on every load, not only at creation, so a key that is somehow not in
+            // StrongBox is never used. It is not deleted here: the vault depends on it, and the
+            // app then offers to erase the vault.
+            if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verifiedStrongBox) {
+                check(isStrongBox(existing)) { "Key $alias is not in StrongBox" }
+                verifiedStrongBox += alias
+            }
+            return existing
+        }
         val key = try {
             generate(alias, userAuth, strongBox = true)
         } catch (e: StrongBoxUnavailableException) {
@@ -73,9 +86,12 @@ object HardwareKeys {
             Log.w("HardwareKeys", "DEBUG BUILD: no StrongBox, creating $alias in the ordinary Keystore")
             generate(alias, userAuth, strongBox = false)
         }
-        if (!BuildFlags.ALLOW_NON_STRONGBOX && !isStrongBox(key)) {
-            keyStore.deleteEntry(alias)
-            error("Key was not created in StrongBox")
+        if (!BuildFlags.ALLOW_NON_STRONGBOX) {
+            if (!isStrongBox(key)) {
+                keyStore.deleteEntry(alias) // nothing is encrypted under it yet
+                error("Key was not created in StrongBox")
+            }
+            verifiedStrongBox += alias
         }
         return key
     }
@@ -140,5 +156,6 @@ object HardwareKeys {
     fun destroyAll() {
         keyStore.deleteEntry(META_ALIAS)
         keyStore.deleteEntry(AUTH_ALIAS)
+        verifiedStrongBox.clear()
     }
 }
