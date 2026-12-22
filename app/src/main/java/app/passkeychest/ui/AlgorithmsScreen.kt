@@ -89,7 +89,7 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                 }
                 Section("Default", wood, seed = 71.4f) {
                     Item(wood, R.drawable.ic_autorenew, "Reset order",
-                        "Post-quantum first, then ECDSA P-256, then Ed25519",
+                        "Post-quantum first, then ECDSA P-384, P-256, then Ed25519",
                         enabled = order != AlgorithmOption.DEFAULT, onClick = { update(AlgorithmOption.DEFAULT) })
                 }
                 Spacer(Modifier.height(16.dp))

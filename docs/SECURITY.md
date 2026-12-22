@@ -134,6 +134,8 @@ Remaining risks:
 - **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs, the BE/BS flags and an ES256
   preference keep ordinary registrations looking like mainstream providers. Some signals remain:
   - Choosing ML-DSA is rare, so it is identifying on the few sites that offer it.
+  - By default ES384 is preferred over ES256. Mainstream providers pick ES256, so on sites that
+    offer both, choosing ES384 stands out. Moving P-256 above P-384 in settings avoids this.
   - A site can probe for supported algorithms by offering only one. Each probe shows a visible
     prompt and needs the user's consent.
   - Transports and extension outputs may differ from other providers.

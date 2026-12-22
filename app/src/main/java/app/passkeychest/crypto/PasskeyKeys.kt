@@ -17,11 +17,13 @@ import java.security.spec.PKCS8EncodedKeySpec
 
 /**
  * Passkey signature algorithms, identified by their COSE algorithm numbers.
- * ES256 uses the platform JCA provider; Ed25519 (RFC 8032) and ML-DSA (FIPS 204) use
+ * ES256 and ES384 use the platform JCA provider; Ed25519 (RFC 8032) and ML-DSA (FIPS 204) use
  * BouncyCastle. ML-DSA keys use the COSE "AKP" key type from draft-ietf-cose-dilithium.
  */
 enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa: MLDSAParameters?) {
     ES256(-7, "ECDSA P-256", null),
+    /** ECDSA on P-384 with SHA-384 (COSE "ES384"). */
+    ES384(-35, "ECDSA P-384", null),
     /** "EdDSA", the identifier most relying parties list for Ed25519. */
     EDDSA(-8, "Ed25519", null),
     /** Fully specified Ed25519 (RFC 9864). Same keys and signatures as [EDDSA]. */
@@ -40,12 +42,25 @@ enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa
 
 /**
  * A freshly generated passkey key pair.
- * @param privateKey PKCS#8 DER for ES256, the 32-byte RFC 8032 private key for Ed25519, the
+ * @param privateKey PKCS#8 DER for ES256 and ES384, the 32-byte RFC 8032 private key for Ed25519, the
  *   32-byte FIPS 204 seed for ML-DSA.
  * @param coseKey COSE_Key encoding of the public key (for the attested credential data).
  * @param spki X.509 SubjectPublicKeyInfo DER of the public key (for getPublicKey() in browsers).
  */
 class GeneratedKey(val privateKey: ByteArray, val coseKey: ByteArray, val spki: ByteArray)
+
+/** An ECDSA curve as COSE and the platform JCA name it. */
+private class EcCurve(val jcaName: String, val coseCrv: Int, val coordinateBytes: Int, val signature: String)
+
+private val P256 = EcCurve("secp256r1", coseCrv = 1, coordinateBytes = 32, signature = "SHA256withECDSA")
+private val P384 = EcCurve("secp384r1", coseCrv = 2, coordinateBytes = 48, signature = "SHA384withECDSA")
+
+private val PasskeyAlgorithm.ecCurve: EcCurve?
+    get() = when (this) {
+        PasskeyAlgorithm.ES256 -> P256
+        PasskeyAlgorithm.ES384 -> P384
+        else -> null
+    }
 
 object PasskeyKeys {
     private const val COSE_KTY = 1
@@ -53,12 +68,12 @@ object PasskeyKeys {
     private const val COSE_KTY_EC2 = 2
     private const val COSE_KTY_AKP = 7
     private const val COSE_KTY_OKP = 1
-    private const val COSE_CRV_P256 = 1
     private const val COSE_CRV_ED25519 = 6
 
-    fun generate(alg: PasskeyAlgorithm): GeneratedKey = when (val params = alg.mldsa) {
-        null -> if (alg == PasskeyAlgorithm.ES256) generateEs256() else generateEd25519(alg)
-        else -> {
+    fun generate(alg: PasskeyAlgorithm): GeneratedKey {
+        alg.ecCurve?.let { return generateEc(alg, it) }
+        val params = alg.mldsa ?: return generateEd25519(alg)
+        return run {
             val seed = Aead.randomBytes(32)
             val pub = MLDSAPrivateKeyParameters(params, seed).publicKeyParameters
             val cose = CBORObject.NewMap()
@@ -80,32 +95,34 @@ object PasskeyKeys {
         return GeneratedKey(priv.encoded, Cbor.encode(cose), SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(pub).encoded)
     }
 
-    private fun generateEs256(): GeneratedKey {
+    private fun generateEc(alg: PasskeyAlgorithm, curve: EcCurve): GeneratedKey {
         val kp = KeyPairGenerator.getInstance("EC").apply {
-            initialize(ECGenParameterSpec("secp256r1"), Aead.random)
+            initialize(ECGenParameterSpec(curve.jcaName), Aead.random)
         }.generateKeyPair()
         val w = (kp.public as ECPublicKey).w
         val cose = CBORObject.NewMap()
             .Add(COSE_KTY, COSE_KTY_EC2)
-            .Add(COSE_ALG, PasskeyAlgorithm.ES256.cose)
-            .Add(-1, COSE_CRV_P256)
-            .Add(-2, BigIntegers.asUnsignedByteArray(32, w.affineX))
-            .Add(-3, BigIntegers.asUnsignedByteArray(32, w.affineY))
+            .Add(COSE_ALG, alg.cose)
+            .Add(-1, curve.coseCrv)
+            .Add(-2, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, w.affineX))
+            .Add(-3, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, w.affineY))
         return GeneratedKey(kp.private.encoded, Cbor.encode(cose), kp.public.encoded)
     }
 
     /** Signs [data] (authenticatorData || clientDataHash) as WebAuthn expects for [alg]. */
-    fun sign(alg: PasskeyAlgorithm, privateKey: ByteArray, data: ByteArray): ByteArray =
-        when (val params = alg.mldsa) {
-            null if alg != PasskeyAlgorithm.ES256 -> Ed25519Signer().run {
+    fun sign(alg: PasskeyAlgorithm, privateKey: ByteArray, data: ByteArray): ByteArray {
+        val curve = alg.ecCurve
+        val params = alg.mldsa
+        return when {
+            curve != null -> Signature.getInstance(curve.signature).run {
+                initSign(KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKey)))
+                update(data)
+                sign() // ASN.1 DER, as required for COSE -7 and -35 in WebAuthn
+            }
+            params == null -> Ed25519Signer().run {
                 init(true, Ed25519PrivateKeyParameters(privateKey, 0)) // PureEdDSA over the data
                 update(data, 0, data.size)
                 generateSignature()
-            }
-            null -> Signature.getInstance("SHA256withECDSA").run {
-                initSign(KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKey)))
-                update(data)
-                sign() // ASN.1 DER, as required for COSE -7 in WebAuthn
             }
             else -> MLDSASigner().run {
                 // A copy: BouncyCastle keeps the array it is given as the seed, and destroy() below
@@ -120,6 +137,7 @@ object PasskeyKeys {
                 }
             }
         }
+    }
 }
 
 object Cbor {

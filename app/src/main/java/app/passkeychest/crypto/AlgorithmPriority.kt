@@ -16,6 +16,7 @@ enum class AlgorithmOption(
     ML_DSA_87("ml-dsa-87", "ML-DSA-87", "Post-quantum, strongest, largest signatures", listOf(PasskeyAlgorithm.ML_DSA_87)),
     ML_DSA_65("ml-dsa-65", "ML-DSA-65", "Post-quantum, balanced", listOf(PasskeyAlgorithm.ML_DSA_65)),
     ML_DSA_44("ml-dsa-44", "ML-DSA-44", "Post-quantum, smallest signatures", listOf(PasskeyAlgorithm.ML_DSA_44)),
+    ES384("es384", "ECDSA P-384", "More security margin than P-256, but fewer providers use it", listOf(PasskeyAlgorithm.ES384)),
     ES256("es256", "ECDSA P-256", "What most passkey providers use", listOf(PasskeyAlgorithm.ES256)),
     ED25519("ed25519", "Ed25519", "Modern elliptic curve, small and fast", listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519));
 
@@ -40,11 +41,22 @@ object AlgorithmPriority {
     fun save(context: Context, order: List<AlgorithmOption>) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(KEY, order.joinToString(",") { it.key }) }
 
-    /** Unknown or repeated keys are dropped; options missing from [stored] follow in default order. */
+    /**
+     * Unknown or repeated keys are dropped. An option missing from [stored] (one added in an app
+     * update after the order was saved) goes just before the option that follows it in the
+     * default order, so P-384 lands above P-256 wherever the user put P-256; with no such
+     * option it goes last.
+     */
     internal fun parse(stored: String?): List<AlgorithmOption> {
         val ranked = stored.orEmpty().split(',')
             .mapNotNull { k -> AlgorithmOption.entries.firstOrNull { it.key == k.trim() } }
             .distinct()
-        return ranked + AlgorithmOption.DEFAULT.filter { it !in ranked }
+            .toMutableList()
+        val default = AlgorithmOption.DEFAULT
+        for (missing in default.filter { it !in ranked }) {
+            val next = default.drop(default.indexOf(missing) + 1).firstOrNull { it in ranked }
+            if (next == null) ranked += missing else ranked.add(ranked.indexOf(next), missing)
+        }
+        return ranked
     }
 }

@@ -106,8 +106,8 @@ object WebAuthn {
      * Algorithm choice, among those the relying party offers: the first option in [priority]
      * (the user's ranking, see [AlgorithmPriority]) that the relying party accepts. Within one
      * option (Ed25519 has two identifiers), the relying party's order decides.
-     * The default ranking puts ML-DSA (post-quantum) first, then ES256, what mainstream passkey
-     * providers use, then Ed25519.
+     * The default ranking puts ML-DSA (post-quantum) first, then ES384, then ES256 (what
+     * mainstream passkey providers use), then Ed25519.
      * An empty list means "ES256 or RS256" per the spec, and we choose ES256.
      */
     fun chooseAlgorithm(requested: List<Int>, priority: List<AlgorithmOption> = AlgorithmOption.DEFAULT): PasskeyAlgorithm? {

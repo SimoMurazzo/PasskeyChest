@@ -55,7 +55,7 @@ class BackupPasskey(
  * ```
  * The plaintext is JSON: { "passkeys": [ { credentialId, rpId, rpName, userId, userName,
  * userDisplayName, alg, createdAt, privateKey, prfKey, label?, backupEligible? } ] } where privateKey is PKCS#8 DER for
- * ES256 (-7), the 32-byte RFC 8032 private key for Ed25519 (-8/-19) and the 32-byte FIPS 204
+ * ES256 (-7) and ES384 (-35), the 32-byte RFC 8032 private key for Ed25519 (-8/-19) and the 32-byte FIPS 204
  * seed for ML-DSA (-48/-49/-50). Binary values are base64url.
  */
 object BackupCodec {

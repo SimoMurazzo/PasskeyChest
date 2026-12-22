@@ -41,11 +41,11 @@ class WebAuthnTest {
     """.trimIndent()
 
     @Test fun choosesByUserPriority() {
-        val classicFirst = listOf(AlgorithmOption.ES256, AlgorithmOption.ED25519, AlgorithmOption.ML_DSA_44, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_87)
+        val classicFirst = listOf(AlgorithmOption.ES256, AlgorithmOption.ES384, AlgorithmOption.ED25519, AlgorithmOption.ML_DSA_44, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_87)
         assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-50, -7, -8), classicFirst))
         assertEquals(PasskeyAlgorithm.ML_DSA_44, WebAuthn.chooseAlgorithm(listOf(-50, -48), classicFirst))
         // Ed25519's two identifiers count as one option: the relying party's order decides.
-        val edFirst = listOf(AlgorithmOption.ED25519, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44)
+        val edFirst = listOf(AlgorithmOption.ED25519, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44)
         assertEquals(PasskeyAlgorithm.ED25519, WebAuthn.chooseAlgorithm(listOf(-7, -19, -8), edFirst))
         // An empty list still means ES256, whatever the ranking.
         assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(emptyList(), edFirst))
@@ -54,9 +54,15 @@ class WebAuthnTest {
     @Test fun readsStoredPriority() {
         assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse(null))
         assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse("bogus"))
-        // Repeats dropped, missing options appended in default order.
-        assertEquals(listOf(AlgorithmOption.ES256, AlgorithmOption.ML_DSA_44, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ED25519),
+        // Repeats dropped; each missing option goes just before the option that follows it in
+        // the default order, or last if none does.
+        assertEquals(listOf(AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44, AlgorithmOption.ED25519),
             AlgorithmPriority.parse("es256,ml-dsa-44,es256"))
+        // An order saved before P-384 existed: P-384 lands directly above P-256, wherever that is.
+        assertEquals(listOf(AlgorithmOption.ED25519, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44),
+            AlgorithmPriority.parse("ed25519,es256,ml-dsa-87,ml-dsa-65,ml-dsa-44"))
+        assertEquals(listOf(AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ED25519),
+            AlgorithmPriority.parse("ml-dsa-87,ml-dsa-65,ml-dsa-44,es256,ed25519"))
     }
 
     @Test fun parsesCreateAndChoosesFirstSupportedAlgorithm() {
@@ -68,6 +74,9 @@ class WebAuthnTest {
         // ML-DSA wins even when listed last; then ES256 over Ed25519; Ed25519 only as a fallback.
         assertEquals(PasskeyAlgorithm.ML_DSA_87, WebAuthn.chooseAlgorithm(listOf(-8, -7, -50, -48)))
         assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-8, -7, -257)))
+        // P-384 above P-256 by default, whatever the relying party's order; ML-DSA still first.
+        assertEquals(PasskeyAlgorithm.ES384, WebAuthn.chooseAlgorithm(listOf(-7, -35, -8)))
+        assertEquals(PasskeyAlgorithm.ML_DSA_44, WebAuthn.chooseAlgorithm(listOf(-7, -35, -48)))
         assertEquals(PasskeyAlgorithm.EDDSA, WebAuthn.chooseAlgorithm(listOf(-257, -8)))
         assertEquals(null, WebAuthn.chooseAlgorithm(listOf(-257)))
         assertTrue(o.prfRequested && o.credPropsRequested)
@@ -143,6 +152,27 @@ class WebAuthnTest {
             assertTrue("$alg private key is all zero", key.privateKey.any { it != 0.toByte() })
             PasskeyKeys.sign(alg, key.privateKey, msg) // and the key still signs afterwards
         }
+    }
+
+    @Test fun es384SignaturesVerifyAgainstCoseAndSpki() {
+        val key = PasskeyKeys.generate(PasskeyAlgorithm.ES384)
+        val cose = CBORObject.DecodeFromBytes(key.coseKey)
+        assertEquals(2, cose[CBORObject.FromObject(1)].AsInt32()) // EC2
+        assertEquals(-35, cose[CBORObject.FromObject(3)].AsInt32())
+        assertEquals(2, cose[CBORObject.FromObject(-1)].AsInt32()) // P-384
+        val x = cose[CBORObject.FromObject(-2)].GetByteString()
+        val y = cose[CBORObject.FromObject(-3)].GetByteString()
+        assertEquals(48, x.size)
+        assertEquals(48, y.size)
+        val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key.spki)) as java.security.interfaces.ECPublicKey
+        assertEquals(384, pub.params.curve.field.fieldSize)
+        // The COSE coordinates are the same point as the SPKI.
+        assertArrayEquals(x, org.bouncycastle.util.BigIntegers.asUnsignedByteArray(48, pub.w.affineX))
+        assertArrayEquals(y, org.bouncycastle.util.BigIntegers.asUnsignedByteArray(48, pub.w.affineY))
+        val msg = "authData||hash".toByteArray()
+        val sig = PasskeyKeys.sign(PasskeyAlgorithm.ES384, key.privateKey, msg)
+        assertTrue(Signature.getInstance("SHA384withECDSA").run { initVerify(pub); update(msg); verify(sig) })
+        assertFalse(Signature.getInstance("SHA256withECDSA").run { initVerify(pub); update(msg); verify(sig) })
     }
 
     @Test fun ed25519SignaturesVerifyAgainstCoseKey() {

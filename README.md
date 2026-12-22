@@ -17,10 +17,10 @@ limitations: [docs/SECURITY.md](docs/SECURITY.md).
 - **App lock:** opening the app asks for a biometric or the device PIN. The app locks again as soon
   as it leaves the foreground. The lock only hides the passkey list; the keys are protected as
   described below.
-- Algorithms: **ES256**, **Ed25519** (COSE -8 `EdDSA` and -19) and **ML-DSA-44/65/87**
+- Algorithms: **ES384**, **ES256**, **Ed25519** (COSE -8 `EdDSA` and -19) and **ML-DSA-44/65/87**
   (COSE -48/-49/-50, `AKP` keys). Among the algorithms the relying party (RP) offers, the app
-  picks ML-DSA first (post-quantum), then ES256 (what mainstream providers use, so the choice
-  doesn't stand out), and Ed25519 only when neither is offered.
+  picks by default ML-DSA first (post-quantum), then ES384, then ES256 (what mainstream providers
+  use), and Ed25519 only when none of those is offered. The order can be changed in settings.
 - **PRF** extension (`prf.eval`, `prf.evalByCredential`, at creation and sign-in). It is computed
   like CTAP2 `hmac-secret`.
 - Flags: UP and UV are always set. **BE and BS (backup eligible / backed up) are both set**, as
@@ -66,7 +66,7 @@ the vault, and you restore from a backup.
 
 ### Cryptography libraries
 
-- Platform JCA/Conscrypt + Android Keystore: AES-GCM, ECDSA P-256, SHA-256, HMAC.
+- Platform JCA/Conscrypt + Android Keystore: AES-GCM, ECDSA P-256 and P-384, SHA-256, SHA-384, HMAC.
 - BouncyCastle (`bcprov-jdk18on`, lightweight API): ML-DSA (FIPS 204) and Argon2id.
 - PeterO CBOR (CTAP2 canonical encoding): COSE keys and attestation objects.
 - Jetpack `androidx.credentials`: the provider protocol and checks on privileged browsers.
@@ -117,7 +117,7 @@ The key is Argon2id of the normalized passphrase: lower-case words joined by sin
 The associated data is
 `passkeychest-backup|1|argon2id|<salt>|<m>|<t>|<p>|AES-256-GCM|<nonce>`.
 The plaintext is `{"passkeys":[{credentialId, rpId, rpName, userId, userName, userDisplayName,
-alg, createdAt, privateKey, prfKey}]}`. `privateKey` is PKCS#8 for ES256, the 32-byte RFC 8032
+alg, createdAt, privateKey, prfKey}]}`. `privateKey` is PKCS#8 for ES256 and ES384, the 32-byte RFC 8032
 private key for Ed25519, and the 32-byte seed for ML-DSA.
 
 ## Dependencies
@@ -140,7 +140,7 @@ All from Google Maven or Maven Central; versions are pinned in
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.9.0 (transitive) | Background work and awaiting the biometric prompt |
 
 Platform APIs (no extra dependency): Android Keystore/StrongBox, `BiometricPrompt`, JCA/Conscrypt
-(AES-GCM, ECDSA P-256, SHA-256, HMAC), `org.json`.
+(AES-GCM, ECDSA P-256 and P-384, SHA-256, SHA-384, HMAC), `org.json`.
 
 **Bundled data**
 

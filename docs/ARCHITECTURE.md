@@ -89,14 +89,17 @@ builds authenticator data and responses, and returns the JSON the browser or app
   lookup (`AssetLinks.kt`): HTTPS only, no redirects, 5 s timeouts, a 512 KiB cap, one level of
   `include`, results cached for an hour (failures for a minute). Because of this network call,
   listing runs on a background coroutine, not the binder thread.
-- **Algorithm choice:** among the algorithms the RP offers, the app picks ML-DSA (44/65/87) first
-  because it is post-quantum, then ES256, then Ed25519. ES256 comes before Ed25519 because it is
-  what mainstream providers pick, so the choice doesn't single the user out.
+- **Algorithm choice:** among the algorithms the RP offers, the app picks by default ML-DSA
+  (44/65/87) first because it is post-quantum, then ES384, then ES256, then Ed25519. ES384 comes
+  before ES256 for its greater security margin; that choice is less common, so on sites that
+  offer both it makes the passkey easier to tell apart from mainstream providers (see
+  SECURITY.md). ES256 comes before Ed25519 because it is what mainstream providers pick. The user
+  can reorder all of them.
 - **Libraries, not hand-rolled crypto:** platform JCA/Conscrypt for AES-GCM, ECDSA, SHA-256 and
   HMAC. BouncyCastle's lightweight API for ML-DSA (FIPS 204), Ed25519 and Argon2id. PeterO CBOR
   in CTAP2 canonical mode for COSE keys and attestation objects. Jetpack's
   `CallingAppInfo.getOrigin` for the privileged-browser check.
-- **Key formats:** ES256 private keys are PKCS#8; Ed25519 keys are the 32-byte RFC 8032 key;
+- **Key formats:** ES256 and ES384 private keys are PKCS#8; Ed25519 keys are the 32-byte RFC 8032 key;
   ML-DSA keys are the 32-byte FIPS 204 seed. ML-DSA public keys use the COSE `AKP` key type with
   algorithm IDs -48/-49/-50.
 - **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
