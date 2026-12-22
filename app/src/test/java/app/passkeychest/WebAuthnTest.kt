@@ -128,6 +128,23 @@ class WebAuthnTest {
         }
     }
 
+    /**
+     * Signing must leave the caller's private key bytes intact for every algorithm: a key that is
+     * signed with before it is sealed would otherwise be stored zeroed. (BouncyCastle's ML-DSA key
+     * object keeps the seed array it is given and clears it on destroy().)
+     */
+    @Test fun signingDoesNotModifyThePrivateKey() {
+        for (alg in PasskeyAlgorithm.entries) {
+            val key = PasskeyKeys.generate(alg)
+            val before = key.privateKey.clone()
+            val msg = "authData||hash".toByteArray()
+            PasskeyKeys.sign(alg, key.privateKey, msg)
+            assertArrayEquals("$alg changed its private key", before, key.privateKey)
+            assertTrue("$alg private key is all zero", key.privateKey.any { it != 0.toByte() })
+            PasskeyKeys.sign(alg, key.privateKey, msg) // and the key still signs afterwards
+        }
+    }
+
     @Test fun ed25519SignaturesVerifyAgainstCoseKey() {
         for (alg in listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519)) {
             val key = PasskeyKeys.generate(alg)

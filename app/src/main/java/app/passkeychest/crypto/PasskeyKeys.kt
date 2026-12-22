@@ -108,7 +108,9 @@ object PasskeyKeys {
                 sign() // ASN.1 DER, as required for COSE -7 in WebAuthn
             }
             else -> MLDSASigner().run {
-                val key = MLDSAPrivateKeyParameters(params, privateKey)
+                // A copy: BouncyCastle keeps the array it is given as the seed, and destroy() below
+                // clears it, which would zero the caller's private key.
+                val key = MLDSAPrivateKeyParameters(params, privateKey.clone())
                 try {
                     init(true, key) // pure ML-DSA, empty context
                     update(data, 0, data.size)
