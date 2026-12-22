@@ -9,6 +9,8 @@ import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDEN
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
+import android.util.Log
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -48,9 +50,7 @@ object HardwareKeys {
 
     /** Hard requirements: StrongBox hardware, a secure lock screen, and a usable authenticator. */
     fun readiness(context: Context): Readiness {
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
-            return Readiness.NoStrongBox
-        }
+        if (!hasStrongBox(context) && !BuildFlags.ALLOW_NON_STRONGBOX) return Readiness.NoStrongBox
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         if (!keyguard.isDeviceSecure) return Readiness.NoSecureLockScreen
         val code = context.getSystemService(BiometricManager::class.java).canAuthenticate(AUTHENTICATORS)
@@ -58,15 +58,36 @@ object HardwareKeys {
         return Readiness.Ready
     }
 
+    fun hasStrongBox(context: Context): Boolean =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+
+    /** True when keys are not in StrongBox: only possible in debug builds (see [BuildFlags]). */
+    fun isInsecureDebugMode(context: Context): Boolean = BuildFlags.ALLOW_NON_STRONGBOX && !hasStrongBox(context)
+
     private fun getOrCreate(alias: String, userAuth: Boolean): SecretKey {
         (keyStore.getKey(alias, null) as SecretKey?)?.let { return it }
+        val key = try {
+            generate(alias, userAuth, strongBox = true)
+        } catch (e: StrongBoxUnavailableException) {
+            if (!BuildFlags.ALLOW_NON_STRONGBOX) throw e
+            Log.w("HardwareKeys", "DEBUG BUILD: no StrongBox, creating $alias in the ordinary Keystore")
+            generate(alias, userAuth, strongBox = false)
+        }
+        if (!BuildFlags.ALLOW_NON_STRONGBOX && !isStrongBox(key)) {
+            keyStore.deleteEntry(alias)
+            error("Key was not created in StrongBox")
+        }
+        return key
+    }
+
+    private fun generate(alias: String, userAuth: Boolean, strongBox: Boolean): SecretKey {
         val spec = KeyGenParameterSpec.Builder(
             alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
-            .setIsStrongBoxBacked(true)
+            .setIsStrongBoxBacked(strongBox)
             .setUnlockedDeviceRequired(true)
             .apply {
                 if (userAuth) {
@@ -80,12 +101,11 @@ object HardwareKeys {
                 }
             }
             .build()
-        // Throws StrongBoxUnavailableException when StrongBox is missing: there is no fallback.
-        val key = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        // Throws StrongBoxUnavailableException when StrongBox is missing. Release builds have no
+        // fallback; debug builds may retry without StrongBox (see getOrCreate).
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
             .apply { init(spec) }
             .generateKey()
-        check(isStrongBox(key)) { "Key was not created in StrongBox" }
-        return key
     }
 
     private fun isStrongBox(key: SecretKey): Boolean {

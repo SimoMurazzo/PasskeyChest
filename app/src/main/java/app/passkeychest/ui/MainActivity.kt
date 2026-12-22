@@ -365,6 +365,17 @@ private fun App(activity: MainActivity) {
                 Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
                 return@Column
             }
+            if (HardwareKeys.isInsecureDebugMode(context)) {
+                // Starts 8 dp under the bar, where the first plank and the Backup section start.
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                        Text(
+                            "Debug build without StrongBox: keys are in the ordinary Keystore. For testing only, never store real passkeys here.",
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
             loadError?.let { err ->
                 Box(Modifier.padding(16.dp)) {
                     ErrorCard(
