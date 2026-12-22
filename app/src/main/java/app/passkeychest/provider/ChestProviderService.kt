@@ -23,6 +23,7 @@ import androidx.credentials.provider.PublicKeyCredentialEntry
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import app.passkeychest.R
+import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.vault.Vault
 import app.passkeychest.webauthn.WebAuthn
 import java.time.Instant
@@ -52,7 +53,12 @@ class ChestProviderService : CredentialProviderService() {
         }
         val count = runCatching { Vault.get(this).passkeys().size }.getOrDefault(0)
         val entry = CreateEntry.Builder(getString(R.string.app_name), pendingIntent(ProviderActivity.ACTION_CREATE, null))
-            .setDescription("Passkey stored in this device's secure element")
+            // The passkey is encrypted under a key held in StrongBox; the passkey itself is not in
+            // the secure element (it can be backed up), so don't claim it is "stored" there.
+            .setDescription(
+                if (HardwareKeys.isInsecureDebugMode(this)) "Debug build: no secure element, for testing only"
+                else "Protected by this device's secure element",
+            )
             .setPublicKeyCredentialCount(count)
             .build()
         callback.onResult(BeginCreateCredentialResponse.Builder().addCreateEntry(entry).build())
