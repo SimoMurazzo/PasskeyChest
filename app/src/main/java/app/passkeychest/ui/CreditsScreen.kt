@@ -108,7 +108,7 @@ internal fun CreditsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                         "PasskeyChest depends on these open source projects, from the cryptography that protects " +
                             "your passkeys, to the format those are exchanged. Consider sponsoring their work to support " +
                             "future development. Tap one to read its license.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        style = MaterialTheme.typography.bodyLarge.copy(
                             color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).woodTextRelief(wood),
                     )

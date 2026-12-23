@@ -114,14 +114,15 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                 Modifier.padding(padding).fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Panel(wood) {
-                    PanelText(
-                        "When a website on your computer lets you sign in or create a passkey with your phone, it " +
-                            "shows a QR code. Point the camera at it, then choose PasskeyChest when your phone asks " +
-                            "which passkey to use or where to save the new one.",
-                        wood,
-                    )
-                }
+                // Straight on the background, like the intro of the Credits screen. The column already
+                // insets 10 dp, so 6 dp more lines the text up with titles at 16 dp.
+                Text(
+                    "Scan the QR code a website on your computer shows to sign in or create a passkey " +
+                        "with your phone, then choose PasskeyChest.",
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.padding(horizontal = 6.dp).woodTextRelief(wood),
+                )
                 if (granted) {
                     ViewfinderFrame(wood, Modifier.fillMaxWidth().weight(1f)) {
                         CameraPreview(

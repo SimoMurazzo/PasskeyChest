@@ -72,7 +72,7 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                         "Passkeys you already have keep their algorithm.",
                     // One solid brass tone: the brass gradient spans the whole block, so on a
                     // paragraph it would turn the first line pale and the rest gold.
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = MaterialTheme.typography.bodyLarge.copy(
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).woodTextRelief(wood),
                 )
