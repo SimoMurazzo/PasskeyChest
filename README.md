@@ -190,3 +190,9 @@ release APKs as artifacts. The release APK is unsigned unless you add these repo
 Tick **Publish a GitHub release** when running it to also publish the signed APK as a release
 tagged `v<versionName>`. It fails if the APK is unsigned or that release already exists, so bump
 `versionCode` and `versionName` in `app/build.gradle.kts` before each release.
+
+## License
+
+[MIT](LICENSE). Bundled third-party data (the EFF wordlist and Google's privileged-browsers list)
+and the libraries the app depends on stay under their own licenses, listed in
+[LICENSE](LICENSE) and in the app under **Settings → Credits**.
