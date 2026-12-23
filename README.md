@@ -143,6 +143,9 @@ private key for Ed25519, and the 32-byte seed for ML-DSA.
 
 All from Google Maven or Maven Central; versions are pinned in
 [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+The app credits them, with their full license texts, under **Settings → Credits**
+([`CreditsScreen.kt`](app/src/main/java/app/passkeychest/ui/CreditsScreen.kt)); add an entry there
+when a new runtime dependency arrives.
 
 **Runtime (shipped in the APK)**
 

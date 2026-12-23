@@ -55,6 +55,7 @@ internal fun SettingsScreen(
     /** The algorithm new passkeys prefer, shown under the entry to the priority page. */
     firstAlgorithm: String,
     onAlgorithms: () -> Unit,
+    onCredits: () -> Unit,
     /** Non-null when the wooden chest look is on. */
     wood: WoodPalette?,
     onToggleMaterial: () -> Unit,
@@ -117,6 +118,11 @@ internal fun SettingsScreen(
                 Section("Advanced", wood, seed = 5.7f) {
                     Item(wood, R.drawable.ic_swap_vert, "Algorithm priority",
                         "New passkeys prefer $firstAlgorithm", enabled = true, onClick = onAlgorithms)
+                }
+
+                Section("About", wood, seed = 33.1f) {
+                    Item(wood, R.drawable.ic_info, "Credits",
+                        "Open source libraries and data PasskeyChest uses", enabled = true, onClick = onCredits)
                 }
                 Spacer(Modifier.height(16.dp))
             }
