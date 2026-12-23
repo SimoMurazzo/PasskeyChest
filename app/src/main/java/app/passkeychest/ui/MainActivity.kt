@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -398,7 +402,13 @@ private fun App(activity: MainActivity) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (ready && hybridAvailable) QrButton(if (woodScreen) wood else null) { showScanner = true }
+            // The standard slot is 16 dp above the navigation bar. With gesture navigation that bar is
+            // a mostly empty strip, so the gap reads as too high: there the button sits 8 dp lower.
+            // Gesture navigation is the case where the bottom strip has nothing tappable in it.
+            val gestureNav = WindowInsets.tappableElement.getBottom(LocalDensity.current) == 0
+            if (ready && hybridAvailable) Box(Modifier.offset(y = if (gestureNav) 8.dp else 0.dp)) {
+                QrButton(if (woodScreen) wood else null) { showScanner = true }
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
