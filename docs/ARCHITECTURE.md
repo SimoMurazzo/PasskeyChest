@@ -45,6 +45,13 @@ Browser / app ──► Android Credential Manager (framework, API 34+) ──�
 - **Hybrid / caBLE** (scanning a desktop QR code with the phone) is run by Play Services, which
   then forwards the request to the chosen provider. PasskeyChest needs no network for it, and it
   does not work on phones without Play Services.
+- **QR button** (`hybrid/Hybrid.kt`, `ui/QrScannerScreen.kt`): because many camera apps don't read
+  QR codes by default, the passkey list has a button that scans the code in the app (CameraX
+  preview, ZXing decoding on the device) and sends it to Play Services with an explicit package,
+  so no other app can receive it. Only `FIDO:/` followed by digits is accepted. The button is
+  shown only when Play Services handles `FIDO:` links. Implementing the hybrid protocol itself
+  (Bluetooth advert, tunnel server, Noise handshake) was ruled out: it is a large amount of
+  security-critical code and would still depend on Google's or Apple's tunnel servers.
 
 ## Key hierarchy and storage
 

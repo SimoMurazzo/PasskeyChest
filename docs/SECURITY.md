@@ -106,6 +106,15 @@ The app lock is a UI gate, not a cryptographic one. It isn't bound to a key oper
 - Binding metadata to authentication would mean authenticating before the picker can list
   accounts, which this design deliberately avoids.
 
+## Camera (QR button)
+
+The QR button on the passkey list asks for the camera permission the first time it is used. The
+camera runs only while the scan screen is open; frames are decoded on the device by ZXing and are
+never stored or sent. A scanned code is passed on only if it is a hybrid passkey code (`FIDO:/`
+followed by digits), and only to Google Play Services, by explicit package name. Any other QR
+code is refused, so the scanner can't be used to open links. Play Services then runs the
+cross-device protocol; PasskeyChest itself makes no network connection for it.
+
 ## Site icons (optional)
 
 Off by default. When turned on, creating a passkey makes the app fetch the site's home page

@@ -38,6 +38,7 @@ import app.passkeychest.R
 internal enum class License(val label: String, @RawRes val text: Int?, val note: String? = null) {
     APACHE_2_0("Apache License 2.0", R.raw.license_apache_2_0),
     BOUNCY_CASTLE("Bouncy Castle Licence (MIT)", R.raw.license_bouncycastle),
+    CHECKER_FRAMEWORK_MIT("MIT License", R.raw.license_checker_framework),
     UNLICENSE("The Unlicense", R.raw.license_unlicense),
     CC0_1_0("CC0 1.0 Universal", R.raw.license_cc0_1_0),
     CC_BY_3_0_US("CC BY 3.0 US", null,
@@ -57,11 +58,16 @@ internal enum class License(val label: String, @RawRes val text: Int?, val note:
 internal class Credit(val name: String, val by: String, val usedFor: String, val license: License)
 
 internal val LIBRARY_CREDITS = listOf(
-    Credit("AndroidX (Jetpack)", "Google", "Compose UI, Credential Manager, activities and lifecycles", License.APACHE_2_0),
-    Credit("Kotlin standard library, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "The language runtime and background work", License.APACHE_2_0),
+    Credit("AndroidX (Jetpack)", "Google", "Compose UI, Credential Manager, CameraX, activities and lifecycles", License.APACHE_2_0),
+    Credit("Kotlin standard library, kotlinx.coroutines, kotlinx.serialization, atomicfu", "JetBrains", "The language runtime and background work", License.APACHE_2_0),
     Credit("JetBrains Java Annotations", "JetBrains", "Nullability annotations", License.APACHE_2_0),
-    Credit("Guava ListenableFuture", "Google", "A small interface AndroidX depends on", License.APACHE_2_0),
+    Credit("Guava", "Google", "Core Java utilities AndroidX and CameraX depend on", License.APACHE_2_0),
+    Credit("Dagger", "The Dagger authors", "Dependency injection inside CameraX", License.APACHE_2_0),
+    Credit("javax.inject and jakarta.inject", "The JSR-330 authors, Eclipse Foundation", "Annotations Dagger depends on", License.APACHE_2_0),
+    Credit("Error Prone, J2ObjC, AutoValue and JSR-305 annotations", "Google and the FindBugs authors", "Annotations CameraX's libraries depend on", License.APACHE_2_0),
+    Credit("Checker Framework qualifiers", "The Checker Framework developers", "Annotations Guava depends on", License.CHECKER_FRAMEWORK_MIT),
     Credit("JSpecify", "The JSpecify authors", "Nullability annotations", License.APACHE_2_0),
+    Credit("ZXing", "The ZXing authors", "Reading the QR code for using passkeys on a computer", License.APACHE_2_0),
     Credit("Bouncy Castle", "The Legion of the Bouncy Castle", "ML-DSA, Ed25519 and Argon2id", License.BOUNCY_CASTLE),
     Credit("CBOR (Java)", "Peter O.", "Passkey keys and attestation objects in CBOR", License.UNLICENSE),
     Credit("Numbers and DataUtilities", "Peter O.", "Helpers the CBOR library depends on", License.CC0_1_0),

@@ -106,6 +106,11 @@ the vault, and you restore from a backup.
 - **Cross-device (QR / caBLE)**: on the phone, Play Services runs the hybrid transport and
   forwards the request to the selected provider. PasskeyChest needs no network for this. Without
   Play Services, only same-device sign-in works.
+- **QR button**: when Play Services is installed, a QR button on the passkey list opens a scanner
+  for the code a computer shows when a website offers to use a phone for a passkey, to sign in or
+  to create one. PasskeyChest only reads the code (on the device, with ZXing) and hands codes
+  starting with `FIDO:/` to Play Services; nothing else is accepted. The camera permission is
+  asked the first time the button is used, and the camera runs only on that screen.
 
 ## Backups
 
@@ -153,6 +158,8 @@ when a new runtime dependency arrives.
 |---|---|---|
 | `androidx.credentials:credentials` | 1.6.0 | Credential provider API, request/response types, privileged-browser origin check (`CallingAppInfo.getOrigin`) |
 | `org.bouncycastle:bcprov-jdk18on` | 1.87 | ML-DSA (FIPS 204), Ed25519 (RFC 8032), Argon2id; lightweight API only, no JCA provider registered |
+| `com.google.zxing:core` | 3.6.0 | Reading the passkey QR code from camera frames |
+| `androidx.camera:camera-camera2`, `camera-lifecycle`, `camera-view` | 1.7.0 | Camera preview and frames for the QR scanner; pulls in Guava, Dagger and annotation libraries |
 | `com.upokecenter:cbor` | 4.5.6 | CBOR in CTAP2 canonical form (COSE keys, attestation objects); pulls in `com.github.peteroupc:numbers` 1.8.2 and `datautilities` 1.1.0 |
 | `androidx.compose:compose-bom` | 2026.12.00 | Pins Compose: `ui` 1.13.1, `material3` 1.5.0 |
 | `androidx.activity:activity-compose` | 1.13.0 | Compose host activity, activity-result launchers (file picker) |

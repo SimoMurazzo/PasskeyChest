@@ -13,6 +13,16 @@
 
     <uses-feature android:name="android.hardware.strongbox_keystore" android:required="true" />
 
+    <!-- Only to read the QR code a computer shows for signing in with this phone, on the scan screen,
+         and only after the user taps the QR button. Frames are decoded on the device and never stored. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- The QR code is handed to Google Play Services, which runs the cross-device (hybrid) protocol. -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"

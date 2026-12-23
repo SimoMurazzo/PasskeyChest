@@ -27,10 +27,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Surface
 import androidx.compose.ui.res.painterResource
@@ -90,6 +94,7 @@ import app.passkeychest.crypto.AuthFailedException
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.crypto.authorize
 import app.passkeychest.crypto.confirmUser
+import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.SecretSession
@@ -306,6 +311,9 @@ private fun App(activity: MainActivity) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    // Using passkeys on a computer needs Play Services to run the QR protocol; without it, no button.
+    val hybridAvailable = remember { Hybrid.available(context) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
     val woodScreen = woodTheme && ready
@@ -327,7 +335,18 @@ private fun App(activity: MainActivity) {
         return
     }
 
-    if (showSettings && showCredits && ready) CreditsScreen(
+    if (showScanner && ready && hybridAvailable) QrScannerScreen(
+        wood = if (woodTheme) wood else null,
+        onBack = { showScanner = false },
+        onLink = { link ->
+            showScanner = false
+            // Hand the code to Play Services (explicit package); it connects to the computer and
+            // then offers PasskeyChest. The app relocks when it goes to the background.
+            runCatching { activity.startActivity(Hybrid.handOffIntent(link)) }
+                .onFailure { scope.launch { snackbar.showSnackbar("Couldn't start sign-in on the computer: ${it.message}") } }
+        },
+        onLeaveApp = activity::leavingOnPurpose,
+    ) else if (showSettings && showCredits && ready) CreditsScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showCredits = false },
     ) else if (showSettings && showAlgorithms && ready) AlgorithmsScreen(
@@ -378,6 +397,9 @@ private fun App(activity: MainActivity) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (ready && hybridAvailable) QrButton(if (woodScreen) wood else null) { showScanner = true }
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (busy != null) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -439,7 +461,7 @@ private fun App(activity: MainActivity) {
             val hues = remember(passkeys) { assignSiteHues(passkeys.map { it.rpId }) }
             if (woodScreen) LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (hybridAvailable) 96.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(passkeys, key = { it.idB64 }) { p ->
@@ -447,7 +469,7 @@ private fun App(activity: MainActivity) {
                 }
             } else LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (hybridAvailable) 96.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // Material 3 Expressive grouped list: separate tiles, large outer corners, small inner ones.
@@ -840,5 +862,39 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Text(text, modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** Opens the QR scanner for using passkeys on a computer (signing in or creating one): a brass-framed button in the wooden look. */
+@Composable
+private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
+    val label = "Use on a computer"
+    if (wood == null) {
+        FloatingActionButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_qr_code_scanner), contentDescription = label) }
+        return
+    }
+    // Raised above the wood like the Material floating button. The system elevation shadow is
+    // too faint on dark wood, so this draws a soft one: darker, offset down, fading out past the rim.
+    Box(
+        Modifier
+            .drawBehind {
+                val r = size.minDimension / 2
+                val c = center + Offset(0f, 3.dp.toPx())
+                drawCircle(
+                    Brush.radialGradient(
+                        0.80f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent,
+                        center = c, radius = r + 6.dp.toPx(),
+                    ),
+                    radius = r + 6.dp.toPx(), center = c,
+                )
+            }
+            .clip(CircleShape)
+            .clickable(onClickLabel = label, onClick = onClick),
+    ) {
+        BrassFrame(wood, frameSize = 68.dp, innerSize = 50.dp) {
+            Box(Modifier.fillMaxSize().chestInterior(wood), contentAlignment = Alignment.Center) {
+                WoodIcon(R.drawable.ic_qr_code_scanner, label, wood)
+            }
+        }
     }
 }
