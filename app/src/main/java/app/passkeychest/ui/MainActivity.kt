@@ -400,7 +400,19 @@ private fun App(activity: MainActivity) {
                 }
             }
             if (!providerEnabled) {
-                Box(Modifier.padding(16.dp)) {
+                if (woodScreen) {
+                    // On a plank, like the passkeys: same 10 dp sides and 8 dp under the bar.
+                    val onPlank = wood.onPlank()
+                    Plank(seed = 23.7f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Credential provider", style = onPlank.style(MaterialTheme.typography.titleMedium),
+                                modifier = Modifier.woodTextRelief(onPlank))
+                            Text("Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.",
+                                style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
+                            WoodButton("Open settings", wood, activity::openProviderSettings)
+                        }
+                    }
+                } else Box(Modifier.padding(16.dp)) {
                     SectionCard("Credential provider") {
                         Text("Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.")
                         FilledTonalButton(onClick = activity::openProviderSettings) { Text("Open settings") }
