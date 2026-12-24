@@ -15,8 +15,8 @@ android {
         // framework (no Google Play Services needed on the provider side).
         minSdk = 34
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.3.1"
     }
 
     // Optional release signing, driven by environment variables (used by CI when secrets exist).
