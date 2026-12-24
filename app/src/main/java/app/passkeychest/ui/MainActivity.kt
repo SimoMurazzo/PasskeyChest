@@ -78,6 +78,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutHorizontally
@@ -942,6 +949,7 @@ private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
     // too faint on dark wood, so this draws a soft one: darker, offset down, fading out past the rim.
     Box(
         Modifier
+            .size(64.dp)
             .drawBehind {
                 val r = size.minDimension / 2
                 val c = center + Offset(0f, 3.dp.toPx())
@@ -952,17 +960,70 @@ private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
                     ),
                     radius = r + 6.dp.toPx(), center = c,
                 )
-            }
-            .clip(CircleShape)
-            .clickable(onClickLabel = label, onClick = onClick),
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        BrassFrame(wood, frameSize = 68.dp, innerSize = 50.dp) {
-            Box(Modifier.fillMaxSize().chestInterior(wood), contentAlignment = Alignment.Center) {
-                WoodIcon(R.drawable.ic_qr_code_scanner, label, wood)
-            }
-        }
+        Porthole()
+        Box(
+            Modifier.matchParentSize().clip(CircleShape)
+                .semantics { contentDescription = label }
+                .clickable(onClickLabel = label, onClick = onClick),
+        )
     }
 }
+
+/**
+ * A ship's porthole: a thick blued-steel frame held by eight bolts, around sea-tinted glass with
+ * the symbol behind it. Steel rather than brass,
+ * so it doesn't read like the rings that frame each passkey's site icon.
+ */
+@Composable
+private fun Porthole(size: Dp = 64.dp) {
+    // Blued steel, so it can't be mistaken for the brass rings around the site icons.
+    val steelLight = Color(0xFFD6E1EB); val steel = Color(0xFF8B9DB0); val steelDark = Color(0xFF4A5A6C)
+    Box(
+        Modifier.size(size).drawBehind {
+            val c = center
+            val r = this.size.minDimension / 2
+            val frame = 8.5.dp.toPx()
+            val glass = r - frame
+            val px = 1.dp.toPx()
+            // Frame: a heavy ring, lit from the upper left, with a raised inner lip.
+            drawCircle(Brush.linearGradient(listOf(steelLight, steel, steelDark), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)), r, c)
+            drawCircle(Color.Black.copy(alpha = 0.5f), r - 0.5f * px, c, style = Stroke(px))
+            drawCircle(Brush.linearGradient(listOf(steelDark, steel, steelLight), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)),
+                glass + 1.8f * px, c, style = Stroke(2.4f * px))
+            // Eight bolts round the frame: domed heads with a slot.
+            val boltR = 1.7f * px; val ring = glass + frame / 2 + 0.3f * px
+            for (i in 0 until 8) {
+                val a = Math.toRadians(22.5 + i * 45.0)
+                val b = c + Offset((kotlin.math.cos(a) * ring).toFloat(), (kotlin.math.sin(a) * ring).toFloat())
+                drawCircle(Color.Black.copy(alpha = 0.55f), boltR * 1.15f, b + Offset(0f, 0.7f * px))
+                drawCircle(Brush.radialGradient(listOf(steelLight, steel, steelDark), center = b - Offset(boltR * 0.4f, boltR * 0.4f), radius = boltR * 1.6f), boltR, b)
+                drawLine(steelDark, b - Offset(boltR * 0.7f, boltR * 0.7f), b + Offset(boltR * 0.7f, boltR * 0.7f), strokeWidth = 0.6f * px)
+            }
+            // Sea glass: deep green-blue, darker at the rim (thick glass), with a shadow from the frame.
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF2F5B5E), Color(0xFF173436), Color(0xFF0B1A1C)), center = c - Offset(glass * 0.2f, glass * 0.25f), radius = glass * 1.3f), glass, c)
+            drawCircle(Brush.radialGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f), center = c, radius = glass), glass, c)
+        }.drawWithContent {
+            drawContent()
+            // Reflections on top of the symbol: a bright sky streak upper left and a soft glint lower right.
+            val c = center
+            val glass = this.size.minDimension / 2 - 8.5.dp.toPx()
+            drawArc(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), c - Offset(glass, glass), c),
+                startAngle = 195f, sweepAngle = 70f, useCenter = false,
+                topLeft = c - Offset(glass * 0.78f, glass * 0.78f), size = Size(glass * 1.56f, glass * 1.56f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), center = c + Offset(glass * 0.45f, glass * 0.5f), radius = glass * 0.4f),
+                glass * 0.4f, c + Offset(glass * 0.45f, glass * 0.5f))
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        // The symbol behind the glass: pale, tinted by the water.
+        Icon(painterResource(R.drawable.ic_qr_code_scanner), contentDescription = null,
+            tint = Color(0xFFD9E8E2), modifier = Modifier.size(28.dp))
+    }
+}
+
 
 /** The app's screens, by how deep they are; going deeper slides forward, shallower slides back. */
 private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Credits(2) }
