@@ -42,7 +42,7 @@ private val PARAGRAPHS = listOf(
         "services until a thorough validation is performed.",
 )
 
-/** With [wood] (the default look): chest interior, carved title, text on a plank, wooden button. */
+/** With [wood] (the default look): chest interior, carved title, text on the wood, wooden button. */
 @Composable
 fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
@@ -56,22 +56,16 @@ fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
                 "Before you start",
                 style = wood?.style(MaterialTheme.typography.headlineSmall)
                     ?: MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onBackground),
-                modifier = Modifier.padding(horizontal = 24.dp).woodTextRelief(wood),
+                modifier = Modifier.padding(horizontal = 16.dp).woodTextRelief(wood),
             )
-            if (wood != null) {
-                val onPlank = wood.onPlank()
-                Plank(seed = 7.1f, wood, Modifier.padding(horizontal = 10.dp)) {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        PARAGRAPHS.forEach {
-                            Text(it, style = onPlank.style(MaterialTheme.typography.bodyLarge), modifier = Modifier.woodTextRelief(onPlank))
-                        }
-                    }
-                }
-            } else {
-                PARAGRAPHS.forEach {
-                    Text(it, style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                        modifier = Modifier.padding(horizontal = 24.dp))
-                }
+            // Not clickable, so not on a plank: straight on the background like the other help texts.
+            PARAGRAPHS.forEach {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.padding(horizontal = 16.dp).woodTextRelief(wood),
+                )
             }
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                 if (wood != null) WoodButton("I understand", wood, onAccept)

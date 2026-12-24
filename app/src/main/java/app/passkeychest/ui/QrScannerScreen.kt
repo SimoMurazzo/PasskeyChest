@@ -117,8 +117,9 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                 // Straight on the background, like the intro of the Credits screen. The column already
                 // insets 10 dp, so 6 dp more lines the text up with titles at 16 dp.
                 Text(
-                    "Scan the QR code a website on your computer shows to sign in or create a passkey " +
-                        "with your phone, then choose PasskeyChest.",
+                    "Use this phone to sign in to a website on your computer, or to create a passkey there. " +
+                        "On the computer, choose to use a phone, and the website shows a QR code. Point the " +
+                        "camera below at it. When your phone asks, choose PasskeyChest.",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(horizontal = 6.dp).woodTextRelief(wood),

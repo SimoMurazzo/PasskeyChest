@@ -156,23 +156,22 @@ private fun LicenseText(c: Credit, wood: WoodPalette?) {
             ?: c.license.note.orEmpty()
     }
     val header = "${c.name}\n${c.by}"
-    val onPlank = wood?.onPlank()
-    val headerStyle = onPlank?.style(MaterialTheme.typography.titleMedium)
-        ?: MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface)
-    val bodyStyle = onPlank?.style(MaterialTheme.typography.bodyMedium)
-        ?: MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
-    val content = @Composable {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text(header, style = headerStyle, modifier = Modifier.woodTextRelief(onPlank))
-            Spacer(Modifier.height(12.dp))
-            Text(body.trim(), style = bodyStyle)
-        }
+    // Not clickable, so not on a plank: straight on the background like the other help texts.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            header,
+            style = wood?.style(MaterialTheme.typography.titleMedium)
+                ?: MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+            modifier = Modifier.woodTextRelief(wood),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            body.trim(),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.woodTextRelief(wood),
+        )
     }
-    if (wood != null) Plank(seed = 9.9f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) { content() }
-    else Surface(
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) { content() }
 }
 
 /**
