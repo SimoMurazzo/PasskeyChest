@@ -19,7 +19,7 @@ To list everything that ships in the APK, including indirect dependencies:
 | `androidx.credentials:credentials` | 1.6.0 | Credential provider API, request/response types, privileged-browser origin check (`CallingAppInfo.getOrigin`) |
 | `org.bouncycastle:bcprov-jdk18on` | 1.87 | ML-DSA (FIPS 204), Ed25519 (RFC 8032), Argon2id; lightweight API only, no JCA provider registered |
 | `com.google.zxing:core` | 3.6.0 | Reading the passkey QR code from camera frames |
-| `com.google.guava:guava` | 33.3.1-android | Public suffix list for the related-origins check (also pulled in by CameraX) |
+| `com.google.guava:guava` | 33.3.1-android | Public suffix list for the RP ID and related-origins checks (also pulled in by CameraX) |
 | `androidx.camera:camera-camera2`, `camera-lifecycle`, `camera-view` | 1.7.0 | Camera preview and frames for the QR scanner; pulls in Guava, Dagger and annotation libraries |
 | `com.upokecenter:cbor` | 4.5.6 | CBOR in CTAP2 canonical form (COSE keys, attestation objects); pulls in `com.github.peteroupc:numbers` 1.8.2 and `datautilities` 1.1.0 |
 | `androidx.compose:compose-bom` | 2026.12.00 | Pins Compose: `ui` 1.13.1, `material3` 1.5.0 |

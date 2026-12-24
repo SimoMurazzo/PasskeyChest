@@ -27,7 +27,8 @@ for browsers, a web origin.
    ([`privileged_browsers.json`](../app/src/main/res/raw/privileged_browsers.json)) and checks it
    through Jetpack's `CallingAppInfo.getOrigin`.
 2. The app checks that the RP ID equals the origin's host, or is a suffix of it on a label
-   boundary, over HTTPS. The browser enforces the public suffix list itself before calling.
+   boundary, over HTTPS. A public suffix such as `co.uk` or `github.io` is refused as the RP ID
+   of the sites under it, using the public suffix list bundled with Guava.
    If that fails, the site may still allow the origin as a **related origin**: the app fetches
    `https://<rp-id>/.well-known/webauthn` (HTTPS only, no redirects, served as JSON, 64 KiB cap,
    cached for an hour) and accepts the origin only if it is listed exactly, within the first 5

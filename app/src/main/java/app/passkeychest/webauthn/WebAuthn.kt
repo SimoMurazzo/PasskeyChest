@@ -4,6 +4,7 @@ import app.passkeychest.crypto.Cbor
 import app.passkeychest.crypto.AlgorithmOption
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.util.B64
+import com.google.common.net.InternetDomainName
 import com.upokecenter.cbor.CBORObject
 import org.json.JSONArray
 import org.json.JSONObject
@@ -119,17 +120,24 @@ object WebAuthn {
 
     // ---------------- Origins ----------------
 
-    /** Checks the WebAuthn rule that the RP ID is the origin's host or a registrable suffix of it. */
+    /** Checks the WebAuthn rule that the RP ID is the origin's host or a registrable suffix of it. Offline. */
     fun rpIdMatchesWebOrigin(rpId: String, origin: String): Boolean {
         val uri = runCatching { URI(origin) }.getOrNull() ?: return false
         val host = uri.host?.lowercase() ?: return false
         val id = rpId.lowercase()
         val secure = uri.scheme == "https" || (uri.scheme == "http" && host == "localhost")
         if (!secure || id.isEmpty() || id.startsWith(".")) return false
-        // Reject bare TLD-like IDs; browsers already enforce the public suffix list.
+        // Reject bare TLD-like IDs.
         if (!id.contains('.') && id != "localhost") return false
-        return host == id || host.endsWith(".$id")
+        // A parent domain may be the RP ID only if it is a real site, not a public suffix such as
+        // co.uk or github.io, which unrelated sites share. (A site that is itself a suffix may
+        // still use its own name, as the HTML rule allows.)
+        return host == id || (host.endsWith(".$id") && !isPublicSuffix(id))
     }
+
+    /** Per the public suffix list bundled with Guava (ICANN and private sections). */
+    private fun isPublicSuffix(domain: String): Boolean =
+        runCatching { InternetDomainName.from(domain).isPublicSuffix }.getOrDefault(false)
 
     fun hostOf(origin: String): String? = runCatching { URI(origin).host?.lowercase() }.getOrNull()
 

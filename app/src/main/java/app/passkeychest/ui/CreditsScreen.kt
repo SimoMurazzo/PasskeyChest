@@ -61,7 +61,7 @@ internal val LIBRARY_CREDITS = listOf(
     Credit("AndroidX (Jetpack)", "Google", "Compose UI, Credential Manager, CameraX, activities and lifecycles", License.APACHE_2_0),
     Credit("Kotlin standard library, kotlinx.coroutines, kotlinx.serialization, atomicfu", "JetBrains", "The language runtime and background work", License.APACHE_2_0),
     Credit("JetBrains Java Annotations", "JetBrains", "Nullability annotations", License.APACHE_2_0),
-    Credit("Guava", "Google", "The public suffix list for related-origin checks; utilities AndroidX and CameraX depend on", License.APACHE_2_0),
+    Credit("Guava", "Google", "The public suffix list for checking which site may use a passkey; utilities AndroidX and CameraX depend on", License.APACHE_2_0),
     Credit("Dagger", "The Dagger authors", "Dependency injection inside CameraX", License.APACHE_2_0),
     Credit("javax.inject and jakarta.inject", "The JSR-330 authors, Eclipse Foundation", "Annotations Dagger depends on", License.APACHE_2_0),
     Credit("Error Prone, J2ObjC, AutoValue and JSR-305 annotations", "Google and the FindBugs authors", "Annotations CameraX's libraries depend on", License.APACHE_2_0),

@@ -89,6 +89,14 @@ class WebAuthnTest {
         assertFalse(WebAuthn.rpIdMatchesWebOrigin("example.com", "https://badexample.com"))
         assertFalse(WebAuthn.rpIdMatchesWebOrigin("example.com", "http://example.com"))
         assertFalse(WebAuthn.rpIdMatchesWebOrigin("com", "https://example.com"))
+        // A public suffix can't be the RP ID of the sites under it, including private suffixes.
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("co.uk", "https://evil.co.uk"))
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("github.io", "https://evil.github.io"))
+        assertFalse(WebAuthn.rpIdMatchesWebOrigin("github.io", "https://a.b.github.io"))
+        // Sites under a suffix are unaffected, and a suffix domain may still use its own name.
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("bank.co.uk", "https://login.bank.co.uk"))
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("alice.github.io", "https://alice.github.io"))
+        assertTrue(WebAuthn.rpIdMatchesWebOrigin("github.io", "https://github.io"))
         assertTrue(WebAuthn.rpIdMatchesWebOrigin("localhost", "http://localhost:8080"))
     }
 
