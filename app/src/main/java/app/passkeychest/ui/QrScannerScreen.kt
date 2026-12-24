@@ -273,15 +273,20 @@ private fun ScanTarget(hint: String) {
                     drawPath(path, outline, style = outlineStyle)
                     drawPath(path, white, style = style)
                 }
+                // A red laser line: a spindle, thickest in the middle and tapering to a point at
+                // each end, with a soft glow and a bright core.
                 val y = h * sweep
-                drawLine(
-                    Brush.horizontalGradient(listOf(Color.Transparent, outline, Color.Transparent)),
-                    Offset(w * 0.08f, y), Offset(w * 0.92f, y), strokeWidth = 8.dp.toPx(),
-                )
-                drawLine(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.85f), Color.Transparent)),
-                    Offset(w * 0.08f, y), Offset(w * 0.92f, y), strokeWidth = 4.5.dp.toPx(),
-                )
+                val x0 = w * 0.06f; val x1 = w * 0.94f; val mid = (x0 + x1) / 2
+                fun spindle(half: Float) = Path().apply {
+                    moveTo(x0, y)
+                    quadraticTo(mid, y - 2 * half, x1, y)
+                    quadraticTo(mid, y + 2 * half, x0, y)
+                    close()
+                }
+                val red = Color(0xFFFF2D2D)
+                drawPath(spindle(5.dp.toPx()), red.copy(alpha = 0.25f))
+                drawPath(spindle(2.6.dp.toPx()), red.copy(alpha = 0.95f))
+                drawPath(spindle(0.8.dp.toPx()), Color(0xFFFFC4C4))
             }
             Surface(shape = RoundedCornerShape(12.dp), color = Color.Black.copy(alpha = 0.6f)) {
                 Text(hint, color = Color.White, textAlign = TextAlign.Center,
