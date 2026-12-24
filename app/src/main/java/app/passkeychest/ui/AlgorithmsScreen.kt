@@ -147,7 +147,7 @@ private fun AlgorithmRow(
                 modifier = Modifier.woodTextRelief(t))
             if (option.postQuantum) {
                 Spacer(Modifier.width(8.dp))
-                if (wood != null) PyroAtom(wood.onPlank(), size = 20.dp) else MaterialAtom(size = 20.dp)
+                if (wood != null) SilverAtom(size = 20.dp) else MaterialAtom(size = 20.dp)
             }
         }
     }
