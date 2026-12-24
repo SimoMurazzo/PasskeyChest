@@ -95,7 +95,7 @@ internal fun CreditsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                     title = { WoodTitle(selected?.license?.label ?: "Credits", wood) },
                     navigationIcon = {
                         IconButton(onClick = { if (selected != null) open = null else onBack() }) {
-                            WoodIcon(R.drawable.ic_arrow_back, "Back", wood)
+                            TopBarIcon(R.drawable.ic_arrow_back, "Back", wood)
                         }
                     },
                 )

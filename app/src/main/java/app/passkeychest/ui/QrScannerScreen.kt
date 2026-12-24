@@ -106,7 +106,7 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                 TopAppBar(
                     colors = woodTopBarColors(wood),
                     title = { WoodTitle("Use on a computer", wood) },
-                    navigationIcon = { IconButton(onClick = onBack) { WoodIcon(R.drawable.ic_arrow_back, "Back", wood) } },
+                    navigationIcon = { IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, "Back", wood) } },
                 )
             },
         ) { padding ->

@@ -61,7 +61,7 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                     colors = woodTopBarColors(wood),
                     title = { WoodTitle("Algorithm priority", wood) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) { WoodIcon(R.drawable.ic_arrow_back, "Back", wood) }
+                        IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, "Back", wood) }
                     },
                 )
             },

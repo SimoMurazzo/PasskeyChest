@@ -455,6 +455,16 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
  * An icon for the wooden look: burnt in with a scorch halo (light version), or a raised brass
  * piece like the frames (dark version). Plain [Icon] when [p] is null.
  */
+/**
+ * An icon in a top bar, drawn larger than the standard 24 dp inside the same 48 dp button so the
+ * bar keeps its height: 28 dp for the settings cog and the back arrows alike.
+ */
+@Composable
+fun TopBarIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?) {
+    val scale = 28f / 24f
+    Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) { WoodIcon(id, contentDescription, p) }
+}
+
 @Composable
 fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?, secondary: Boolean = false, alpha: Float = 1f) {
     val painter = painterResource(id)

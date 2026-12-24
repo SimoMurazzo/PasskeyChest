@@ -71,7 +71,7 @@ internal fun SettingsScreen(
                     title = { WoodTitle("Settings", wood) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            WoodIcon(R.drawable.ic_arrow_back, "Back", wood)
+                            TopBarIcon(R.drawable.ic_arrow_back, "Back", wood)
                         }
                     },
                 )

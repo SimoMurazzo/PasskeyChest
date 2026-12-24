@@ -400,7 +400,7 @@ private fun App(activity: MainActivity) {
                 actions = {
                     if (ready) {
                         IconButton(onClick = { showSettings = true }) {
-                            WoodIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
+                            TopBarIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
                         }
                     }
                 },
