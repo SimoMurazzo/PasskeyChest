@@ -12,6 +12,14 @@ import javax.net.ssl.HttpsURLConnection
 internal object WellKnown {
     private const val TIMEOUT_MS = 5_000
 
+    /**
+     * Sent with every request the app makes (these files and site icons). Android's own format,
+     * so parsers still read it, but with fixed values instead of the phone's: Android 14, the
+     * placeholder model "K" that Chrome also uses, and the first Android 14 Pixel release build.
+     * The real default would tell each site the phone model and exact build.
+     */
+    const val USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 14; K Build/UP1A.231005.007)"
+
     class Response(val body: String, val contentType: String?)
 
     /** Blocking (network); call off the main thread. */
@@ -23,6 +31,7 @@ internal object WellKnown {
             conn.readTimeout = TIMEOUT_MS
             conn.useCaches = false
             conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", USER_AGENT)
             check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
             val buf = ByteArrayOutputStream()
             conn.inputStream.use { input ->

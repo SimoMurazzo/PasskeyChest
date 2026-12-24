@@ -83,6 +83,15 @@ line of defence.
   passkey, along with your IP address. The request carries no identifiers or cookies, and it
   happens only when you are signing in to that site from an app.
 
+## What network requests reveal
+
+Every request the app makes (`assetlinks.json`, `.well-known/webauthn` and, if enabled, site icons)
+carries the same fixed User-Agent, `Dalvik/2.1.0 (Linux; U; Android 14; K Build/UP1A.231005.007)`:
+Android's usual format with placeholder values, so it doesn't reveal the phone model, Android
+version or build. The requests carry no cookies or identifiers. A site can still see the device's
+IP address and that a non-browser client fetched the file right after the browser, so it may infer
+that a passkey provider is checking it.
+
 ## Key exposure during use
 
 Passkey private keys are **not** hardware-bound. StrongBox protects the keys that encrypt

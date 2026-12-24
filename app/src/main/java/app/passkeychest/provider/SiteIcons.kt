@@ -104,6 +104,7 @@ object SiteIcons {
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.instanceFollowRedirects = true // HttpURLConnection never follows HTTPS → HTTP
+            conn.setRequestProperty("User-Agent", WellKnown.USER_AGENT)
             conn.useCaches = false
             if (conn.responseCode != 200) return null
             if (conn.url.protocol != "https") return null
