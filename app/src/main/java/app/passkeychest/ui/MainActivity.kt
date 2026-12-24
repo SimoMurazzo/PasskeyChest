@@ -35,6 +35,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -143,7 +144,12 @@ class MainActivity : ComponentActivity() {
         setRecentsScreenshotEnabled(false)
         AppTheme.load(this)
         setContent {
-            ChestTheme { App(this) }
+            ChestTheme {
+                ChestOpening(
+                    unlocked = AppLock.unlocked,
+                    lid = { part -> LockedScreen(onUnlock = {}, wood = if (AppTheme.material) null else woodPalette(), part = part) },
+                ) { App(this) }
+            }
         }
     }
 
@@ -699,9 +705,12 @@ private fun siteColors(hue: Float): Pair<Color, Color> =
     else Color.hsl(hue, 0.60f, 0.87f) to Color.hsl(hue, 0.70f, 0.30f)
 
 @Composable
-private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?) {
+private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart = LidPart.All) {
+    // Parts keep the full layout and only hide the rest, so they line up exactly when stacked.
+    val others = Modifier.alpha(if (part == LidPart.Logo) 0f else 1f)
     Box(Modifier.fillMaxSize()) {
-        if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
+        if (part == LidPart.Logo) Unit
+        else if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
         else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         Column(
             Modifier.fillMaxSize(),
@@ -715,14 +724,20 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?) {
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f },
                 )
             }
-            if (wood != null) BrassFrame(wood, frameSize = 150.dp, innerSize = 120.dp) { art() }
-            else Box(Modifier.size(120.dp).clip(CircleShape)) { art() }
+            Box {
+                // On the bare boards, the round recess the logo sits in, seen once the lid lifts it out.
+                if (part == LidPart.Board) LogoRecess(if (wood != null) 150.dp else 120.dp)
+                else if (wood != null) BrassFrame(wood, frameSize = 150.dp, innerSize = 120.dp) { art() }
+                else Box(Modifier.size(120.dp).clip(CircleShape)) { art() }
+            }
             Text("PasskeyChest is locked",
                 style = wood?.style(MaterialTheme.typography.titleLarge)
                     ?: MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                modifier = Modifier.woodTextRelief(wood))
-            if (wood != null) WoodButton("Unlock", wood, onUnlock)
-            else FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+                modifier = others.woodTextRelief(wood))
+            Box(others) {
+                if (wood != null) WoodButton("Unlock", wood, onUnlock)
+                else FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+            }
         }
     }
 }
