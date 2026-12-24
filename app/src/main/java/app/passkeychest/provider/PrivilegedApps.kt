@@ -15,11 +15,12 @@ class Caller(
 ) {
     /**
      * Whether this caller may use passkeys for [rpId]. Browsers: the RP ID must match the origin
-     * they vouch for (offline). Native apps: the site must list the app in its Digital Asset
-     * Links file (network, blocking; call off the main thread).
+     * they vouch for (offline), or the site must list that origin as related to it (network).
+     * Native apps: the site must list the app in its Digital Asset Links file (network). Blocking
+     * when it needs the network; call off the main thread.
      */
     fun mayUse(rpId: String): Boolean =
-        if (isBrowser) WebAuthn.rpIdMatchesWebOrigin(rpId, origin)
+        if (isBrowser) WebAuthn.rpIdMatchesWebOrigin(rpId, origin) || RelatedOrigins.allows(rpId, origin)
         else AssetLinks.isAppLinked(rpId, packageName, certFingerprints)
 }
 

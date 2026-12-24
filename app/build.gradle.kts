@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.bouncycastle.prov)
     implementation(libs.cbor)
     implementation(libs.zxing.core)
+    implementation(libs.guava)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)

@@ -2,8 +2,9 @@
 
 A minimal Android passkey provider. It stores only passkeys, keeps them under StrongBox-backed
 encryption. Its only network access is fetching a site's Digital Asset Links file when a native
-app (not a browser) asks for that site's passkey, plus, if you turn it on, fetching a site's icon
-when you create a passkey there.
+app (not a browser) asks for that site's passkey, a site's related-origins file when a website on
+another domain asks for it, plus, if you turn it on, fetching a site's icon when you create a
+passkey there.
 
 <table>
   <tr>
@@ -97,7 +98,11 @@ the vault, and you restore from a backup.
   [`res/raw/privileged_browsers.json`](app/src/main/res/raw/privileged_browsers.json) so no
   browser checks need no network. Refresh it now and then from
   `https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json`. The app also checks that the
-  RP ID matches the origin.
+  RP ID matches the origin, or, for a site that spans several domains, that the site's
+  `https://<rp-id>/.well-known/webauthn` file lists the origin (Related Origin Requests). The
+  browser already performs both checks before calling the app; the app repeats them as a second
+  layer, because it can't see whether the browser did, and a buggy or compromised browser on the
+  list would otherwise be the only safeguard.
 - **Native apps** get the origin `android:apk-key-hash:<sha256 of signing cert>`. Before
   listing or using a passkey, the app fetches `https://<rp-id>/.well-known/assetlinks.json` and
   requires it to grant `delegate_permission/common.get_login_creds` to that package and signing

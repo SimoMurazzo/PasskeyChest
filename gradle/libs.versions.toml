@@ -10,6 +10,7 @@ bouncycastle = "1.87"
 cbor = "4.5.6"
 zxing = "3.6.0"
 camerax = "1.7.0"
+guava = "33.3.1-android"
 junit = "4.13.2"
 orgJson = "20261213"
 
@@ -25,6 +26,7 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 cbor = { module = "com.upokecenter:cbor", version.ref = "cbor" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }

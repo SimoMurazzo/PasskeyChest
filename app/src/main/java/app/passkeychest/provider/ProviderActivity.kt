@@ -184,7 +184,7 @@ class ProviderActivity : ComponentActivity() {
     // ---------------- Helpers ----------------
 
     private fun notAllowedMessage(caller: Caller, rpId: String) =
-        if (caller.isBrowser) "RP ID does not match origin"
+        if (caller.isBrowser) "RP ID does not match origin, and $rpId does not list it as a related origin"
         else "${caller.packageName} is not linked to $rpId (Digital Asset Links), or the check could not be completed"
 
     private fun subtitleFor(user: String, caller: Caller): String =

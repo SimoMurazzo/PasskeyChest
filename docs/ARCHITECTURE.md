@@ -10,8 +10,9 @@ The original requirements, in priority order:
 
 1. Store **only passkeys**, and stay small enough to review.
 2. **No Google Play Services dependency** and **no network access**. Two exceptions were added
-   later: native-app callers are checked against the site's Digital Asset Links file, and the
-   user can opt in to fetching site icons.
+   later: native-app callers are checked against the site's Digital Asset Links file, websites
+   on a related domain against the site's related-origins file, and the user can opt in to
+   fetching site icons.
 3. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
    **biometric or device PIN**.
 4. Work as the system **default credential provider**, so browsers and apps can use it.
@@ -92,9 +93,13 @@ builds authenticator data and responses, and returns the JSON the browser or app
 
 - **Caller identity:** see [SECURITY.md](SECURITY.md#caller-and-origin-verification). One
   `Caller.mayUse(rpId)` check runs both when listing passkeys and before signing. For browsers it
-  compares the RP ID with the vouched origin (offline). For apps it does a Digital Asset Links
+  compares the RP ID with the vouched origin (offline); only if that fails does it fetch the
+  site's related-origins file (`RelatedOrigins.kt`, WebAuthn Level 3): the origin must be listed
+  exactly, at most 5 distinct sites count (by name without public suffix, using Guava's bundled
+  public suffix list), and the file must be served as JSON. For apps it does a Digital Asset Links
   lookup (`AssetLinks.kt`): HTTPS only, no redirects, 5 s timeouts, a 512 KiB cap, one level of
-  `include`, results cached for an hour (failures for a minute). Because of this network call,
+  `include`, results cached for an hour (failures for a minute). Both fetches share one HTTPS
+  helper (`WellKnown.kt`) and fail closed. Because of these network calls,
   listing runs on a background coroutine, not the binder thread.
 - **Algorithm choice:** among the algorithms the RP offers, the app picks by default ML-DSA
   (44/65/87) first because it is post-quantum, then ES384, then ES256, then Ed25519. ES384 comes
@@ -175,7 +180,8 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
 
 - AGP 9.5, Gradle 9.9 (wrapper pinned by SHA-256), Kotlin 2.5, compileSdk 37.1, targetSdk 37.
 - `ACCESS_NETWORK_STATE` and `USE_FINGERPRINT` are stripped from the merged manifest. `INTERNET`
-  is declared only for the Digital Asset Links fetch and the optional site icons.
+  is declared only for the Digital Asset Links and related-origins fetches and the optional site
+  icons.
 - The `Build APK` workflow is manual (`workflow_dispatch`). Its actions are pinned to commit SHAs.
   It runs the unit tests and uploads the debug and release APKs as artifacts. Release signing is
   enabled only when the signing secrets exist. With the `release` input, a last step publishes the

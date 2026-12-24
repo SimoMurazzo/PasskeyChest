@@ -12,7 +12,7 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | File-level copy of app data (backup tools, forensic image) | The vault is encrypted under non-exportable StrongBox keys. Cloud backup and device transfer are disabled. |
 | Phishing website | Browser-vouched origin plus RP ID check (below). |
 | Malicious app asking for another site's passkey | Digital Asset Links check (below). |
-| Network attacker | Connections are HTTPS only: the `assetlinks.json` fetch (no redirects; a tampered or failed fetch means refusal, never access) and, if enabled, site icons (below). |
+| Network attacker | Connections are HTTPS only: the `assetlinks.json` and `.well-known/webauthn` fetches (no redirects; a tampered or failed fetch means refusal, never access) and, if enabled, site icons (below). |
 | Lost phone | Encrypted backup with a high-entropy passphrase. |
 
 ## Caller and origin verification
@@ -28,12 +28,23 @@ for browsers, a web origin.
    through Jetpack's `CallingAppInfo.getOrigin`.
 2. The app checks that the RP ID equals the origin's host, or is a suffix of it on a label
    boundary, over HTTPS. The browser enforces the public suffix list itself before calling.
+   If that fails, the site may still allow the origin as a **related origin**: the app fetches
+   `https://<rp-id>/.well-known/webauthn` (HTTPS only, no redirects, served as JSON, 64 KiB cap,
+   cached for an hour) and accepts the origin only if it is listed exactly, within the first 5
+   distinct sites the file names. The browser checks this file as well, but the app can't see
+   whether it did, so it checks again. A missing, unreachable or malformed file means refusal.
 3. Both checks run when passkeys are **listed** and again when one is **used**. So `evil.example`
    cannot get a signature for `bank.example`, and cannot even make the bank's passkey appear in
    the picker.
 
 A fake site therefore gets nothing. This is the same phishing resistance passkeys have
 everywhere.
+
+**Related origins:** a site that lists another domain in its file lets that domain use its
+passkeys, so the file is trusted as published, like `assetlinks.json` below. The fetch happens
+only for a site that has a matching passkey on this device (when listing) or that the user picked
+(when creating or signing in), and only when the origin doesn't already match. It tells the site
+that a related-origin request is being made, which the browser's own fetch already told it.
 
 **Limitation:** the allowlist is a snapshot. A browser added to Google's list later is refused
 (it fails closed) until the file is updated. Rotating a browser's signing key also needs an

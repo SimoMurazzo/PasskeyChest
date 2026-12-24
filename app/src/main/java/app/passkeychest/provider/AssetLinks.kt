@@ -3,11 +3,9 @@ package app.passkeychest.provider
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-import javax.net.ssl.HttpsURLConnection
 
 /**
  * Digital Asset Links check for native app callers: the relying party's site must publish
@@ -22,7 +20,6 @@ import javax.net.ssl.HttpsURLConnection
 object AssetLinks {
     private const val TAG = "AssetLinks"
     private const val RELATION = "delegate_permission/common.get_login_creds"
-    private const val TIMEOUT_MS = 5_000
     private const val MAX_BYTES = 512 * 1024
     private const val MAX_INCLUDES = 8
     private const val CACHE_MS = 60 * 60 * 1000L
@@ -86,28 +83,5 @@ object AssetLinks {
         return out
     }
 
-    private fun fetch(url: URL): String {
-        val conn = url.openConnection() as HttpsURLConnection
-        try {
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = TIMEOUT_MS
-            conn.readTimeout = TIMEOUT_MS
-            conn.useCaches = false
-            conn.setRequestProperty("Accept", "application/json")
-            check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
-            val buf = ByteArrayOutputStream()
-            conn.inputStream.use { input ->
-                val chunk = ByteArray(8192)
-                while (true) {
-                    val n = input.read(chunk)
-                    if (n < 0) break
-                    buf.write(chunk, 0, n)
-                    check(buf.size() <= MAX_BYTES) { "assetlinks.json too large" }
-                }
-            }
-            return buf.toString(Charsets.UTF_8.name())
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private fun fetch(url: URL): String = WellKnown.get(url, MAX_BYTES).body
 }
