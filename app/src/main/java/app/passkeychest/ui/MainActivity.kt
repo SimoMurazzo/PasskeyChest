@@ -942,7 +942,9 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
 private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
     val label = "Use on a computer"
     if (wood == null) {
-        FloatingActionButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_qr_code_scanner), contentDescription = label) }
+        FloatingActionButton(onClick = onClick) {
+            Icon(painterResource(R.drawable.ic_qr_code_scanner), contentDescription = label, modifier = Modifier.size(28.dp))
+        }
         return
     }
     // Raised above the wood like the Material floating button. The system elevation shadow is
