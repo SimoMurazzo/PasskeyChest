@@ -799,8 +799,9 @@ private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
     } else {
         val (container, content) = siteColors(hue)
         Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+            // Larger than body text so the letter fills the disc about as much as a site icon does.
             Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
-                style = MaterialTheme.typography.titleMedium, color = content)
+                style = MaterialTheme.typography.titleLarge, color = content)
         }
     }
 }
