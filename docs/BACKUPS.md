@@ -1,0 +1,39 @@
+# Backups
+
+How backups behave, and the backup file format. The design reasons are in
+[ARCHITECTURE.md](ARCHITECTURE.md#backups) and the risks in
+[SECURITY.md](SECURITY.md#operational-risks).
+
+## Exporting, rotating and importing
+
+- On your first **Export**, the app generates a 10-word Diceware passphrase from the EFF large
+  wordlist (~129 bits of entropy) and shows it once. You must type it back before the app stores
+  it under the auth-bound key. Later exports reuse it silently and never show it again.
+- **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
+  files keep their old passphrase.
+- **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already
+  present and never deletes or replaces one. If it adds a passkey to an account that already has
+  one on this device, the most recently created stays as it is and the others get "(old)" added
+  to their names.
+- Creating a second passkey for an account never deletes the first: it is kept with "(old)" added
+  to its name, until you delete it yourself.
+
+## File format
+
+The file is JSON:
+
+```json
+{
+  "format": "passkeychest-backup", "version": 1,
+  "kdf": { "name": "argon2id", "salt": "<b64url>", "memoryKiB": 65536, "iterations": 3, "parallelism": 1 },
+  "cipher": { "name": "AES-256-GCM", "nonce": "<b64url>" },
+  "ciphertext": "<b64url>"
+}
+```
+
+The key is Argon2id of the normalized passphrase: lower-case words joined by single spaces.
+The associated data is
+`passkeychest-backup|1|argon2id|<salt>|<m>|<t>|<p>|AES-256-GCM|<nonce>`.
+The plaintext is `{"passkeys":[{credentialId, rpId, rpName, userId, userName, userDisplayName,
+alg, createdAt, privateKey, prfKey}]}`. `privateKey` is PKCS#8 for ES256 and ES384, the 32-byte RFC 8032
+private key for Ed25519, and the 32-byte seed for ML-DSA.

@@ -6,19 +6,20 @@ it is put together and why each choice was made. The security consequences are i
 
 ## Goals
 
-The original requirements, in priority order:
+The goals, in priority order:
 
 1. Store **only passkeys**, and stay small enough to review.
-2. **No Google Play Services dependency** and **no network access**. Two exceptions were added
-   later: native-app callers are checked against the site's Digital Asset Links file, websites
-   on a related domain against the site's related-origins file, and the user can opt in to
-   fetching site icons.
-3. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
+2. **Works without Google Play Services.** Only using a passkey on another computer (the QR-code
+   flow) needs it, and the app neither bundles nor requires any Play Services library.
+3. **Minimal network access**: only to verify callers (a site's Digital Asset Links file for
+   native apps, its related-origins file for websites on another domain) and, if the user opts
+   in, to fetch site icons.
+4. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
    **biometric or device PIN**.
-4. Work as the system **default credential provider**, so browsers and apps can use it.
-5. Support **PRF** (for apps that derive encryption keys from passkeys) and **ML-DSA**
+5. Work as the system **default credential provider**, so browsers and apps can use it.
+6. Support **PRF** (for apps that derive encryption keys from passkeys) and **ML-DSA**
    (post-quantum signatures).
-6. **Manual, encrypted, portable backups** with a generated passphrase.
+7. **Manual, encrypted, portable backups** with a generated passphrase.
 
 ## Platform integration
 
@@ -74,7 +75,7 @@ Why it is shaped this way:
   small buffers. Wrapping a 32-byte data key keeps each operation to a single StrongBox call,
   however large the vault grows (ML-DSA keys are kilobytes).
 - **Why passkey keys are not generated inside StrongBox:** keys that never leave the chip can
-  never be backed up, and the requirement was portable backups. Keys are therefore generated in
+  never be backed up, and portable backups are a goal. Keys are therefore generated in
   software and sealed immediately. The trade-off is in [SECURITY.md](SECURITY.md#key-exposure-during-use).
 - **Why timeout 0 + CryptoObject:** the Keystore authorizes exactly the cipher passed to
   `BiometricPrompt`, so no "authenticated for N seconds" window exists that another code path could
@@ -102,7 +103,8 @@ builds authenticator data and responses, and returns the JSON the browser or app
   helper (`WellKnown.kt`) and fail closed. Because of these network calls,
   listing runs on a background coroutine, not the binder thread.
 - **Algorithm choice:** among the algorithms the RP offers, the app picks by default ML-DSA
-  (44/65/87) first because it is post-quantum, then ES384, then ES256, then Ed25519. ES384 comes
+  (44/65/87, COSE -48/-49/-50) first because it is post-quantum, then ES384 (-35), then ES256 (-7),
+  then Ed25519 (-8 `EdDSA` or -19). ES384 comes
   before ES256 for its greater security margin; that choice is less common, so on sites that
   offer both it makes the passkey easier to tell apart from mainstream providers (see
   SECURITY.md). ES256 comes before Ed25519 because it is what mainstream providers pick. The user
@@ -129,19 +131,22 @@ builds authenticator data and responses, and returns the JSON the browser or app
   | Attestation | `none` | there is no attestation key; claiming one would be meaningless |
   | Signature counter | 0 | standard for syncable passkeys; counters break after a restore |
   | Transports | `internal`, `hybrid` | hybrid works through Play Services |
+  | Attachment | `platform` | the passkey lives on this phone |
+  | `credProps` | `rk: true` when asked | every passkey is discoverable, so it can be offered without the site sending its ID |
 
-  Passkeys created by early builds keep BE/BS off, because relying parties may reject a passkey
-  whose BE flag changes.
+  Each passkey stores the BE/BS value it was created with and always reports that value, because
+  relying parties may reject a passkey whose BE flag changes. Passkeys from builds without
+  backups report both off.
 
 ## Backups
 
 - **Format:** JSON with an Argon2id key (64 MiB, 3 passes) and AES-256-GCM. Every header field is
   bound as associated data, and import rejects KDF parameters outside safe bounds. The full spec
-  is in the [README](../README.md#backups).
+  is in [BACKUPS.md](BACKUPS.md#file-format).
 - **Passphrase:** 10 words from the EFF large Diceware list (~129 bits of entropy). It is shown
   once, and the user must type it back before it is stored. The stored copy is sealed under the
   auth-bound key, so every export still needs biometric/PIN. Rotation affects future exports only.
-- **Why a stored passphrase:** the requirement was "ask once, then export silently". The
+- **Why a stored passphrase:** the goal is to ask once, then export silently. The
   passphrase is never shown again, so a shoulder-surfer at export time learns nothing.
 - **Import only adds:** it skips credential IDs already present and imports everything else. It
   never deletes or replaces a passkey. When it adds a passkey to an account (RP ID + user handle)
@@ -178,11 +183,9 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
 
 ## Build and CI
 
-- AGP 9.5, Gradle 9.9 (wrapper pinned by SHA-256), Kotlin 2.5, compileSdk 37.1, targetSdk 37.
+- compileSdk 37.1, targetSdk 37. Tool versions are listed in [DEPENDENCIES.md](DEPENDENCIES.md).
 - `ACCESS_NETWORK_STATE` and `USE_FINGERPRINT` are stripped from the merged manifest. `INTERNET`
   is declared only for the Digital Asset Links and related-origins fetches and the optional site
   icons.
-- The `Build APK` workflow is manual (`workflow_dispatch`). Its actions are pinned to commit SHAs.
-  It runs the unit tests and uploads the debug and release APKs as artifacts. Release signing is
-  enabled only when the signing secrets exist. With the `release` input, a last step publishes the
-  signed APK as a GitHub release tagged `v<versionName>`.
+- The `Build APK` workflow is manual (`workflow_dispatch`), and its actions are pinned to commit
+  SHAs. How to use it, sign and publish releases is in [BUILDING.md](BUILDING.md).

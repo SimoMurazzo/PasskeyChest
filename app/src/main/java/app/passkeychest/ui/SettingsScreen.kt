@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.passkeychest.R
 
-/** The settings page that replaced the overflow menu. Dialogs stay owned by [App]. */
+/** The settings page. Dialogs stay owned by [App]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
