@@ -96,7 +96,10 @@ class ProviderActivity : ComponentActivity() {
         val auth = withContext(Dispatchers.IO) { vault.authRequest() }
         authorize(
             auth.cipher, "Create passkey for $rpId", subtitleFor(options.userName, caller),
-            description = "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
+            description = listOfNotNull(
+                caller.relatedOriginNotice(rpId),
+                "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
+            ).joinToString(" ").ifEmpty { null },
         )
 
         val json = withContext(Dispatchers.Default) {
@@ -153,7 +156,7 @@ class ProviderActivity : ComponentActivity() {
         }
 
         val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller))
+        authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller), caller.relatedOriginNotice(rpId))
 
         val json = withContext(Dispatchers.Default) {
             vault.unlock(auth).use { session ->

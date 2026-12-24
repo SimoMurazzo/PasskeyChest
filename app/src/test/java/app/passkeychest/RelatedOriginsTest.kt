@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RelatedOriginsTest {
+    @Test fun promptNamesTheRequestingSiteOnlyForRelatedOrigins() {
+        fun browser(origin: String) = app.passkeychest.provider.Caller(origin, "com.android.chrome", isBrowser = true)
+        assertEquals("Requested by example.org, which example.com lists as a related site.",
+            browser("https://example.org").relatedOriginNotice("example.com"))
+        assertNull(browser("https://example.com").relatedOriginNotice("example.com"))
+        assertNull(browser("https://login.example.com").relatedOriginNotice("example.com"))
+        val app = app.passkeychest.provider.Caller("android:apk-key-hash:abc", "com.example.app", isBrowser = false)
+        assertNull(app.relatedOriginNotice("example.com"))
+    }
+
     @Test fun parsesTheOriginsArray() {
         assertEquals(listOf("https://example.org", "https://example.de"),
             RelatedOrigins.parse("""{"origins":["https://example.org", 7, "https://example.de"]}"""))

@@ -22,6 +22,15 @@ class Caller(
     fun mayUse(rpId: String): Boolean =
         if (isBrowser) WebAuthn.rpIdMatchesWebOrigin(rpId, origin) || RelatedOrigins.allows(rpId, origin)
         else AssetLinks.isAppLinked(rpId, packageName, certFingerprints)
+
+    /**
+     * For the approval prompt: names the website that is asking when it isn't [rpId]'s own site
+     * (a related origin), so the user sees both. Null for a site's own pages and for native apps.
+     */
+    fun relatedOriginNotice(rpId: String): String? {
+        if (!isBrowser || WebAuthn.rpIdMatchesWebOrigin(rpId, origin)) return null
+        return "Requested by ${WebAuthn.hostOf(origin) ?: origin}, which $rpId lists as a related site."
+    }
 }
 
 /**
