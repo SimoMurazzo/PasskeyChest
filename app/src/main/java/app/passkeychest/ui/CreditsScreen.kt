@@ -1,6 +1,7 @@
 package app.passkeychest.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.annotation.RawRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -84,7 +85,10 @@ internal fun CreditsScreen(wood: WoodPalette?, onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = LIBRARY_CREDITS.plus(DATA_CREDITS).firstOrNull { it.name == open }
     BackHandler { if (selected != null) open = null else onBack() }
+    // Kept outside the animation so returning from a license restores the list where it was.
+    val listScroll = rememberScrollState()
 
+    AnimatedContent(targetState = selected, transitionSpec = { screenSlide(forward = targetState != null) }, label = "credits") { selected ->
     Box(Modifier.fillMaxSize()) {
         if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
         Scaffold(
@@ -101,7 +105,7 @@ internal fun CreditsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                 )
             },
         ) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(if (selected == null) listScroll else rememberScrollState())) {
                 if (selected != null) LicenseText(selected, wood)
                 else {
                     Text(
@@ -122,6 +126,7 @@ internal fun CreditsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
     }
 }
 

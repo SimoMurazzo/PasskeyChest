@@ -78,6 +78,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -328,24 +338,49 @@ private fun App(activity: MainActivity) {
 
     val woodScreen = woodTheme && ready
 
-    if (!disclaimerAccepted) {
-        DisclaimerScreen(wood = if (woodTheme) wood else null, onAccept = {
-            Disclaimer.accept(context)
-            disclaimerAccepted = true
-            if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
-                autoPrompted = true
-                unlock()
-            }
-        })
-        return
+    val gate = when {
+        !disclaimerAccepted -> Gate.Disclaimer
+        readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked -> Gate.Locked
+        else -> Gate.Open
     }
 
-    if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
-        LockedScreen(onUnlock = ::unlock, wood = if (woodTheme) wood else null)
-        return
+    // Which screen is showing. AnimatedContent slides between them: a deeper screen comes in from
+    // the right, going back slides it out to the right. Each branch below draws from the screen it
+    // is given (not from the flags), so the outgoing screen stays intact while it slides away.
+    val screen = when {
+        showScanner && ready && hybridAvailable -> Screen.Scanner
+        showSettings && showCredits && ready -> Screen.Credits
+        showSettings && showAlgorithms && ready -> Screen.Algorithms
+        showSettings && ready -> Screen.Settings
+        else -> Screen.Home
     }
-
-    if (showScanner && ready && hybridAvailable) QrScannerScreen(
+    // Leaving the notice slides forward into the app. Towards the lock screen it switches directly:
+    // the PIN prompt opens at once and would hide a slide. Unlocking is animated by ChestOpening
+    // around the whole app, and relocking is instant.
+    AnimatedContent(
+        targetState = gate,
+        transitionSpec = {
+            if (initialState == Gate.Disclaimer && targetState == Gate.Open) screenSlide(forward = true)
+            else EnterTransition.None togetherWith ExitTransition.None
+        },
+        label = "gate",
+    ) { g ->
+    when (g) {
+    Gate.Disclaimer -> DisclaimerScreen(wood = if (woodTheme) wood else null, onAccept = {
+        Disclaimer.accept(context)
+        disclaimerAccepted = true
+        if (readiness == HardwareKeys.Readiness.Ready && !AppLock.unlocked) {
+            autoPrompted = true
+            unlock()
+        }
+    })
+    Gate.Locked -> LockedScreen(onUnlock = ::unlock, wood = if (woodTheme) wood else null)
+    Gate.Open -> AnimatedContent(
+        targetState = screen,
+        transitionSpec = { screenSlide(forward = targetState.depth > initialState.depth) },
+        label = "screens",
+    ) { shown ->
+    if (shown == Screen.Scanner) QrScannerScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showScanner = false },
         onLink = { link ->
@@ -356,13 +391,13 @@ private fun App(activity: MainActivity) {
                 .onFailure { scope.launch { snackbar.showSnackbar("Couldn't start sign-in on the computer: ${it.message}") } }
         },
         onLeaveApp = activity::leavingOnPurpose,
-    ) else if (showSettings && showCredits && ready) CreditsScreen(
+    ) else if (shown == Screen.Credits) CreditsScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showCredits = false },
-    ) else if (showSettings && showAlgorithms && ready) AlgorithmsScreen(
+    ) else if (shown == Screen.Algorithms) AlgorithmsScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showAlgorithms = false },
-    ) else if (showSettings && ready) SettingsScreen(
+    ) else if (shown == Screen.Settings) SettingsScreen(
         snackbar = snackbar,
         busy = busy != null,
         hasBackupPassword = hasBackupPassword,
@@ -504,6 +539,11 @@ private fun App(activity: MainActivity) {
         }
     }
     }
+    }
+    }
+    }
+    // Dialogs belong to the open app, never to the notice or the lock screen.
+    if (gate != Gate.Open) return
 
     val dialogWood = if (woodTheme) wood else null
     when (val d = dialog) {
@@ -923,3 +963,23 @@ private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
         }
     }
 }
+
+/** The app's screens, by how deep they are; going deeper slides forward, shallower slides back. */
+private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Credits(2) }
+
+/**
+ * The slide between screens. Each screen paints its own opaque background, so no fading is
+ * needed: going forward the new screen slides in over the old one from the right, which drifts a
+ * little to the left beneath it; going back the top screen slides out to the right.
+ */
+internal fun screenSlide(forward: Boolean): ContentTransform {
+    val spec = tween<IntOffset>(320, easing = FastOutSlowInEasing)
+    return if (forward) {
+        (slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / 4 }).apply { targetContentZIndex = 1f }
+    } else {
+        (slideInHorizontally(spec) { -it / 4 } togetherWith slideOutHorizontally(spec) { it }).apply { targetContentZIndex = 0f }
+    }
+}
+
+/** Before the app's screens: the first-launch notice, then the lock screen. */
+private enum class Gate { Disclaimer, Locked, Open }
