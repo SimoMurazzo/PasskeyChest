@@ -66,6 +66,13 @@ them.
    website shows (needs Google Play Services).
 5. Export a backup from **Settings → Export backup**, and keep the 10-word passphrase safe.
 
+> [!WARNING]
+> **Post-quantum passkeys need Chrome on the computer when you use the QR code.** Safari and
+> Firefox on a Mac, and Safari on an iPhone, remove ML-DSA from the website's request before it
+> reaches your phone and ask for P-256 instead, so the passkey is created with P-256. If the
+> website accepts only ML-DSA, it then rejects that passkey: delete it from PasskeyChest, since it
+> can never be used. Creating passkeys in a browser on the phone itself is not affected.
+
 ## License
 
 [MIT](LICENSE). Bundled third-party data (the EFF wordlist and Google's privileged-browsers list)
