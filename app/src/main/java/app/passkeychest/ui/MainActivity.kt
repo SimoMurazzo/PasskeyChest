@@ -53,7 +53,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -344,6 +352,10 @@ private fun App(activity: MainActivity) {
     var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
     var showScanner by rememberSaveable { mutableStateOf(false) }
+    // The search box replaces the title while it is open; closing it clears the search.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    fun closeSearch() { searching = false; query = "" }
     // Using passkeys on a computer needs Play Services to run the QR protocol; without it, no button.
     val hybridAvailable = remember { Hybrid.available(context) }
     val ready = readiness == HardwareKeys.Readiness.Ready
@@ -436,6 +448,9 @@ private fun App(activity: MainActivity) {
         wood = if (woodTheme) wood else null,
         onToggleMaterial = { AppTheme.setMaterial(context, !AppTheme.material) },
     ) else Box(Modifier.fillMaxSize()) {
+    BackHandler(enabled = searching, onBack = ::closeSearch)
+    // The last passkey deleted while searching: nothing left to search.
+    LaunchedEffect(passkeys.isEmpty()) { if (passkeys.isEmpty()) closeSearch() }
     // Drawn as a separate, cached layer under the Scaffold, so scrolling doesn't redraw it.
     if (woodScreen) Box(Modifier.fillMaxSize().chestInterior(wood))
     Scaffold(
@@ -443,9 +458,17 @@ private fun App(activity: MainActivity) {
         topBar = {
             TopAppBar(
                 colors = woodTopBarColors(if (woodScreen) wood else null),
-                title = { WoodTitle("PasskeyChest", if (woodScreen) wood else null) },
+                title = {
+                    if (searching) SearchField(query, { query = it }, if (woodScreen) wood else null)
+                    else WoodTitle("PasskeyChest", if (woodScreen) wood else null)
+                },
                 actions = {
                     if (ready) {
+                        if (searching) IconButton(onClick = ::closeSearch) {
+                            TopBarIcon(R.drawable.ic_close, "Close search", if (woodScreen) wood else null)
+                        } else if (passkeys.isNotEmpty()) IconButton(onClick = { searching = true }) {
+                            TopBarIcon(R.drawable.ic_search, "Search passkeys", if (woodScreen) wood else null)
+                        }
                         if (passkeys.isNotEmpty()) SortButton(if (woodScreen) wood else null)
                         IconButton(onClick = { showSettings = true }) {
                             TopBarIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
@@ -522,12 +545,26 @@ private fun App(activity: MainActivity) {
                 }
                 return@Column
             }
-            // Colours come from the site order, so they stay the same whatever the list is sorted by.
+            // Colours come from the site order, so they stay the same whatever the list is sorted or searched by.
             val hues = remember(passkeys) { assignSiteHues(passkeys.map { it.rpId }) }
-            val shown = remember(passkeys, SortOrder.key, SortOrder.reversed) { SortOrder.apply(passkeys, SortOrder.key, SortOrder.reversed) }
-            // A new order starts from its first passkey (the list would otherwise keep the old top one in view).
+            val shown = remember(passkeys, SortOrder.key, SortOrder.reversed, query) {
+                SortOrder.apply(passkeys.filter { matchesSearch(it, query) }, SortOrder.key, SortOrder.reversed)
+            }
+            // A new order or search starts from its first passkey (the list would otherwise keep the old top one in view).
             val listState = rememberLazyListState()
-            LaunchedEffect(SortOrder.key, SortOrder.reversed) { listState.scrollToItem(0) }
+            LaunchedEffect(SortOrder.key, SortOrder.reversed, query) { listState.scrollToItem(0) }
+            if (shown.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        "No passkeys match \u201c${query.trim()}\u201d.",
+                        style = if (woodScreen) wood.style(MaterialTheme.typography.bodyLarge, secondary = true)
+                            else MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.woodTextRelief(if (woodScreen) wood else null),
+                    )
+                }
+                return@Column
+            }
             if (woodScreen) LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -1062,6 +1099,33 @@ internal fun screenSlide(forward: Boolean): ContentTransform {
 private enum class Gate { Disclaimer, Locked, Open }
 
 /** Top-bar button that opens the sort menu. Choosing the current order again reverses it. */
+/** The search box in the title bar: opens focused with the keyboard up, in wood text on the wooden look. */
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, wood: WoodPalette?) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val base = MaterialTheme.typography.titleLarge
+    val style = wood?.style(base) ?: base.copy(color = MaterialTheme.colorScheme.onSurface)
+    val hint = wood?.style(base, secondary = true) ?: base.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    BasicTextField(
+        value = query,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = style,
+        cursorBrush = SolidColor(wood?.text ?: MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).woodTextRelief(wood),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text("Search", style = hint)
+                inner()
+            }
+        },
+    )
+}
+
 /** One width for the sort menu in both themes. */
 private val SortMenuWidth = 208.dp
 
