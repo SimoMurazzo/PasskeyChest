@@ -1,6 +1,5 @@
 package app.passkeychest.ui
 
-import android.content.Context
 import android.graphics.RuntimeShader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -106,22 +105,6 @@ fun WoodPalette.style(base: TextStyle, secondary: Boolean = false, alpha: Float 
     return if (brush != null) base.copy(brush = brush, alpha = alpha, shadow = null)
     else base.copy(color = (if (secondary) textSecondary else text).copy(alpha = alpha), shadow = textShadow)
 }
-
-/**
- * Weathered oak with pyrography text. Not selectable at the moment (the chest is always dark
- * walnut); kept so a light version can come back without redoing the tuning.
- */
-@Suppress("unused")
-private val LightWood = WoodPalette(
-    plankLight = Color(0xFFD9AE72), plankDark = Color(0xFF7E4F27),
-    // Pyrography: a crisp near-black core with a wide, warm scorched halo. The halo is lighter
-    // than the core, so the letters keep their contrast.
-    text = Color(0xFF0E0501), textSecondary = Color(0xFF1E0C03),
-    brassHighlight = Color(0xFFF6E08F), brass = Color(0xFFC89A3E), brassShadow = Color(0xFF7A5418), brassEdge = Color(0xFF4B3210),
-    textShadow = Shadow(Color(0x80663008), Offset.Zero, 4f),
-    switchOnTrack = Color(0xFF1A0A02), switchOnThumb = Color(0xFFF1D7A8),
-    switchOffTrack = Color(0x4D4A1E06), switchOffThumb = Color(0xFF1A0A02), switchBorder = Color(0xFF1A0A02),
-)
 
 /** Old walnut. */
 private val DarkWood = WoodPalette(

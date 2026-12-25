@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -71,6 +70,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -710,6 +710,7 @@ private fun App(activity: MainActivity) {
                             label = { Text("Name") },
                             placeholder = { Text(p.accountName) },
                             singleLine = true,
+                            colors = dialogFieldColors(),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -949,8 +950,18 @@ private fun PassphraseField(value: String, onChange: (String) -> Unit) {
             autoCorrectEnabled = false,
             keyboardType = KeyboardType.Password, // keeps the keyboard from learning the words
         ),
+        colors = dialogFieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Text boxes in dialogs get a light fill, half the inset-panel tone (the passphrase box's), so they
+ * read as fields: a faint burnt tint on wood, a light secondary container in Material.
+ */
+@Composable
+private fun dialogFieldColors() = MaterialTheme.colorScheme.secondaryContainer.let { it.copy(alpha = it.alpha * 0.5f) }.let {
+    OutlinedTextFieldDefaults.colors(focusedContainerColor = it, unfocusedContainerColor = it, disabledContainerColor = it)
 }
 
 @Composable
