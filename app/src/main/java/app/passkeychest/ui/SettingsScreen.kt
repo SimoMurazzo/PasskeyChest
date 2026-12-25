@@ -30,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -184,6 +185,8 @@ private fun ItemContent(
     ListItem(
         modifier = Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        // Icons and switches centred on the text, also when the summary wraps to a second line.
+        verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
             if (wood != null) WoodIcon(icon, null, wood, secondary = true, alpha = alpha)
             else Icon(painterResource(icon), contentDescription = null, tint = secondary.copy(alpha = alpha))

@@ -58,7 +58,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -573,13 +576,25 @@ fun WoodTitle(text: String, p: WoodPalette?) {
     Text(text, style = p?.style(base) ?: base, modifier = Modifier.woodTextRelief(p))
 }
 
+/**
+ * A soft shadow on all sides, 2 dp lower than the element, as if lit from just above the screen.
+ * For things floating over the screen (the QR button, menus). The platform elevation shadow falls
+ * mostly below instead. Stronger on the dark wood, where a light one disappears.
+ */
+fun Modifier.floatingShadow(shape: Shape, alpha: Float = 0.22f): Modifier =
+    dropShadow(shape, DropShadow(radius = 10.dp, color = Color.Black.copy(alpha = alpha), offset = DpOffset(0.dp, 2.dp)))
+
 /** A raised wooden board: its own grain (sometimes a knot), worn ends, relief and nails. */
 @Composable
-fun Plank(seed: Float, p: WoodPalette, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun Plank(
+    seed: Float, p: WoodPalette, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+    castShadow: Boolean = true, content: @Composable () -> Unit,
+) {
     val shape = RoundedCornerShape(4.dp)
     Box(
         modifier.fillMaxWidth()
             .drawBehind {
+                if (!castShadow) return@drawBehind
                 // A deep cast shadow (stacked, widening, fading layers); the platform elevation
                 // shadow is too faint to lift a plank off the wood behind it.
                 val corner = 4.dp.toPx()
@@ -680,12 +695,7 @@ fun ChestDialog(
     text: (@Composable () -> Unit)? = null,
 ) {
     if (wood == null) {
-        // Inset panels (the passphrase box) a shade deeper, so they stand out from the dialog.
-        val m = MaterialTheme.colorScheme
-        val scheme = m.copy(secondaryContainer = m.onSecondaryContainer.copy(alpha = 0.07f).compositeOver(m.secondaryContainer))
-        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography) {
-            AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, title = title, text = text)
-        }
+        AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, title = title, text = text)
         return
     }
     val base = MaterialTheme.colorScheme

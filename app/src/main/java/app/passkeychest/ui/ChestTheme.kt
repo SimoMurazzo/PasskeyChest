@@ -18,6 +18,7 @@ import android.app.Activity
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 
 /** Dark walnut planks with brass accents. */
 private val DarkChest = darkColorScheme(
@@ -77,9 +78,14 @@ fun ChestTheme(content: @Composable () -> Unit) {
 /**
  * Material You's base surface is near-white (light) or near-black (dark). Use the tinted "surface
  * container low" tone instead: two steps from the list tiles and cards (surface container highest),
- * so they stand out clearly.
+ * so they stand out clearly. Tonal buttons and inset panels (secondary container) are a shade
+ * deeper than standard, so they stand out from the screen and from dialogs.
  */
-private fun softened(s: ColorScheme) = s.copy(background = s.surfaceContainerLow, surface = s.surfaceContainerLow)
+private fun softened(s: ColorScheme) = s.copy(
+    background = s.surfaceContainerLow,
+    surface = s.surfaceContainerLow,
+    secondaryContainer = s.onSecondaryContainer.copy(alpha = 0.07f).compositeOver(s.secondaryContainer),
+)
 
 /** Which look the app uses: the wooden chest (default) or Material You dynamic colours. */
 object AppTheme {

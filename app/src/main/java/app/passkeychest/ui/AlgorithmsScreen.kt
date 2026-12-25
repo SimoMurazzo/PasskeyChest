@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,6 +115,8 @@ private fun AlgorithmRow(
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        // Rank and arrows centred on the text, also when the summary wraps to a second line.
+        verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
             Text(
                 "$rank",
@@ -130,7 +133,9 @@ private fun AlgorithmRow(
                 modifier = Modifier.woodTextRelief(t))
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The buttons' touch area and the arrows' own empty space leave a wider gap on the right
+            // than the rank number has on the left; this evens the two out.
+            Row(Modifier.offset(x = 5.5.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onUp, enabled = canUp) {
                     WoodIcon(R.drawable.ic_arrow_upward, "Move ${option.label} up", wood, secondary = true, alpha = if (canUp) 1f else 0.3f)
                 }

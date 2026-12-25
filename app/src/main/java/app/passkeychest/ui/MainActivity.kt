@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
@@ -993,7 +994,14 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
 private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
     val label = "Use on a computer"
     if (wood == null) {
-        FloatingActionButton(onClick = onClick) {
+        // The standard elevation shadow falls mostly below the button and is heavy at 6 dp.
+        val shape = FloatingActionButtonDefaults.shape
+        FloatingActionButton(
+            onClick = onClick,
+            shape = shape,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+            modifier = Modifier.floatingShadow(shape),
+        ) {
             Icon(painterResource(R.drawable.ic_qr_code_scanner), contentDescription = label, modifier = Modifier.size(28.dp))
         }
         return
@@ -1138,8 +1146,9 @@ private fun SortButton(wood: WoodPalette?) {
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            containerColor = if (wood != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = if (wood != null) 0.dp else 3.dp,
+            // The menu's own surface is invisible: the card or plank inside draws the look and the shadow.
+            containerColor = Color.Transparent,
+            shadowElevation = 0.dp,
             tonalElevation = 0.dp,
         ) {
             val items = @Composable {
@@ -1164,11 +1173,26 @@ private fun SortButton(wood: WoodPalette?) {
                                 null, onPlank, secondary = true)
                         }) else null,
                         onClick = { SortOrder.choose(context, k); open = false },
+                        // The arrow has 4 dp of empty space in its own drawing: 4 dp less on the right
+                        // makes the visible gap match the 16 dp before the text.
+                        contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
                     )
                 }
             }
-            if (wood != null) Plank(seed = 19.3f, wood, Modifier.width(SortMenuWidth)) { Column(Modifier.padding(vertical = 6.dp)) { items() } }
-            else Column(Modifier.width(SortMenuWidth)) { items() }
+            // The menu clips at its content's edge: a clear margin leaves room for the shadow.
+            Box(Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 12.dp)) {
+                if (wood != null) Plank(
+                    seed = 19.3f, wood, Modifier.width(SortMenuWidth).floatingShadow(RoundedCornerShape(4.dp), alpha = 0.55f),
+                    castShadow = false,
+                ) { Column(Modifier.padding(vertical = 6.dp)) { items() } }
+                else {
+                    val shape = MaterialTheme.shapes.extraSmall
+                    Column(
+                        Modifier.width(SortMenuWidth).floatingShadow(shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer, shape).padding(vertical = 8.dp),
+                    ) { items() }
+                }
+            }
         }
     }
 }
