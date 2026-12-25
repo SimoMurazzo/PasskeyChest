@@ -78,6 +78,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithContent
@@ -160,6 +164,7 @@ class MainActivity : ComponentActivity() {
         // unlike FLAG_SECURE): Recents shows a blank card instead of the last unlocked screen.
         setRecentsScreenshotEnabled(false)
         AppTheme.load(this)
+        SortOrder.load(this)
         setContent {
             ChestTheme {
                 ChestOpening(
@@ -441,6 +446,7 @@ private fun App(activity: MainActivity) {
                 title = { WoodTitle("PasskeyChest", if (woodScreen) wood else null) },
                 actions = {
                     if (ready) {
+                        if (passkeys.isNotEmpty()) SortButton(if (woodScreen) wood else null)
                         IconButton(onClick = { showSettings = true }) {
                             TopBarIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
                         }
@@ -516,27 +522,34 @@ private fun App(activity: MainActivity) {
                 }
                 return@Column
             }
+            // Colours come from the site order, so they stay the same whatever the list is sorted by.
             val hues = remember(passkeys) { assignSiteHues(passkeys.map { it.rpId }) }
+            val shown = remember(passkeys, SortOrder.key, SortOrder.reversed) { SortOrder.apply(passkeys, SortOrder.key, SortOrder.reversed) }
+            // A new order starts from its first passkey (the list would otherwise keep the old top one in view).
+            val listState = rememberLazyListState()
+            LaunchedEffect(SortOrder.key, SortOrder.reversed) { listState.scrollToItem(0) }
             if (woodScreen) LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (hybridAvailable) 96.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(passkeys, key = { it.idB64 }) { p ->
+                items(shown, key = { it.idB64 }) { p ->
                     PlankRow(p, hues.getValue(p.rpId), siteIcons[p.rpId], wood) { dialog = Dialog.Details(p) }
                 }
             } else LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (hybridAvailable) 96.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // Material 3 Expressive grouped list: separate tiles, large outer corners, small inner ones.
-                itemsIndexed(passkeys, key = { _, p -> p.idB64 }) { index, p ->
+                itemsIndexed(shown, key = { _, p -> p.idB64 }) { index, p ->
                     val big = 20.dp
                     val small = 4.dp
                     val shape = RoundedCornerShape(
                         topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
-                        bottomStart = if (index == passkeys.lastIndex) big else small, bottomEnd = if (index == passkeys.lastIndex) big else small,
+                        bottomStart = if (index == shown.lastIndex) big else small, bottomEnd = if (index == shown.lastIndex) big else small,
                     )
                     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                         PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
@@ -1047,3 +1060,51 @@ internal fun screenSlide(forward: Boolean): ContentTransform {
 
 /** Before the app's screens: the first-launch notice, then the lock screen. */
 private enum class Gate { Disclaimer, Locked, Open }
+
+/** Top-bar button that opens the sort menu. Choosing the current order again reverses it. */
+/** One width for the sort menu in both themes. */
+private val SortMenuWidth = 208.dp
+
+@Composable
+private fun SortButton(wood: WoodPalette?) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { TopBarIcon(R.drawable.ic_sort, "Sort passkeys", wood) }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = if (wood != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+            shadowElevation = if (wood != null) 0.dp else 3.dp,
+            tonalElevation = 0.dp,
+        ) {
+            val items = @Composable {
+                SortKey.entries.forEach { k ->
+                    val selected = k == SortOrder.key
+                    val direction = if (selected && SortOrder.reversed) k.reversedLabel else k.naturalLabel
+                    val onPlank = wood?.onPlank()
+                    val titleStyle = (onPlank?.style(MaterialTheme.typography.bodyLarge)
+                        ?: MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface))
+                        .copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    val subStyle = onPlank?.style(MaterialTheme.typography.bodySmall, secondary = true)
+                        ?: MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(k.label, style = titleStyle, modifier = Modifier.woodTextRelief(onPlank))
+                                Text(direction, style = subStyle, modifier = Modifier.woodTextRelief(onPlank))
+                            }
+                        },
+                        trailingIcon = if (selected) ({
+                            WoodIcon(if (SortOrder.reversed) R.drawable.ic_arrow_upward else R.drawable.ic_arrow_downward,
+                                null, onPlank, secondary = true)
+                        }) else null,
+                        onClick = { SortOrder.choose(context, k); open = false },
+                    )
+                }
+            }
+            if (wood != null) Plank(seed = 19.3f, wood, Modifier.width(SortMenuWidth)) { Column(Modifier.padding(vertical = 6.dp)) { items() } }
+            else Column(Modifier.width(SortMenuWidth)) { items() }
+        }
+    }
+}
