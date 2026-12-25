@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -679,13 +680,18 @@ fun ChestDialog(
     text: (@Composable () -> Unit)? = null,
 ) {
     if (wood == null) {
-        AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, title = title, text = text)
+        // Inset panels (the passphrase box) a shade deeper, so they stand out from the dialog.
+        val m = MaterialTheme.colorScheme
+        val scheme = m.copy(secondaryContainer = m.onSecondaryContainer.copy(alpha = 0.07f).compositeOver(m.secondaryContainer))
+        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography) {
+            AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, title = title, text = text)
+        }
         return
     }
     val base = MaterialTheme.colorScheme
     val t = wood.onPlank()
     // A light burnt tint for inset panels (the passphrase box) keeps burnt text readable.
-    val overlay = if (t.textBrush == null) Color(0x1F3A1D0A) else Color(0x4D000000)
+    val overlay = if (t.textBrush == null) Color(0x303A1D0A) else Color(0x4D000000)
     val scheme = base.copy(
         primary = t.text, onPrimary = t.switchOnThumb,
         onSurface = t.text, onSurfaceVariant = t.textSecondary,

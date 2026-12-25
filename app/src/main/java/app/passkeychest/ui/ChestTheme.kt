@@ -75,10 +75,11 @@ fun ChestTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * Material You's base surface is near-white (light) or near-black (dark). Use the tinted
- * "surface container" tone instead; cards and dialogs use higher tones, so they still stand out.
+ * Material You's base surface is near-white (light) or near-black (dark). Use the tinted "surface
+ * container low" tone instead: two steps from the list tiles and cards (surface container highest),
+ * so they stand out clearly.
  */
-private fun softened(s: ColorScheme) = s.copy(background = s.surfaceContainer, surface = s.surfaceContainer)
+private fun softened(s: ColorScheme) = s.copy(background = s.surfaceContainerLow, surface = s.surfaceContainerLow)
 
 /** Which look the app uses: the wooden chest (default) or Material You dynamic colours. */
 object AppTheme {

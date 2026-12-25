@@ -798,8 +798,8 @@ private fun assignSiteHues(rpIds: List<String>): Map<String, Float> {
 /** Container and content colours for a site hue, tuned for light and dark themes. */
 @Composable
 private fun siteColors(hue: Float): Pair<Color, Color> =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.hsl(hue, 0.35f, 0.30f) to Color.hsl(hue, 0.65f, 0.80f)
-    else Color.hsl(hue, 0.60f, 0.87f) to Color.hsl(hue, 0.70f, 0.30f)
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.hsl(hue, 0.60f, 0.30f) to Color.hsl(hue, 0.80f, 0.82f)
+    else Color.hsl(hue, 0.90f, 0.86f) to Color.hsl(hue, 0.80f, 0.30f)
 
 @Composable
 private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart = LidPart.All) {
