@@ -95,6 +95,7 @@
     <string name="settings_credit_cbor_used_for">Passkey keys and attestation objects in CBOR</string>
     <string name="settings_credit_numbers_used_for">Helpers the CBOR library depends on</string>
     <string name="settings_credit_eff_used_for">Backup passphrases</string>
+    <string name="settings_credit_diceware_it_used_for">Backup passphrases in Italian</string>
     <string name="settings_credit_privileged_name">Privileged browsers list</string>
     <string name="settings_credit_privileged_used_for">Which browsers may vouch for a website</string>
     <!-- Licence names are proper names: not translated. -->

@@ -80,6 +80,6 @@ them.
 
 ## License
 
-[MIT](LICENSE). Bundled third-party data (the EFF wordlist and Google's privileged-browsers list)
+[MIT](LICENSE). Bundled third-party data (the English and Italian word lists and Google's privileged-browsers list)
 and the libraries the app depends on stay under their own licenses, listed in
 [LICENSE](LICENSE) and in the app under **Settings → Credits**.

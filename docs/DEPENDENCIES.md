@@ -36,8 +36,15 @@ Platform APIs (no extra dependency): Android Keystore/StrongBox, `BiometricPromp
 
 | File | Source | Used for |
 |---|---|---|
-| `res/raw/eff_large_wordlist.txt` | [EFF large Diceware wordlist](https://www.eff.org/dice) (7776 words) | Backup passphrases |
+| `res/raw/diceware_wordlist.txt` | [EFF large Diceware wordlist](https://www.eff.org/dice) (7776 words) | Backup passphrases |
+| `res/raw-it/diceware_wordlist.txt` | 7776 words sampled from [paroleitaliane](https://github.com/napolux/paroleitaliane) `60000_parole_italiane.txt` (MIT) | Backup passphrases in Italian |
 | `res/raw/privileged_browsers.json` | [Google's privileged-apps list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) | Which browsers may vouch for a web origin |
+
+The Italian list was made once: from `60000_parole_italiane.txt` (SHA-256 `2d8d2ea8…762e803e`),
+keep the words of 3 to 10 letters a–z only (no accents or apostrophes, which can be typed in more
+than one way) that aren't in the repo's `lista_badwords.txt`, which leaves 55,277, then draw 7776
+uniformly without replacement with a cryptographic random generator (Python
+`random.SystemRandom().sample`) and sort them. It is fixed in the repo; it isn't regenerated.
 
 The browser list is a snapshot. Refresh it now and then by downloading
 `https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json` over

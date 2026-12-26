@@ -241,6 +241,17 @@ class WebAuthnTest {
         assertThrowsBadTag { BackupCodec.decrypt(tampered, pw) }
     }
 
+    /** Both bundled lists have 7776 distinct typeable words, so a passphrase is ~129 bits in either language. */
+    @Test fun dicewareListsHave7776TypeableWords() {
+        for (path in listOf("src/main/res/raw/diceware_wordlist.txt", "src/main/res/raw-it/diceware_wordlist.txt")) {
+            val words = java.io.File(path).readLines().filter { it.isNotEmpty() }
+            assertEquals(path, 7776, words.toSet().size)
+            assertTrue(path, words.all { it.matches(Regex("[a-z-]+")) })
+            val phrase = app.passkeychest.backup.Diceware(java.io.File(path).inputStream()).generate()
+            assertEquals(phrase, normalizePassphrase(phrase))
+        }
+    }
+
     @Test fun backupKeepsWhetherAPasskeyWasUsedForEncryption() {
         fun passkey(prfUsed: Boolean) = BackupPasskey(byteArrayOf(if (prfUsed) 1 else 2), "webauthn.io", null, byteArrayOf(3), "alice", null,
             PasskeyAlgorithm.ES256, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 }, prfUsed = prfUsed)

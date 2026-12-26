@@ -15,7 +15,11 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** Diceware passphrase from the EFF large wordlist (7776 words, ~12.9 bits per word). */
+/**
+ * Diceware passphrase from a 7776-word list (~12.9 bits per word), one word per line: the EFF large
+ * wordlist, or in Italian a sample of the paroleitaliane list, chosen by the app's language
+ * through `res/raw-it`.
+ */
 class Diceware(wordlist: InputStream) {
     private val words: List<String> = wordlist.bufferedReader().readLines().map { it.trim() }.filter { it.isNotEmpty() }
     private val random = SecureRandom()

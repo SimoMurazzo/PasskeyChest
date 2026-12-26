@@ -264,7 +264,7 @@ private fun App(activity: MainActivity) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    val diceware = remember { Diceware(resources.openRawResource(R.raw.eff_large_wordlist)) }
+    val diceware = remember { Diceware(resources.openRawResource(R.raw.diceware_wordlist)) }
 
     var readiness by remember { mutableStateOf(HardwareKeys.readiness(context)) }
     var passkeys by remember { mutableStateOf<List<PasskeyEntry>>(emptyList()) }

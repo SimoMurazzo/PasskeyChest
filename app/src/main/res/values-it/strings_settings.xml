@@ -94,6 +94,7 @@
     <string name="settings_credit_cbor_used_for">Chiavi delle passkey e oggetti di attestazione in CBOR</string>
     <string name="settings_credit_numbers_used_for">Funzioni di supporto da cui dipende la libreria CBOR</string>
     <string name="settings_credit_eff_used_for">Passphrase dei backup</string>
+    <string name="settings_credit_diceware_it_used_for">Passphrase di backup in italiano</string>
     <string name="settings_credit_privileged_name">Elenco dei browser privilegiati</string>
     <string name="settings_credit_privileged_used_for">Quali browser possono garantire per un sito web</string>
     <string name="settings_license_public_data">Dati pubblici</string>

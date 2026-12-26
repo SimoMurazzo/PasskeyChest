@@ -25,9 +25,13 @@ SOFTWARE.
 Third-party material in this repository is not covered by the license above and
 stays under its own terms:
 
-- app/src/main/res/raw/eff_large_wordlist.txt: the EFF large wordlist by the
+- app/src/main/res/raw/diceware_wordlist.txt: the EFF large wordlist by the
   Electronic Frontier Foundation, licensed under CC BY 3.0 US
   (https://creativecommons.org/licenses/by/3.0/us/).
+- app/src/main/res/raw-it/diceware_wordlist.txt: 7776 words sampled from
+  60000_parole_italiane.txt of paroleitaliane by Francesco Napoletano
+  (https://github.com/napolux/paroleitaliane), MIT License; its license text is
+  app/src/main/res/raw/license_paroleitaliane.txt.
 - app/src/main/res/raw/privileged_browsers.json: a snapshot of Google's public
   list of privileged browsers
   (https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json).

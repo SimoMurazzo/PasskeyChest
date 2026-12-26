@@ -160,7 +160,8 @@ builds authenticator data and responses, and returns the JSON the browser or app
 - **Format:** JSON with an Argon2id key (64 MiB, 3 passes) and AES-256-GCM. Every header field is
   bound as associated data, and import rejects KDF parameters outside safe bounds. The full spec
   is in [BACKUPS.md](BACKUPS.md#file-format).
-- **Passphrase:** 10 words from the EFF large Diceware list (~129 bits of entropy). It is shown
+- **Passphrase:** 10 words from the EFF large Diceware list, or in Italian from a 7776-word
+  sample of paroleitaliane (see [DEPENDENCIES.md](DEPENDENCIES.md)), ~129 bits of entropy either way. It is shown
   once, and the user must type it back before it is stored. The stored copy is sealed under the
   auth-bound key, so every export still needs biometric/PIN. Rotation affects future exports only.
 - **Why a stored passphrase:** the goal is to ask once, then export silently. The
@@ -193,10 +194,10 @@ Android picks the language from the phone's, or from the per-app language settin
 (`followAppLanguage`), because Android can bring a screen back in its old language when the
 setting changed while the app wasn't running. Dates and relative times use the language of the
 resources (`main_locale_tag`), so a phone in a language the app lacks gets English throughout.
-Not translated: algorithm names, the backup passphrase words (the word list is English), and
-error texts sent to websites and apps, which show their own. The "(old)" mark is saved in a
-passkey's name in the language the app had when it was added ("(vecchia)" in Italian); a name
-already ending in either isn't marked again.
+Not translated: algorithm names and error texts sent to websites and apps, which show their own.
+The "(old)" mark is saved in a passkey's name in the language the app had when it was added
+("(vecchia)" in Italian); a name already ending in either isn't marked again. Backup passphrases use an Italian word list
+when the app is in Italian.
 
 Site icons (`SiteIcons.kt`, opt-in) are fetched on a process-wide background coroutine right
 after `ProviderActivity` stores a new passkey, so registration never waits for the network, and

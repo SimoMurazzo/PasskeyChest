@@ -45,6 +45,7 @@ internal enum class License(@StringRes val label: Int, @RawRes val text: Int?, @
     UNLICENSE(R.string.settings_license_unlicense, R.raw.license_unlicense),
     CC0_1_0(R.string.settings_license_cc0_1_0, R.raw.license_cc0_1_0),
     CC_BY_3_0_US(R.string.settings_license_cc_by_3_0_us, null, R.string.settings_license_cc_by_3_0_us_note),
+    PAROLEITALIANE_MIT(R.string.settings_license_mit, R.raw.license_paroleitaliane),
     PUBLISHED_BY_GOOGLE(R.string.settings_license_public_data, null, R.string.settings_license_public_data_note),
 }
 
@@ -84,6 +85,7 @@ internal val LIBRARY_CREDITS = listOf(
 
 internal val DATA_CREDITS = listOf(
     Credit("EFF large wordlist", "Electronic Frontier Foundation", R.string.settings_credit_eff_used_for, License.CC_BY_3_0_US),
+    Credit("paroleitaliane", "Francesco Napoletano", R.string.settings_credit_diceware_it_used_for, License.PAROLEITALIANE_MIT),
     Credit("Privileged browsers list", "Google", R.string.settings_credit_privileged_used_for, License.PUBLISHED_BY_GOOGLE,
         nameRes = R.string.settings_credit_privileged_name),
 )

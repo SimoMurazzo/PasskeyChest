@@ -7,8 +7,9 @@ How backups behave, and the backup file format. The design reasons are in
 ## Exporting, rotating and importing
 
 - On your first **Export**, the app generates a 10-word Diceware passphrase from the EFF large
-  wordlist (~129 bits of entropy) and shows it once. You must type it back before the app stores
-  it under the auth-bound key. Later exports reuse it silently and never show it again.
+  wordlist, or from an Italian list of the same size when the app is in Italian (~129 bits of
+  entropy either way), and shows it once. You must type it back before the app stores it under
+  the auth-bound key. Later exports reuse it silently and never show it again.
 - Passkeys kept in the secure element are not in any export: their keys can't leave it. Export
   reports how many it skipped.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
