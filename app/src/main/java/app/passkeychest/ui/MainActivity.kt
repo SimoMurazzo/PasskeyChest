@@ -327,6 +327,8 @@ private fun App(activity: MainActivity) {
                     items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
                 }
             }
+            // Import refuses anything larger, so don't write a backup that can't be restored.
+            check(data.size <= BackupCodec.MAX_FILE_BYTES) { "The backup would be too large to import" }
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
             }
@@ -339,10 +341,11 @@ private fun App(activity: MainActivity) {
         scope.launch {
             val bytes = runCatching {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                    // One byte past the limit is enough to tell that the file is too large.
+                    context.contentResolver.openInputStream(uri)!!.use { it.readNBytes(BackupCodec.MAX_FILE_BYTES + 1) }
                 }
             }.getOrNull()
-            if (bytes == null || bytes.size > 16 * 1024 * 1024) snackbar.showSnackbar("Cannot read that file")
+            if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showSnackbar("Cannot read that file")
             else dialog = Dialog.ImportPassphrase(bytes)
         }
     }

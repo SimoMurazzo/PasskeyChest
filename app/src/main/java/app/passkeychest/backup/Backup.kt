@@ -64,6 +64,9 @@ object BackupCodec {
     private const val ITERATIONS = 3
     private const val PARALLELISM = 1
 
+    /** The largest backup file that is written or read. */
+    const val MAX_FILE_BYTES = 16 * 1024 * 1024
+
     fun encrypt(passkeys: List<BackupPasskey>, passphrase: String): ByteArray {
         val plain = JSONObject().put("passkeys", JSONArray(passkeys.map(::toJson))).toString().toByteArray(Charsets.UTF_8)
         val salt = Aead.randomBytes(16)
