@@ -109,6 +109,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalResources
@@ -852,6 +854,28 @@ private fun siteColors(hue: Float): Pair<Color, Color> =
 
 @Composable
 private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart = LidPart.All) {
+    if (part == LidPart.Plain || part == LidPart.CutUp || part == LidPart.CutDown) {
+        val scheme = MaterialTheme.colorScheme
+        val bare = if (wood != null) Modifier.chestInterior(wood) else {
+            // Steps towards the text colour. On a light background nothing can be brighter than the
+            // board, so there the lit cut is only a little darker and the other one clearly so.
+            val light = scheme.background.luminance() > 0.5f
+            val step = when (part) {
+                LidPart.CutUp -> if (light) 0.12f else 0.30f
+                LidPart.CutDown -> if (light) 0.30f else 0.14f
+                else -> 0f
+            }
+            Modifier.background(lerp(scheme.background, scheme.onBackground, step))
+        }
+        Box(Modifier.fillMaxSize().then(bare)) {
+            if (wood != null) Box(Modifier.fillMaxSize().drawBehind {
+                // Dodge brightens the wood's own colour; plain white would turn it chalky.
+                if (part == LidPart.CutUp) drawRect(Color(0xFF606060), blendMode = BlendMode.ColorDodge)
+                if (part == LidPart.CutDown) drawRect(Color.Black.copy(alpha = 0.30f))
+            })
+        }
+        return
+    }
     // Parts keep the full layout and only hide the rest, so they line up exactly when stacked.
     val others = Modifier.alpha(if (part == LidPart.Logo) 0f else 1f)
     Box(Modifier.fillMaxSize()) {
@@ -871,7 +895,7 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart
                 )
             }
             Box {
-                // On the bare boards, the round recess the logo sits in, seen once the lid lifts it out.
+                // On the bare boards, only the logo's place: ChestOpening carves the hole it sat in.
                 if (part == LidPart.Board) LogoRecess(if (wood != null) 150.dp else 120.dp)
                 else if (wood != null) BrassFrame(wood, frameSize = 150.dp, innerSize = 120.dp) { art() }
                 else Box(Modifier.size(120.dp).clip(CircleShape)) { art() }

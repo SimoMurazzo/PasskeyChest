@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -381,12 +382,19 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
         return
     }
     val shape = RoundedCornerShape(50)
+    val lean = LocalReliefLean.current
+    val depth = (ICON_DEPTH_DP * BUTTON_SCALE).dp
     Box(
         Modifier
+            // Room for the side wall, which is below the plate.
+            .padding(bottom = depth)
             .drawBehind {
-                // The side wall is below the plate, so the label keeps its place.
-                raised(Offset.Zero, size, size.height / 2, ICON_DEPTH_DP.dp.toPx(), p.brassWallTop, p.brassWallFoot, lift = 0f)
+                raised(
+                    Offset.Zero, size, size.height / 2, depth.toPx(), p.brassWallTop, p.brassWallFoot,
+                    unit = BUTTON_SCALE.dp.toPx(), lift = 0f, lean = lean(),
+                )
             }
+            .graphicsLayer { translationY = depth.toPx() * (1f - lean()) }
             .clip(shape)
             .drawBehind {
                 val r = CornerRadius(size.height / 2)
@@ -526,9 +534,11 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
     }
 }
 
-/** How thick the metal pieces (icons, frames, switches, buttons) are. */
+/** How thick the metal pieces (icons, frames, switches) are. */
 internal const val ICON_DEPTH_DP = 2.9f
 private const val PLANK_DEPTH_DP = 3f
+/** Buttons are as thick as the lock screen's big frame: this many times the other pieces, shadow included. */
+private const val BUTTON_SCALE = 1.9f
 /** Thinner than the metal pieces: a thicker wall would fill the gaps in small letters. */
 private const val TEXT_DEPTH_DP = 1f
 
@@ -537,14 +547,22 @@ private val WoodPalette.brassWallTop get() = lerp(brassShadow, brassEdge, 0.80f)
 private val WoodPalette.brassWallFoot get() = lerp(brassEdge, Color.Black, 0.45f)
 
 /**
+ * How far a raised piece's face sits above its foot on the screen, relative to its thickness: 1 as
+ * seen normally. The opening chest changes it as its boards turn, down to negative values, where the
+ * upper side of the piece is seen instead of the lower one. Read while drawing.
+ */
+internal val LocalReliefLean = staticCompositionLocalOf<() -> Float> { { 1f } }
+
+/**
  * Side wall of a metal shape [depth] px thick, centred on its place: [silhouette] drawn from the foot
  * (1) up to the face (0) in half-pixel steps, close enough to leave a smooth wall without ridges.
+ * [lean]: see [LocalReliefLean].
  */
-internal inline fun DrawScope.extrude(depth: Float, silhouette: DrawScope.(Float) -> Unit) {
-    val steps = kotlin.math.ceil(depth * 2f).toInt().coerceAtLeast(1)
+internal inline fun DrawScope.extrude(depth: Float, lean: Float = 1f, silhouette: DrawScope.(Float) -> Unit) {
+    val steps = kotlin.math.ceil(depth * 2f * kotlin.math.abs(lean)).toInt().coerceAtLeast(1)
     for (i in steps downTo 0) {
         val t = i / steps.toFloat()
-        translate(top = depth * (t - 0.5f)) { silhouette(t) }
+        translate(top = depth / 2 - depth * (1f - t) * lean) { silhouette(t) }
     }
 }
 
@@ -553,16 +571,21 @@ internal inline fun DrawScope.extrude(depth: Float, silhouette: DrawScope.(Float
  * high, a tight and a soft shadow that start right at its foot, and [face] on top. The shape is a
  * rounded rectangle, or a disc when [corner] is half its size. [lift] is how much of the wall goes
  * above the shape's place: 0.5 keeps the piece centred, 0 leaves the face exactly there. [unit] is
- * the shadow's scale, 1 dp for a normal piece.
+ * the shadow's scale, 1 dp for a normal piece. [lean]: see [LocalReliefLean]; the foot stays in place.
  */
 internal fun DrawScope.raised(
     topLeft: Offset, size: Size, corner: Float, depth: Float, wallTop: Color, wallFoot: Color,
-    unit: Float = 1.dp.toPx(), lift: Float = 0.5f, face: DrawScope.() -> Unit = {},
+    unit: Float = 1.dp.toPx(), lift: Float = 0.5f, lean: Float = 1f, face: DrawScope.() -> Unit = {},
 ) = translate(top = depth * (0.5f - lift)) {
     blurredShape(0.5f, topLeft + Offset(unit * 0.4f, unit * 1.3f + depth / 2), size, corner, unit * 1.4f)
     blurredShape(0.8f, topLeft + Offset(0f, unit * 0.4f + depth / 2), size, corner, unit * 0.5f)
-    extrude(depth) { t -> drawRoundRect(lerp(wallTop, wallFoot, t), topLeft, size, CornerRadius(corner)) }
-    translate(top = -depth / 2) { face() }
+    // An upper side faces the light: the same colours, brighter.
+    val light = if (lean < 0f) 1.7f else 1f
+    fun lit(c: Color) = Color((c.red * light).coerceAtMost(1f), (c.green * light).coerceAtMost(1f), (c.blue * light).coerceAtMost(1f))
+    val top = lit(wallTop)
+    val foot = lit(wallFoot)
+    extrude(depth, lean) { t -> drawRoundRect(lerp(top, foot, t), topLeft, size, CornerRadius(corner)) }
+    translate(top = depth / 2 - depth * lean) { face() }
 }
 
 private fun DrawScope.blurredShape(alpha: Float, topLeft: Offset, size: Size, corner: Float, blur: Float) {
@@ -590,9 +613,12 @@ private fun Modifier.fadedWithRelief(alpha: Float): Modifier =
  * The raised look for brass text: a low side wall and a shadow at its foot, made of copies of the content
  * as a layer effect. Nothing for burnt text (its halo is an ordinary text shadow) or without the look.
  */
-fun Modifier.woodTextRelief(p: WoodPalette?): Modifier =
-    if (p?.textBrush == null) this
-    else graphicsLayer {
+@Composable
+fun Modifier.woodTextRelief(p: WoodPalette?): Modifier {
+    if (p?.textBrush == null) return this
+    val reliefLean = LocalReliefLean.current
+    return graphicsLayer {
+        val lean = reliefLean()
         val depth = TEXT_DEPTH_DP.dp.roundToPx().coerceAtLeast(1)
         val blur = 1.dp.toPx()
         fun copy(color: Color, dy: Float) = AndroidRenderEffect.createOffsetEffect(
@@ -604,11 +630,12 @@ fun Modifier.woodTextRelief(p: WoodPalette?): Modifier =
         fun over(below: AndroidRenderEffect, above: AndroidRenderEffect) =
             AndroidRenderEffect.createBlendModeEffect(below, above, android.graphics.BlendMode.SRC_OVER)
         var stack = AndroidRenderEffect.createBlurEffect(
-            blur, blur, copy(Color.Black.copy(alpha = 0.95f), depth + 0.6.dp.toPx()), android.graphics.Shader.TileMode.DECAL,
+            blur, blur, copy(Color.Black.copy(alpha = 0.95f), depth * lean + 0.6.dp.toPx()), android.graphics.Shader.TileMode.DECAL,
         )
-        for (i in depth downTo 1) stack = over(stack, copy(lerp(p.brassWallTop, p.brassWallFoot, i / depth.toFloat()), i.toFloat()))
+        for (i in depth downTo 1) stack = over(stack, copy(lerp(p.brassWallTop, p.brassWallFoot, i / depth.toFloat()), i * lean))
         renderEffect = over(stack, AndroidRenderEffect.createOffsetEffect(0f, 0f)).asComposeRenderEffect()
     }
+}
 
 /** A title bar title, in wood text when the wooden look is on. */
 @Composable
@@ -681,6 +708,7 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
     // Details scale with the frame; big frames (the lock screen) get eight rivets instead of four.
     val k = frameSize / 54.dp
     val rivets = if (frameSize >= 100.dp) 8 else 4
+    val reliefLean = LocalReliefLean.current
     Box(
         Modifier.size(frameSize).drawWithContent {
             val c = center
@@ -688,7 +716,8 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
             val inner = innerSize.toPx() / 2
             // A big frame is thicker, but not in proportion: it would look like a drum.
             val unit = 1.dp.toPx() * (1f + (k - 1f) / 2)
-            raised(c - Offset(outer, outer), Size(2 * outer, 2 * outer), outer, unit * ICON_DEPTH_DP, p.brassWallTop, p.brassWallFoot, unit) {
+            val lean = reliefLean()
+            raised(c - Offset(outer, outer), Size(2 * outer, 2 * outer), outer, unit * ICON_DEPTH_DP, p.brassWallTop, p.brassWallFoot, unit, lean = lean) {
                 drawCircle(Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), Offset.Zero, Offset(size.width, size.height)), outer, c)
                 drawCircle(
                     Brush.sweepGradient(
@@ -709,7 +738,7 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
                 for (i in 0 until rivets) {
                     val a = Math.toRadians(45.0 + i * 360.0 / rivets)
                     val pos = c + Offset((cos(a) * rivetRadius).toFloat(), (sin(a) * rivetRadius).toFloat())
-                    raised(pos - Offset(rr, rr), Size(2 * rr, 2 * rr), rr, rr * 0.5f, p.brassWallTop, p.brassWallFoot, unit = rr * 0.25f) {
+                    raised(pos - Offset(rr, rr), Size(2 * rr, 2 * rr), rr, rr * 0.5f, p.brassWallTop, p.brassWallFoot, unit = rr * 0.25f, lean = lean) {
                         drawCircle(Brush.radialGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), center = pos - Offset(rr * 0.4f, rr * 0.4f), radius = rr * 1.5f), rr, pos)
                     }
                 }
