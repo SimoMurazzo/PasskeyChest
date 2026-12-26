@@ -3,6 +3,7 @@ package app.passkeychest.ui
 import android.content.ComponentName
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.ImageBitmap
@@ -196,6 +197,11 @@ class MainActivity : ComponentActivity() {
 
     /** Call right before launching our own file picker or settings screen. */
     fun leavingOnPurpose() { AppLock.awayOnPurpose = true }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        followAppLanguage(newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

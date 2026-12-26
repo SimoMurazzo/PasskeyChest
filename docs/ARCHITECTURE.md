@@ -189,7 +189,9 @@ over the browser or app that asked).
 **Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
 translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).
 Android picks the language from the phone's, or from the per-app language setting, which
-`res/xml/locales_config.xml` enables. Dates and relative times use the language of the
+`res/xml/locales_config.xml` enables. Both activities apply that choice themselves when created
+(`followAppLanguage`), because Android can bring a screen back in its old language when the
+setting changed while the app wasn't running. Dates and relative times use the language of the
 resources (`main_locale_tag`), so a phone in a language the app lacks gets English throughout.
 Not translated: algorithm names, the backup passphrase words (the word list is English), and
 error texts sent to websites and apps, which show their own. The "(old)" mark is saved in a

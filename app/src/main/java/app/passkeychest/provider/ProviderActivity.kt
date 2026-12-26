@@ -1,5 +1,6 @@
 package app.passkeychest.provider
 
+import android.content.Context
 import android.content.Intent
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
@@ -39,6 +40,7 @@ import app.passkeychest.crypto.PasskeyKeys
 import app.passkeychest.crypto.StorageMode
 import app.passkeychest.crypto.StoragePlan
 import app.passkeychest.crypto.authorize
+import app.passkeychest.ui.followAppLanguage
 import app.passkeychest.ui.OverOtherAppsTheme
 import app.passkeychest.ui.StorageChoiceDialog
 import app.passkeychest.util.B64
@@ -62,6 +64,11 @@ class ProviderActivity : ComponentActivity() {
 
     private class CreateFailure(val error: CreateCredentialException) : Exception(error.message)
     private class GetFailure(val error: GetCredentialException) : Exception(error.message)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        followAppLanguage(newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
