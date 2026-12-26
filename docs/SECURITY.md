@@ -71,6 +71,12 @@ A malicious app therefore cannot use your `bank.example` passkey, because the ba
 doesn't list it. The relying party can still verify the `android:apk-key-hash` origin as a second
 line of defence.
 
+**What is signed:** a browser hashes its own client data and passes only the hash, so the app
+signs that hash, after checking that it is 32 bytes long. This is accepted from verified browsers
+only. For a native app the app builds the client data itself, with the `android:apk-key-hash`
+origin, and ignores any hash the app supplies, so a linked app can't get a signature that claims
+a web origin.
+
 **Remaining limitations**
 
 - **The site's file is trusted as published.** Anyone who controls the site's web server or TLS,

@@ -24,6 +24,19 @@ class Caller(
         else AssetLinks.isAppLinked(rpId, packageName, certFingerprints)
 
     /**
+     * The client data hash to sign: the one a browser [supplied] (browsers hash their own
+     * clientDataJSON and pass only the hash), otherwise the hash of the [clientData] built here.
+     * A native app's supplied hash is ignored: it can't be checked against the origin the app is
+     * known by, so the app gets a signature over that origin only. Throws if a browser's hash
+     * isn't a SHA-256 hash.
+     */
+    fun clientDataHash(supplied: ByteArray?, clientData: ByteArray): ByteArray {
+        if (!isBrowser || supplied == null) return WebAuthn.sha256(clientData)
+        if (supplied.size != 32) throw SecurityException("Client data hash is not a SHA-256 hash")
+        return supplied
+    }
+
+    /**
      * For the approval prompt: names the website that is asking when it isn't [rpId]'s own site
      * (a related origin), so the user sees both. Null for a site's own pages and for native apps.
      */

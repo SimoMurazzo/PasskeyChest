@@ -155,6 +155,12 @@ class ProviderActivity : ComponentActivity() {
             throw GetFailure(GetPublicKeyCredentialDomException(NotAllowedError(), "Passkey not valid for this site"))
         }
 
+        // Built and checked before the prompt, so a malformed request never reaches the vault.
+        val clientData = WebAuthn.clientDataJson("webauthn.get", options.challenge, caller.origin,
+            caller.packageName.takeUnless { caller.isBrowser })
+        val clientDataHash = runCatching { caller.clientDataHash(option.clientDataHash, clientData) }
+            .getOrElse { throw GetFailure(GetPublicKeyCredentialDomException(SecurityError(), it.message)) }
+
         val auth = withContext(Dispatchers.IO) { vault.authRequest() }
         authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller), caller.relatedOriginNotice(rpId))
 
@@ -162,10 +168,6 @@ class ProviderActivity : ComponentActivity() {
             vault.unlock(auth).use { session ->
                 val secret = vault.secretOf(entry, session)
                 try {
-                    val clientData = WebAuthn.clientDataJson("webauthn.get", options.challenge, caller.origin,
-                        caller.packageName.takeUnless { caller.isBrowser })
-                    // Browsers hash their own clientDataJSON and pass only the hash; sign that.
-                    val clientDataHash = option.clientDataHash ?: WebAuthn.sha256(clientData)
                     val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
                     val signature = PasskeyKeys.sign(entry.alg, secret.privateKey, authData + clientDataHash)
                     WebAuthn.assertionResponse(
