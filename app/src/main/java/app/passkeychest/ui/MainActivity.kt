@@ -43,6 +43,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Surface
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import android.content.res.Resources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.luminance
@@ -125,6 +128,7 @@ import app.passkeychest.IdleExit
 import app.passkeychest.R
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.backup.BackupCodec
+import app.passkeychest.backup.BackupFormatException
 import app.passkeychest.backup.Diceware
 import app.passkeychest.backup.exportAll
 import app.passkeychest.backup.importAll
@@ -304,11 +308,13 @@ private fun App(activity: MainActivity) {
             val message = try {
                 action()
             } catch (e: AuthFailedException) {
-                if (e.cancelled) null else "Authentication failed: ${e.message}"
+                if (e.cancelled) null else context.getString(R.string.main_auth_failed, e.message)
             } catch (e: AEADBadTagException) {
-                "Wrong passphrase or damaged backup file"
+                context.getString(R.string.main_wrong_passphrase)
+            } catch (e: BackupFormatException) {
+                context.getString(R.string.main_error, context.getString(e.messageRes))
             } catch (e: Exception) {
-                "Error: ${e.message ?: e.javaClass.simpleName}"
+                context.getString(R.string.main_error, e.message ?: e.javaClass.simpleName)
             } finally {
                 busy = null
                 IdleExit.release()
@@ -326,7 +332,7 @@ private fun App(activity: MainActivity) {
     fun unlock() {
         scope.launch {
             try {
-                activity.confirmUser("Unlock PasskeyChest")
+                activity.confirmUser(context.getString(R.string.main_unlock_prompt))
                 AppLock.unlocked = true
             } catch (_: AuthFailedException) {
                 // stay locked
@@ -349,10 +355,12 @@ private fun App(activity: MainActivity) {
         val newPassphrase = pendingPassphrase
         pendingPassphrase = null
         if (uri == null) return@rememberLauncherForActivityResult
-        run("Exporting…") {
-            val (count, data) = activity.withSecrets("Export passkeys", "Create an encrypted backup") { vault, session ->
+        run(context.getString(R.string.main_exporting)) {
+            val (count, data) = activity.withSecrets(
+                context.getString(R.string.main_export_prompt_title), context.getString(R.string.main_export_prompt_subtitle),
+            ) { vault, session ->
                 newPassphrase?.let { vault.setBackupPassword(session, it) }
-                val passphrase = checkNotNull(vault.backupPassword(session)) { "No backup passphrase set" }
+                val passphrase = checkNotNull(vault.backupPassword(session)) { context.getString(R.string.main_no_backup_passphrase) }
                 val items = vault.exportAll(session)
                 try {
                     items.size to BackupCodec.encrypt(items, passphrase)
@@ -361,13 +369,14 @@ private fun App(activity: MainActivity) {
                 }
             }
             // Import refuses anything larger, so don't write a backup that can't be restored.
-            check(data.size <= BackupCodec.MAX_FILE_BYTES) { "The backup would be too large to import" }
+            check(data.size <= BackupCodec.MAX_FILE_BYTES) { context.getString(R.string.main_backup_too_large) }
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
             }
             // Their keys can't leave the secure element, so they are in no backup.
             val skipped = passkeys.count { it.hardware }
-            "Exported $count passkey(s)" + if (skipped > 0) ", skipped $skipped kept in the secure element" else ""
+            context.resources.getQuantityString(R.plurals.main_exported, count, count) +
+                if (skipped > 0) context.resources.getQuantityString(R.plurals.main_exported_skipped, skipped, skipped) else ""
         }
     }
 
@@ -380,7 +389,7 @@ private fun App(activity: MainActivity) {
                     context.contentResolver.openInputStream(uri)!!.use { it.readNBytes(BackupCodec.MAX_FILE_BYTES + 1) }
                 }
             }.getOrNull()
-            if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showSnackbar("Cannot read that file")
+            if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showSnackbar(context.getString(R.string.main_cannot_read_file))
             else dialog = Dialog.ImportPassphrase(bytes)
         }
     }
@@ -453,7 +462,7 @@ private fun App(activity: MainActivity) {
             // Hand the code to Play Services (explicit package); it connects to the computer and
             // then offers PasskeyChest. The app relocks when it goes to the background.
             runCatching { activity.startActivity(Hybrid.handOffIntent(link)) }
-                .onFailure { scope.launch { snackbar.showSnackbar("Couldn't start sign-in on the computer: ${it.message}") } }
+                .onFailure { scope.launch { snackbar.showSnackbar(context.getString(R.string.main_hybrid_failed, it.message)) } }
         },
         onLeaveApp = activity::leavingOnPurpose,
     ) else if (shown == Screen.Credits) CreditsScreen(
@@ -481,7 +490,7 @@ private fun App(activity: MainActivity) {
         onToggleIcons = {
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Vault.get(context).setFetchIcons(!fetchIcons) } }
-                    .onFailure { snackbar.showSnackbar("Couldn't change setting: ${it.message}") }
+                    .onFailure { snackbar.showSnackbar(context.getString(R.string.main_setting_failed, it.message)) }
                 refresh()
             }
         },
@@ -511,13 +520,13 @@ private fun App(activity: MainActivity) {
                 actions = {
                     if (ready) {
                         if (searching) IconButton(onClick = ::closeSearch) {
-                            TopBarIcon(R.drawable.ic_close, "Close search", if (woodScreen) wood else null)
+                            TopBarIcon(R.drawable.ic_close, stringResource(R.string.main_close_search), if (woodScreen) wood else null)
                         } else if (passkeys.isNotEmpty()) IconButton(onClick = { searching = true }) {
-                            TopBarIcon(R.drawable.ic_search, "Search passkeys", if (woodScreen) wood else null)
+                            TopBarIcon(R.drawable.ic_search, stringResource(R.string.main_search_passkeys), if (woodScreen) wood else null)
                         }
                         if (passkeys.isNotEmpty()) SortButton(if (woodScreen) wood else null)
                         IconButton(onClick = { showSettings = true }) {
-                            TopBarIcon(R.drawable.ic_settings, "Settings", if (woodScreen) wood else null)
+                            TopBarIcon(R.drawable.ic_settings, stringResource(R.string.main_settings), if (woodScreen) wood else null)
                         }
                     }
                 },
@@ -545,7 +554,7 @@ private fun App(activity: MainActivity) {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Text(
-                            "Debug build without StrongBox: keys are in the ordinary Keystore. For testing only, never store real passkeys here.",
+                            stringResource(R.string.main_debug_warning),
                             modifier = Modifier.padding(16.dp),
                         )
                     }
@@ -554,8 +563,7 @@ private fun App(activity: MainActivity) {
             loadError?.let { err ->
                 Box(Modifier.padding(16.dp)) {
                     ErrorCard(
-                        "The vault cannot be opened ($err). This happens if the screen lock was removed, " +
-                            "which permanently destroys the hardware keys. Erase the vault and restore a backup.",
+                        stringResource(R.string.main_vault_error, err),
                     ) { dialog = Dialog.ConfirmErase }
                 }
             }
@@ -565,24 +573,24 @@ private fun App(activity: MainActivity) {
                     val onPlank = wood.onPlank()
                     Plank(seed = 23.7f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Credential provider", style = onPlank.style(MaterialTheme.typography.titleMedium),
+                            Text(stringResource(R.string.main_credential_provider), style = onPlank.style(MaterialTheme.typography.titleMedium),
                                 modifier = Modifier.woodTextRelief(onPlank))
-                            Text("Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.",
+                            Text(stringResource(R.string.main_credential_provider_text),
                                 style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
-                            WoodButton("Open settings", wood, activity::openProviderSettings)
+                            WoodButton(stringResource(R.string.main_open_settings), wood, activity::openProviderSettings)
                         }
                     }
                 } else Box(Modifier.padding(16.dp)) {
-                    SectionCard("Credential provider") {
-                        Text("Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.")
-                        FilledTonalButton(onClick = activity::openProviderSettings) { Text("Open settings") }
+                    SectionCard(stringResource(R.string.main_credential_provider)) {
+                        Text(stringResource(R.string.main_credential_provider_text))
+                        FilledTonalButton(onClick = activity::openProviderSettings) { Text(stringResource(R.string.main_open_settings)) }
                     }
                 }
             }
             if (passkeys.isEmpty() && loadError == null) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        "No passkeys yet.\nCreate one on a website, for example webauthn.io.",
+                        stringResource(R.string.main_no_passkeys),
                         style = if (woodScreen) wood.style(MaterialTheme.typography.bodyLarge, secondary = true)
                             else MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                         textAlign = TextAlign.Center,
@@ -602,7 +610,7 @@ private fun App(activity: MainActivity) {
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        "No passkeys match \u201c${query.trim()}\u201d.",
+                        stringResource(R.string.main_no_match, query.trim()),
                         style = if (woodScreen) wood.style(MaterialTheme.typography.bodyLarge, secondary = true)
                             else MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                         textAlign = TextAlign.Center,
@@ -654,7 +662,7 @@ private fun App(activity: MainActivity) {
         is Dialog.ShowPassphrase -> ChestDialog(
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
-            title = { Text(if (d.forExport) "Your backup passphrase" else "New backup passphrase") },
+            title = { Text(stringResource(if (d.forExport) R.string.main_your_passphrase else R.string.main_new_passphrase)) },
             text = {
                 // The words are gone once the screen turns off (the process ends, see IdleExit), so
                 // don't let it time out while they are being written down. Only for a while, so a
@@ -669,7 +677,7 @@ private fun App(activity: MainActivity) {
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Write these 10 words down and keep them safe. They will not be shown again.")
+                    Text(stringResource(R.string.main_write_down))
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Text(
                             d.passphrase.split(" ").mapIndexed { i, w -> "${i + 1}. $w" }.joinToString("\n"),
@@ -680,9 +688,9 @@ private fun App(activity: MainActivity) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { dialog = Dialog.ConfirmPassphrase(d.passphrase, d.forExport) }) { Text("I wrote it down") }
+                TextButton(onClick = { dialog = Dialog.ConfirmPassphrase(d.passphrase, d.forExport) }) { Text(stringResource(R.string.main_wrote_it_down)) }
             },
-            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
         is Dialog.ConfirmPassphrase -> {
             var typed by remember(d) { mutableStateOf("") }
@@ -690,10 +698,10 @@ private fun App(activity: MainActivity) {
             ChestDialog(
                 wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
-                title = { Text("Confirm passphrase") },
+                title = { Text(stringResource(R.string.main_confirm_passphrase)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Type the 10 words, separated by spaces.")
+                        Text(stringResource(R.string.main_type_words))
                         PassphraseField(typed) { typed = it }
                     }
                 },
@@ -705,17 +713,17 @@ private fun App(activity: MainActivity) {
                             activity.leavingOnPurpose()
                             exportLauncher.launch(exportFileName())
                         } else {
-                            run("Saving passphrase…") {
-                                activity.withSecrets("Change backup passphrase", null) { vault, session ->
+                            run(context.getString(R.string.main_saving_passphrase)) {
+                                activity.withSecrets(context.getString(R.string.main_change_passphrase_prompt), null) { vault, session ->
                                     vault.setBackupPassword(session, d.passphrase)
                                 }
-                                "Backup passphrase changed. Future exports use the new one."
+                                context.getString(R.string.main_passphrase_changed)
                             }
                         }
-                    }) { Text("Confirm") }
+                    }) { Text(stringResource(R.string.main_confirm)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { dialog = Dialog.ShowPassphrase(d.passphrase, d.forExport) }) { Text("Show again") }
+                    TextButton(onClick = { dialog = Dialog.ShowPassphrase(d.passphrase, d.forExport) }) { Text(stringResource(R.string.main_show_again)) }
                 },
             )
         }
@@ -724,10 +732,10 @@ private fun App(activity: MainActivity) {
             ChestDialog(
                 wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
-                title = { Text("Import backup") },
+                title = { Text(stringResource(R.string.main_import_backup)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Enter the 10-word passphrase of this backup.")
+                        Text(stringResource(R.string.main_enter_passphrase))
                         PassphraseField(typed) { typed = it }
                     }
                 },
@@ -735,28 +743,32 @@ private fun App(activity: MainActivity) {
                     TextButton(enabled = typed.isNotBlank(), onClick = {
                         dialog = Dialog.None
                         val passphrase = typed
-                        run("Importing…") {
+                        run(context.getString(R.string.main_importing)) {
                             val items = withContext(Dispatchers.Default) { BackupCodec.decrypt(d.file, passphrase) }
                             try {
-                                val r = activity.withSecrets("Import passkeys", "${items.size} passkey(s) in backup") { vault, session ->
+                                val r = activity.withSecrets(
+                                    context.getString(R.string.main_import_prompt_title),
+                                    context.resources.getQuantityString(R.plurals.main_import_prompt_subtitle, items.size, items.size),
+                                ) { vault, session ->
                                     vault.importAll(session, items)
                                 }
                                 // Icons aren't in backups: fetch them again if the setting is on.
                                 SiteIcons.fetchMissingInBackground(context, items.map { it.rpId }) { scope.launch { refresh() } }
-                                "Imported ${r.imported} passkey(s)" + if (r.skipped > 0) ", skipped ${r.skipped} already present" else ""
+                                context.resources.getQuantityString(R.plurals.main_imported, r.imported, r.imported) +
+                                    if (r.skipped > 0) context.resources.getQuantityString(R.plurals.main_imported_skipped, r.skipped, r.skipped) else ""
                             } finally {
                                 items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
                             }
                         }
-                    }) { Text("Import") }
+                    }) { Text(stringResource(R.string.main_import)) }
                 },
-                dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
             )
         }
         is Dialog.Details -> {
             val p = d.entry
             var name by remember(d) { mutableStateOf(p.label ?: "") }
-            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, java.util.Locale.ENGLISH)
+            val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, java.util.Locale.forLanguageTag(stringResource(R.string.main_locale_tag)))
             ChestDialog(
                 wood = dialogWood,
                 onDismissRequest = { dialog = Dialog.None },
@@ -766,76 +778,76 @@ private fun App(activity: MainActivity) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.take(Vault.MAX_LABEL) },
-                            label = { Text("Name") },
+                            label = { Text(stringResource(R.string.main_name)) },
                             placeholder = { Text(p.accountName) },
                             singleLine = true,
                             colors = dialogFieldColors(),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DetailLine("Account", listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
-                            DetailLine("Algorithm", p.alg.label)
-                            DetailLine("Kept in", if (p.hardware) "Secure element, can't be exported" else "Encrypted vault, exportable")
-                            DetailLine("Used for encryption", if (p.prfUsed) "Yes: the site has derived keys from it (PRF)" else "Not so far")
-                            DetailLine("Created", date.format(Date(p.createdAt)))
-                            p.lastUsedAt?.let { DetailLine("Last used", date.format(Date(it))) }
+                            DetailLine(stringResource(R.string.main_account), listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
+                            DetailLine(stringResource(R.string.main_algorithm), p.alg.label)
+                            DetailLine(stringResource(R.string.main_kept_in), stringResource(if (p.hardware) R.string.main_kept_in_hardware else R.string.main_kept_in_vault))
+                            DetailLine(stringResource(R.string.main_prf_used), stringResource(if (p.prfUsed) R.string.main_prf_used_yes else R.string.main_prf_used_no))
+                            DetailLine(stringResource(R.string.main_created), date.format(Date(p.createdAt)))
+                            val lastUsedLabel = stringResource(R.string.main_last_used)
+                            p.lastUsedAt?.let { DetailLine(lastUsedLabel, date.format(Date(it))) }
                         }
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         dialog = Dialog.None
-                        run("Saving…") {
+                        run(context.getString(R.string.main_saving)) {
                             withContext(Dispatchers.IO) { Vault.get(context).rename(p.credentialId, name) }
                             null
                         }
-                    }) { Text("Save") }
+                    }) { Text(stringResource(R.string.main_save)) }
                 },
                 dismissButton = {
                     TextButton(
                         enabled = busy == null,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         onClick = { dialog = Dialog.ConfirmDelete(p) },
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.main_delete)) }
                 },
             )
         }
         is Dialog.ConfirmDelete -> ChestDialog(
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
-            title = { Text("Delete passkey?") },
+            title = { Text(stringResource(R.string.main_delete_title)) },
             text = {
-                Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. " +
-                    (if (d.entry.hardware) "It is kept in the secure element and is in no backup, so this can't be undone and you may lose access to that account."
-                    else "You may lose access to that account unless it is in a backup.") +
-                    if (d.entry.prfUsed) " The site has also used it for encryption: data it encrypted with this passkey may be lost." else "")
+                val name = d.entry.label ?: d.entry.accountName
+                Text(stringResource(if (d.entry.hardware) R.string.main_delete_text_hardware else R.string.main_delete_text, name, d.entry.rpId) +
+                    if (d.entry.prfUsed) " " + stringResource(R.string.main_delete_text_prf) else "")
             },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = Dialog.None
-                    run("Deleting…") {
-                        activity.withSecrets("Delete passkey", d.entry.rpId) { vault, _ -> vault.delete(d.entry.credentialId) }
-                        "Passkey deleted"
+                    run(context.getString(R.string.main_deleting)) {
+                        activity.withSecrets(context.getString(R.string.main_delete_prompt), d.entry.rpId) { vault, _ -> vault.delete(d.entry.credentialId) }
+                        context.getString(R.string.main_passkey_deleted)
                     }
-                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.main_delete)) }
             },
-            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
         Dialog.ConfirmErase -> ChestDialog(
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
-            title = { Text("Erase vault?") },
-            text = { Text("All passkeys and the saved backup passphrase on this device will be permanently deleted.") },
+            title = { Text(stringResource(R.string.main_erase_title)) },
+            text = { Text(stringResource(R.string.main_erase_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = Dialog.None
-                    run("Erasing…") {
+                    run(context.getString(R.string.main_erasing)) {
                         withContext(Dispatchers.IO) { Vault.get(context).wipeEverything() }
-                        "Vault erased"
+                        context.getString(R.string.main_vault_erased)
                     }
-                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Erase") }
+                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.main_erase)) }
             },
-            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
     }
 }
@@ -917,13 +929,13 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart
                 else if (wood != null) BrassFrame(wood, frameSize = 150.dp, innerSize = 120.dp) { art() }
                 else Box(Modifier.size(120.dp).clip(CircleShape)) { art() }
             }
-            Text("PasskeyChest is locked",
+            Text(stringResource(R.string.main_locked),
                 style = wood?.style(MaterialTheme.typography.titleLarge)
                     ?: MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onBackground),
                 modifier = others.woodTextRelief(wood))
             Box(others) {
-                if (wood != null) WoodButton("Unlock", wood, onUnlock)
-                else FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+                if (wood != null) WoodButton(stringResource(R.string.main_unlock), wood, onUnlock)
+                else FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.main_unlock)) }
             }
         }
     }
@@ -947,23 +959,31 @@ private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
 }
 
 /**
- * "Created 5 min ago", "Last used yesterday"… Formatted here in English, like the rest of the app,
- * instead of with DateUtils, which follows the phone's language and gave mixed text ("9 min fa").
+ * "Created 5 min ago", "Last used yesterday"… Formatted here in the app's own language, instead of
+ * with DateUtils, which follows the phone's language and would mix languages on phones the app has
+ * no translation for.
  */
-private fun lastActivity(p: PasskeyEntry): String =
-    p.lastUsedAt?.let { "Last used ${ago(it)}" } ?: "Created ${ago(p.createdAt)}"
+@Composable
+private fun lastActivity(p: PasskeyEntry): String {
+    val res = LocalResources.current
+    return p.lastUsedAt?.let { res.getString(R.string.main_last_used_ago, ago(res, it)) }
+        ?: res.getString(R.string.main_created_ago, ago(res, p.createdAt))
+}
 
-private fun ago(t: Long): String {
+private fun ago(res: Resources, t: Long): String {
     val minutes = (System.currentTimeMillis() - t) / 60_000
     val day = 24 * 60
     return when {
-        minutes < 1 -> "just now"
-        minutes < 60 -> "$minutes min ago"
-        minutes < day -> "${minutes / 60} h ago"
-        minutes < 2 * day -> "yesterday"
-        minutes < 7 * day -> "${minutes / day} days ago"
-        else -> "on " + java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
-            .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()))
+        minutes < 1 -> res.getString(R.string.main_just_now)
+        minutes < 60 -> minutes.toInt().let { res.getQuantityString(R.plurals.main_minutes_ago, it, it) }
+        minutes < day -> (minutes / 60).toInt().let { res.getQuantityString(R.plurals.main_hours_ago, it, it) }
+        minutes < 2 * day -> res.getString(R.string.main_yesterday)
+        minutes < 7 * day -> (minutes / day).toInt().let { res.getQuantityString(R.plurals.main_days_ago, it, it) }
+        else -> res.getString(
+            R.string.main_on_date,
+            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag(res.getString(R.string.main_locale_tag)))
+                .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault())),
+        )
     }
 }
 
@@ -978,7 +998,7 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
             Spacer(Modifier.width(14.dp))
             val t = wood.onPlank()
             Column(Modifier.weight(1f).woodTextRelief(t)) {
-                Text(p.label ?: p.accountName.ifEmpty { "(no name)" },
+                Text(p.label ?: p.accountName.ifEmpty { stringResource(R.string.main_no_name) },
                     style = t.style(MaterialTheme.typography.titleMedium),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(p.rpId, style = t.style(MaterialTheme.typography.bodyMedium, secondary = true),
@@ -1021,7 +1041,7 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         },
     ) {
         // A friendly name, if the user set one, stands in for the user name.
-        Text(p.label ?: p.accountName.ifEmpty { "(no name)" },
+        Text(p.label ?: p.accountName.ifEmpty { stringResource(R.string.main_no_name) },
             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -1039,7 +1059,7 @@ private fun PassphraseField(value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text("Passphrase") },
+        label = { Text(stringResource(R.string.main_passphrase)) },
         minLines = 3,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
@@ -1075,7 +1095,7 @@ private fun ErrorCard(message: String, onErase: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message)
-            OutlinedButton(onClick = onErase) { Text("Erase vault") }
+            OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
         }
     }
 }
@@ -1084,11 +1104,11 @@ private fun ErrorCard(message: String, onErase: () -> Unit) {
 private fun RequirementCard(r: HardwareKeys.Readiness) {
     val text = when (r) {
         HardwareKeys.Readiness.NoStrongBox ->
-            "This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here."
+            stringResource(R.string.main_no_strongbox)
         HardwareKeys.Readiness.NoSecureLockScreen ->
-            "Set a screen lock PIN, pattern or password in system settings. It protects your passkeys."
+            stringResource(R.string.main_no_screen_lock)
         is HardwareKeys.Readiness.NoAuthenticator ->
-            "No usable biometric or device credential is available (code ${r.code})."
+            stringResource(R.string.main_no_authenticator, r.code)
         HardwareKeys.Readiness.Ready -> ""
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -1099,7 +1119,7 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
 /** Opens the QR scanner for using passkeys on a computer (signing in or creating one): a brass-framed button in the wooden look. */
 @Composable
 private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
-    val label = "Use on a computer"
+    val label = stringResource(R.string.main_use_on_computer)
     if (wood == null) {
         // The standard elevation shadow falls mostly below the button and is heavy at 6 dp.
         val shape = FloatingActionButtonDefaults.shape
@@ -1223,7 +1243,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, wood: WoodPal
         modifier = Modifier.fillMaxWidth().focusRequester(focus).woodTextRelief(wood),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Search", style = hint)
+                if (query.isEmpty()) Text(stringResource(R.string.main_search), style = hint)
                 inner()
             }
         },
@@ -1238,7 +1258,7 @@ private fun SortButton(wood: WoodPalette?) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { TopBarIcon(R.drawable.ic_sort, "Sort passkeys", wood) }
+        IconButton(onClick = { open = true }) { TopBarIcon(R.drawable.ic_sort, stringResource(R.string.main_sort_passkeys), wood) }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },

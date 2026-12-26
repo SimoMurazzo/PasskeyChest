@@ -1,15 +1,23 @@
 package app.passkeychest.crypto
 
 import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
+import app.passkeychest.R
 
 /** Where the private key of a new passkey is kept. Passkeys that already exist stay where they are. */
-enum class StorageMode(internal val key: String, val label: String, val summary: String) {
+enum class StorageMode(internal val key: String, @StringRes val labelRes: Int, @StringRes val summaryRes: Int) {
     /** In the encrypted vault: any algorithm, included when the user exports a backup. */
-    Vault("vault", "Encrypted vault", "Uses your algorithm priority. Included when you export a backup."),
+    Vault("vault", R.string.settings_storage_vault, R.string.settings_storage_vault_summary),
     /** In the secure element itself: P-256 only, never exportable, so in no backup. */
-    SecureElement("secure-element", "Secure element only", "P-256 keys that never leave this phone's secure element. Can't be exported."),
-    Ask("ask", "Ask every time", "Choose when a passkey is created.");
+    SecureElement("secure-element", R.string.settings_storage_secure_element, R.string.settings_storage_secure_element_summary),
+    Ask("ask", R.string.settings_storage_ask, R.string.settings_storage_ask_summary);
+
+    /** The label in the current locale; outside composition use `context.getString(labelRes)`. */
+    val label: String @Composable get() = stringResource(labelRes)
+    val summary: String @Composable get() = stringResource(summaryRes)
 
     companion object {
         private const val FILE = "storage"

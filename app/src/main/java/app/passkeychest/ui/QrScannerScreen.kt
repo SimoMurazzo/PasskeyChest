@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -86,8 +87,8 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; askedOnce = true }
     LaunchedEffect(Unit) { if (!granted) request.launch(Manifest.permission.CAMERA) }
 
-    var hint by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(hint) { if (hint != null && !hint!!.startsWith("The camera")) { delay(3_000); hint = null } }
+    var hint by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(hint) { if (hint != null && hint != R.string.settings_qr_camera_failed) { delay(3_000); hint = null } }
 
     Box(Modifier.fillMaxSize()) {
         if (wood != null) Box(Modifier.fillMaxSize().chestInterior(wood))
@@ -96,8 +97,8 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
             topBar = {
                 TopAppBar(
                     colors = woodTopBarColors(wood),
-                    title = { WoodTitle("Use on a computer", wood) },
-                    navigationIcon = { IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, "Back", wood) } },
+                    title = { WoodTitle(stringResource(R.string.settings_qr_title), wood) },
+                    navigationIcon = { IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, stringResource(R.string.settings_back), wood) } },
                 )
             },
         ) { padding ->
@@ -108,9 +109,7 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                 // Straight on the background, like the intro of the Credits screen. The column already
                 // insets 10 dp, so 6 dp more lines the text up with titles at 16 dp.
                 Text(
-                    "Use this phone to sign in to a website on your computer, or to create a passkey there. " +
-                        "On the computer, choose to use a phone, and the website shows a QR code. Point the " +
-                        "camera below at it. When your phone asks, choose PasskeyChest.",
+                    stringResource(R.string.settings_qr_intro),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(horizontal = 6.dp).woodTextRelief(wood),
@@ -119,25 +118,26 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                     ViewfinderFrame(wood, Modifier.fillMaxWidth().weight(1f)) {
                         CameraPreview(
                             Modifier.fillMaxSize(),
-                            onError = { hint = "The camera couldn't be started on this device." },
+                            onError = { hint = R.string.settings_qr_camera_failed },
                         ) { text ->
                             if (Hybrid.isFidoLink(text)) { onLink(text); true }
-                            else { hint = "That isn't a passkey code. Scan the QR code shown by the website."; false }
+                            else { hint = R.string.settings_qr_not_passkey; false }
                         }
-                        ScanTarget(hint ?: "Fit the QR code inside the square")
+                        ScanTarget(stringResource(hint ?: R.string.settings_qr_fit))
                     }
                 } else if (askedOnce) {
                     Panel(wood) {
-                        PanelText("PasskeyChest needs the camera to read the code. It is used only on this screen; " +
-                            "nothing is stored or sent.", wood)
+                        PanelText(stringResource(R.string.settings_qr_permission), wood)
                         val again = { request.launch(Manifest.permission.CAMERA) }
                         val settings = {
                             onLeaveApp()
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package", context.packageName, null)))
                         }
-                        if (wood != null) { WoodButton("Allow camera", wood, again); WoodButton("Open app settings", wood, settings) }
-                        else { Button(onClick = again) { Text("Allow camera") }; Button(onClick = settings) { Text("Open app settings") } }
+                        val allow = stringResource(R.string.settings_qr_allow_camera)
+                        val openSettings = stringResource(R.string.settings_qr_open_app_settings)
+                        if (wood != null) { WoodButton(allow, wood, again); WoodButton(openSettings, wood, settings) }
+                        else { Button(onClick = again) { Text(allow) }; Button(onClick = settings) { Text(openSettings) } }
                     }
                 }
             }

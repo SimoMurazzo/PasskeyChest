@@ -1,7 +1,9 @@
 package app.passkeychest.crypto
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.core.content.edit
+import app.passkeychest.R
 
 /**
  * The algorithms a user can rank, in the default order. Ed25519 covers both of its COSE
@@ -10,15 +12,16 @@ import androidx.core.content.edit
 enum class AlgorithmOption(
     internal val key: String,
     val label: String,
-    val summary: String,
+    /** One-line description; [label] is the algorithm's name and is not translated. */
+    @StringRes val summaryRes: Int,
     val algorithms: List<PasskeyAlgorithm>,
 ) {
-    ML_DSA_87("ml-dsa-87", "ML-DSA-87", "Post-quantum, strongest, largest signatures", listOf(PasskeyAlgorithm.ML_DSA_87)),
-    ML_DSA_65("ml-dsa-65", "ML-DSA-65", "Post-quantum, balanced", listOf(PasskeyAlgorithm.ML_DSA_65)),
-    ML_DSA_44("ml-dsa-44", "ML-DSA-44", "Post-quantum, smallest signatures", listOf(PasskeyAlgorithm.ML_DSA_44)),
-    ES384("es384", "ECDSA P-384", "More security margin than P-256, but fewer providers use it", listOf(PasskeyAlgorithm.ES384)),
-    ES256("es256", "ECDSA P-256", "What most passkey providers use", listOf(PasskeyAlgorithm.ES256)),
-    ED25519("ed25519", "Ed25519", "Modern elliptic curve, small and fast", listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519));
+    ML_DSA_87("ml-dsa-87", "ML-DSA-87", R.string.settings_algorithm_ml_dsa_87_summary, listOf(PasskeyAlgorithm.ML_DSA_87)),
+    ML_DSA_65("ml-dsa-65", "ML-DSA-65", R.string.settings_algorithm_ml_dsa_65_summary, listOf(PasskeyAlgorithm.ML_DSA_65)),
+    ML_DSA_44("ml-dsa-44", "ML-DSA-44", R.string.settings_algorithm_ml_dsa_44_summary, listOf(PasskeyAlgorithm.ML_DSA_44)),
+    ES384("es384", "ECDSA P-384", R.string.settings_algorithm_es384_summary, listOf(PasskeyAlgorithm.ES384)),
+    ES256("es256", "ECDSA P-256", R.string.settings_algorithm_es256_summary, listOf(PasskeyAlgorithm.ES256)),
+    ED25519("ed25519", "Ed25519", R.string.settings_algorithm_ed25519_summary, listOf(PasskeyAlgorithm.EDDSA, PasskeyAlgorithm.ED25519));
 
     val postQuantum: Boolean get() = algorithms.any { it.postQuantum }
 

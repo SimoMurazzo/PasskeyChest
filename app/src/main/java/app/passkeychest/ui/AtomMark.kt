@@ -24,10 +24,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.passkeychest.R
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -42,10 +44,11 @@ fun MaterialAtom(size: Dp = 24.dp) =
 
 @Composable
 private fun LineAtom(ink: Color, halo: Color, size: Dp) {
+    val description = stringResource(R.string.settings_atom_post_quantum)
     Canvas(
         Modifier
             .size(size)
-            .semantics { contentDescription = "Post-quantum passkey" },
+            .semantics { contentDescription = description },
     ) {
         val u = this.size.minDimension / 2f
         val rx = u * ORBIT_RX
@@ -113,23 +116,22 @@ private fun DrawScope.atomBalls(): List<Pair<Offset, Float>> {
  */
 @Composable
 fun SilverAtom(size: Dp = 40.dp) =
-    SilverRelief(size, "Post-quantum passkey", silhouette = { atomSilhouette(it) }) {
+    SilverRelief(size, stringResource(R.string.settings_atom_post_quantum), silhouette = { atomSilhouette(it) }) {
         for ((c, r) in atomBalls()) glossyBall(c, r)
     }
 
 /** A microchip in the same polished silver: marks a passkey whose key is kept in the secure element. */
 @Composable
 fun SilverChip(size: Dp = 40.dp) =
-    SilverRelief(size, CHIP_DESCRIPTION, silhouette = { chipSilhouette(it) }) {}
+    SilverRelief(size, stringResource(R.string.settings_chip_secure_element), silhouette = { chipSilhouette(it) }) {}
 
 /** The chip as a flat Material glyph, in the theme's primary colour. */
 @Composable
 fun MaterialChip(size: Dp = 24.dp) {
     val ink = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(size).semantics { contentDescription = CHIP_DESCRIPTION }) { chipSilhouette(ink) }
+    val description = stringResource(R.string.settings_chip_secure_element)
+    Canvas(Modifier.size(size).semantics { contentDescription = description }) { chipSilhouette(ink) }
 }
-
-private const val CHIP_DESCRIPTION = "Kept in the secure element"
 
 /**
  * A microchip in one solid colour: a square package with a die in its middle and three pins on

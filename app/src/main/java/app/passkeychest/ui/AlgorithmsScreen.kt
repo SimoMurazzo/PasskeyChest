@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.passkeychest.R
@@ -60,25 +61,23 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
             topBar = {
                 TopAppBar(
                     colors = woodTopBarColors(wood),
-                    title = { WoodTitle("Algorithm priority", wood) },
+                    title = { WoodTitle(stringResource(R.string.settings_algorithm_priority), wood) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, "Back", wood) }
+                        IconButton(onClick = onBack) { TopBarIcon(R.drawable.ic_arrow_back, stringResource(R.string.settings_back), wood) }
                     },
                 )
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 Text(
-                    "New passkeys use the highest algorithm in this list that the site accepts. " +
-                        "Passkeys you already have keep their algorithm. " +
-                        "This only applies when you choose Encrypted vault: secure element passkeys always use P-256.",
+                    stringResource(R.string.settings_algorithms_intro),
                     // One solid brass tone: the brass gradient spans the whole block, so on a
                     // paragraph it would turn the first line pale and the rest gold.
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).woodTextRelief(wood),
                 )
-                Section("Order", wood, seed = 63.2f) {
+                Section(stringResource(R.string.settings_algorithms_section_order), wood, seed = 63.2f) {
                     order.forEachIndexed { i, option ->
                         Tile(wood) {
                             AlgorithmRow(
@@ -89,9 +88,9 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                         }
                     }
                 }
-                Section("Default", wood, seed = 71.4f) {
-                    Item(wood, R.drawable.ic_autorenew, "Reset order",
-                        "Post-quantum first, then P-384, P-256, then Ed25519",
+                Section(stringResource(R.string.settings_algorithms_section_default), wood, seed = 71.4f) {
+                    Item(wood, R.drawable.ic_autorenew, stringResource(R.string.settings_algorithms_reset),
+                        stringResource(R.string.settings_algorithms_reset_summary),
                         enabled = order != AlgorithmOption.DEFAULT, onClick = { update(AlgorithmOption.DEFAULT) })
                 }
                 Spacer(Modifier.height(16.dp))
@@ -128,7 +127,7 @@ private fun AlgorithmRow(
             )
         },
         supportingContent = {
-            Text(option.summary,
+            Text(stringResource(option.summaryRes),
                 style = t?.style(MaterialTheme.typography.bodyMedium, secondary = true)
                     ?: MaterialTheme.typography.bodyMedium.copy(color = secondary),
                 modifier = Modifier.woodTextRelief(t))
@@ -138,10 +137,10 @@ private fun AlgorithmRow(
             // than the rank number has on the left; this evens the two out.
             Row(Modifier.offset(x = 5.5.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onUp, enabled = canUp) {
-                    WoodIcon(R.drawable.ic_arrow_upward, "Move ${option.label} up", wood, secondary = true, alpha = if (canUp) 1f else 0.3f)
+                    WoodIcon(R.drawable.ic_arrow_upward, stringResource(R.string.settings_algorithms_move_up, option.label), wood, secondary = true, alpha = if (canUp) 1f else 0.3f)
                 }
                 IconButton(onClick = onDown, enabled = canDown) {
-                    WoodIcon(R.drawable.ic_arrow_downward, "Move ${option.label} down", wood, secondary = true, alpha = if (canDown) 1f else 0.3f)
+                    WoodIcon(R.drawable.ic_arrow_downward, stringResource(R.string.settings_algorithms_move_down, option.label), wood, secondary = true, alpha = if (canDown) 1f else 0.3f)
                 }
             }
         },

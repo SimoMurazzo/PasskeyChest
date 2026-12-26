@@ -186,6 +186,16 @@ and the user sees only the system biometric prompt from it, preceded in "ask eve
 Material dialog asking where to keep the new passkey (Material in both looks, because it appears
 over the browser or app that asked).
 
+**Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
+translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).
+Android picks the language from the phone's, or from the per-app language setting, which
+`res/xml/locales_config.xml` enables. Dates and relative times use the language of the
+resources (`main_locale_tag`), so a phone in a language the app lacks gets English throughout.
+Not translated: algorithm names, the backup passphrase words (the word list is English), and
+error texts sent to websites and apps, which show their own. The "(old)" mark is saved in a
+passkey's name in the language the app had when it was added ("(vecchia)" in Italian); a name
+already ending in either isn't marked again.
+
 Site icons (`SiteIcons.kt`, opt-in) are fetched on a process-wide background coroutine right
 after `ProviderActivity` stores a new passkey, so registration never waits for the network, and
 for every restored site without an icon after a backup import (four at a time, the list

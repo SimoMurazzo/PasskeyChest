@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.passkeychest.R
@@ -73,10 +74,10 @@ internal fun SettingsScreen(
             topBar = {
                 TopAppBar(
                     colors = woodTopBarColors(wood),
-                    title = { WoodTitle("Settings", wood) },
+                    title = { WoodTitle(stringResource(R.string.settings_title), wood) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            TopBarIcon(R.drawable.ic_arrow_back, "Back", wood)
+                            TopBarIcon(R.drawable.ic_arrow_back, stringResource(R.string.settings_back), wood)
                         }
                     },
                 )
@@ -86,56 +87,57 @@ internal fun SettingsScreen(
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                Section("Backup", wood, seed = 11.3f, first = true) {
-                    Item(wood, R.drawable.ic_upload, "Export backup",
-                        if (hasBackupPassword) "Encrypted with your backup passphrase"
-                        else "You'll get a new passphrase to write down first",
+                Section(stringResource(R.string.settings_section_backup), wood, seed = 11.3f, first = true) {
+                    Item(wood, R.drawable.ic_upload, stringResource(R.string.settings_export_backup),
+                        if (hasBackupPassword) stringResource(R.string.settings_export_backup_summary_encrypted)
+                        else stringResource(R.string.settings_export_backup_summary_new),
                         enabled = !busy, onClick = onExport)
-                    Item(wood, R.drawable.ic_download, "Import backup", "Adds passkeys from a backup file",
+                    Item(wood, R.drawable.ic_download, stringResource(R.string.settings_import_backup), stringResource(R.string.settings_import_backup_summary),
                         enabled = !busy, onClick = onImport)
                     if (hasBackupPassword) {
-                        Item(wood, R.drawable.ic_autorenew, "Rotate backup passphrase", "Future backups use a new passphrase",
+                        Item(wood, R.drawable.ic_autorenew, stringResource(R.string.settings_rotate_passphrase), stringResource(R.string.settings_rotate_passphrase_summary),
                             enabled = !busy, onClick = onRotate)
                     }
                 }
 
-                Section("Appearance", wood, seed = 27.9f) {
-                    Item(wood, R.drawable.ic_palette, "Use Material theme",
-                        "Colours from your wallpaper, instead of the wooden chest",
+                Section(stringResource(R.string.settings_section_appearance), wood, seed = 27.9f) {
+                    Item(wood, R.drawable.ic_palette, stringResource(R.string.settings_material_theme),
+                        stringResource(R.string.settings_material_theme_summary),
                         enabled = true, onClick = onToggleMaterial, role = Role.Switch) {
                         if (wood != null) WoodSwitch(checked = false, p = wood)
                         else Switch(checked = true, onCheckedChange = null)
                     }
-                    Item(wood, R.drawable.ic_image, "Fetch site icons",
-                        "When you create a passkey, download the site's icon from the site itself",
+                    Item(wood, R.drawable.ic_image, stringResource(R.string.settings_fetch_icons),
+                        stringResource(R.string.settings_fetch_icons_summary),
                         enabled = !busy, onClick = onToggleIcons, role = Role.Switch) {
                         if (wood != null) WoodSwitch(checked = fetchIcons, p = wood, enabled = !busy)
                         else Switch(checked = fetchIcons, onCheckedChange = null, enabled = !busy)
                     }
                 }
 
-                Section("System", wood, seed = 41.6f) {
-                    Item(wood, R.drawable.ic_tune, "Passkey provider settings",
-                        if (providerEnabled) "PasskeyChest is enabled" else "PasskeyChest isn't enabled yet",
+                Section(stringResource(R.string.settings_section_system), wood, seed = 41.6f) {
+                    Item(wood, R.drawable.ic_tune, stringResource(R.string.settings_provider_settings),
+                        if (providerEnabled) stringResource(R.string.settings_provider_enabled)
+                        else stringResource(R.string.settings_provider_disabled),
                         enabled = true, onClick = onProviderSettings)
                 }
 
-                Section("Advanced", wood, seed = 5.7f) {
-                    Item(wood, R.drawable.ic_memory, "Passkey storage",
-                        "New passkeys: ${storageMode.label.replaceFirstChar { it.lowercase() }}", enabled = true, onClick = onStorage)
+                Section(stringResource(R.string.settings_section_advanced), wood, seed = 5.7f) {
+                    Item(wood, R.drawable.ic_memory, stringResource(R.string.settings_passkey_storage),
+                        stringResource(R.string.settings_passkey_storage_summary, storageMode.label.replaceFirstChar { it.lowercase() }), enabled = true, onClick = onStorage)
                     // The secure element only holds P-256 keys, so the priority has nothing to choose there.
-                    Item(wood, R.drawable.ic_swap_vert, "Algorithm priority",
+                    Item(wood, R.drawable.ic_swap_vert, stringResource(R.string.settings_algorithm_priority),
                         when (storageMode) {
-                            StorageMode.Vault -> "New passkeys prefer $firstAlgorithm"
-                            StorageMode.Ask -> "Vault passkeys prefer $firstAlgorithm"
-                            StorageMode.SecureElement -> "Secure element passkeys always use P-256"
+                            StorageMode.Vault -> stringResource(R.string.settings_algorithm_priority_summary, firstAlgorithm)
+                            StorageMode.Ask -> stringResource(R.string.settings_algorithm_priority_summary_ask, firstAlgorithm)
+                            StorageMode.SecureElement -> stringResource(R.string.settings_algorithm_priority_summary_secure_element)
                         },
                         enabled = storageMode != StorageMode.SecureElement, onClick = onAlgorithms)
                 }
 
-                Section("About", wood, seed = 33.1f) {
-                    Item(wood, R.drawable.ic_info, "Credits",
-                        "Open source libraries and data PasskeyChest uses", enabled = true, onClick = onCredits)
+                Section(stringResource(R.string.settings_section_about), wood, seed = 33.1f) {
+                    Item(wood, R.drawable.ic_info, stringResource(R.string.settings_credits),
+                        stringResource(R.string.settings_credits_summary), enabled = true, onClick = onCredits)
                 }
                 Spacer(Modifier.height(16.dp))
             }

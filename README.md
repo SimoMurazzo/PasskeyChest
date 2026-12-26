@@ -50,6 +50,7 @@ a chip marks one kept in the secure element.
 - **Minimal network use**: only the checks above and, if you turn it on, site icons. No accounts,
   analytics or sync.
 - Wooden chest look, or Material colours from your wallpaper.
+- In English and Italian, following the phone's language or the app's own language setting.
 
 More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md),
 [backups](docs/BACKUPS.md), [dependencies](docs/DEPENDENCIES.md), [building and releasing](docs/BUILDING.md).

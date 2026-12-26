@@ -17,8 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import app.passkeychest.R
 
 /** First-launch notice about the app's origin and lack of professional review. Shown until accepted. */
 object Disclaimer {
@@ -34,12 +36,9 @@ object Disclaimer {
 }
 
 private val PARAGRAPHS = listOf(
-    "PasskeyChest is an independent project. It was written with the help of AI coding tools, " +
-        "and it has not been reviewed or audited by professional security engineers or cryptographers.",
-    "It may contain mistakes that make your passkeys less secure than they appear, or that cause " +
-        "them to be lost. Use it with that in mind.",
-    "To stay safe, keep another way to sign in to your important accounts, and avoid using it for critical " +
-        "services until a thorough validation is performed.",
+    R.string.settings_disclaimer_paragraph_1,
+    R.string.settings_disclaimer_paragraph_2,
+    R.string.settings_disclaimer_paragraph_3,
 )
 
 /** With [wood] (the default look): chest interior, carved title, text on the wood, wooden button. */
@@ -53,7 +52,7 @@ fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Before you start",
+                stringResource(R.string.settings_disclaimer_title),
                 style = wood?.style(MaterialTheme.typography.headlineSmall)
                     ?: MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onBackground),
                 modifier = Modifier.padding(horizontal = 16.dp).woodTextRelief(wood),
@@ -61,15 +60,16 @@ fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
             // Not clickable, so not on a plank: straight on the background like the other help texts.
             PARAGRAPHS.forEach {
                 Text(
-                    it,
+                    stringResource(it),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(horizontal = 16.dp).woodTextRelief(wood),
                 )
             }
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                if (wood != null) WoodButton("I understand", wood, onAccept)
-                else Button(onClick = onAccept, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { Text("I understand") }
+                val accept = stringResource(R.string.settings_disclaimer_accept)
+                if (wood != null) WoodButton(accept, wood, onAccept)
+                else Button(onClick = onAccept, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { Text(accept) }
             }
         }
     }

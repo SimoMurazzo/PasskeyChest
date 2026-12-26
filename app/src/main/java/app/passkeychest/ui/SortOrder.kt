@@ -1,10 +1,14 @@
 package app.passkeychest.ui
 
 import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
+import app.passkeychest.R
 import app.passkeychest.vault.PasskeyEntry
 
 /**
@@ -12,10 +16,21 @@ import app.passkeychest.vault.PasskeyEntry
  * recently used first); choosing the key that is already selected reverses it. Kept in the UI
  * preferences, so it survives restarts.
  */
-internal enum class SortKey(val pref: String, val label: String, val naturalLabel: String, val reversedLabel: String) {
-    Name("name", "Name", "A to Z", "Z to A"),
-    Created("created", "Date created", "Newest first", "Oldest first"),
-    LastUsed("used", "Last used", "Most recent first", "Least recent first"),
+internal enum class SortKey(
+    val pref: String,
+    @StringRes val labelRes: Int,
+    @StringRes val naturalLabelRes: Int,
+    @StringRes val reversedLabelRes: Int,
+) {
+    Name("name", R.string.settings_sort_name, R.string.settings_sort_name_natural, R.string.settings_sort_name_reversed),
+    Created("created", R.string.settings_sort_created, R.string.settings_sort_created_natural, R.string.settings_sort_created_reversed),
+    LastUsed("used", R.string.settings_sort_last_used, R.string.settings_sort_last_used_natural, R.string.settings_sort_last_used_reversed),
+    ;
+
+    /** The label in the current locale. */
+    val label: String @Composable get() = stringResource(labelRes)
+    val naturalLabel: String @Composable get() = stringResource(naturalLabelRes)
+    val reversedLabel: String @Composable get() = stringResource(reversedLabelRes)
 }
 
 internal object SortOrder {

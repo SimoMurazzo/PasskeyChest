@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_locale_tag">it</string>
+
+    <string name="main_auth_failed">Autenticazione non riuscita: %1$s</string>
+    <string name="main_wrong_passphrase">Passphrase errata o file di backup danneggiato</string>
+    <string name="main_error">Errore: %1$s</string>
+    <string name="main_unlock_prompt">Sblocca PasskeyChest</string>
+
+    <string name="main_exporting">Esportazione…</string>
+    <string name="main_export_prompt_title">Esporta passkey</string>
+    <string name="main_export_prompt_subtitle">Crea un backup cifrato</string>
+    <string name="main_no_backup_passphrase">Nessuna passphrase di backup impostata</string>
+    <string name="main_backup_too_large">Il backup è troppo grande per essere importato</string>
+    <plurals name="main_exported">
+        <item quantity="one">%1$d passkey esportata</item>
+        <item quantity="other">%1$d passkey esportate</item>
+    </plurals>
+    <plurals name="main_exported_skipped">
+        <item quantity="one">, saltata %1$d conservata nel chip di sicurezza</item>
+        <item quantity="other">, saltate %1$d conservate nel chip di sicurezza</item>
+    </plurals>
+    <string name="main_cannot_read_file">Impossibile leggere il file</string>
+
+    <string name="main_hybrid_failed">Impossibile avviare l\'accesso sul computer: %1$s</string>
+    <string name="main_setting_failed">Impossibile modificare l\'impostazione: %1$s</string>
+
+    <string name="main_close_search">Chiudi ricerca</string>
+    <string name="main_search_passkeys">Cerca passkey</string>
+    <string name="main_settings">Impostazioni</string>
+    <string name="main_debug_warning">Build di debug senza StrongBox: le chiavi sono nel normale Keystore. Solo per i test, non salvare mai qui passkey reali.</string>
+    <string name="main_vault_error">Impossibile aprire la cassaforte (%1$s). Succede se il blocco schermo è stato rimosso, cosa che distrugge per sempre le chiavi hardware. Cancella la cassaforte e ripristina un backup.</string>
+    <string name="main_credential_provider">Provider di credenziali</string>
+    <string name="main_credential_provider_text">Scegli PasskeyChest come provider di passkey nelle impostazioni di sistema, così app e browser possono usarlo.</string>
+    <string name="main_open_settings">Apri impostazioni</string>
+    <string name="main_no_passkeys">Ancora nessuna passkey.\nCreane una su un sito, per esempio webauthn.io.</string>
+    <string name="main_no_match">Nessuna passkey corrisponde a \u201c%1$s\u201d.</string>
+
+    <string name="main_your_passphrase">La tua passphrase di backup</string>
+    <string name="main_new_passphrase">Nuova passphrase di backup</string>
+    <string name="main_write_down">Scrivi queste 10 parole e conservale al sicuro. Non verranno più mostrate.</string>
+    <string name="main_wrote_it_down">L\'ho scritta</string>
+    <string name="main_cancel">Annulla</string>
+    <string name="main_confirm_passphrase">Conferma passphrase</string>
+    <string name="main_type_words">Digita le 10 parole, separate da spazi.</string>
+    <string name="main_saving_passphrase">Salvataggio passphrase…</string>
+    <string name="main_change_passphrase_prompt">Cambia passphrase di backup</string>
+    <string name="main_passphrase_changed">Passphrase di backup cambiata. Le prossime esportazioni useranno quella nuova.</string>
+    <string name="main_confirm">Conferma</string>
+    <string name="main_show_again">Mostra di nuovo</string>
+    <string name="main_passphrase">Passphrase</string>
+
+    <string name="main_import_backup">Importa backup</string>
+    <string name="main_enter_passphrase">Inserisci la passphrase di 10 parole per questo backup.</string>
+    <string name="main_importing">Importazione…</string>
+    <string name="main_import_prompt_title">Importa passkey</string>
+    <plurals name="main_import_prompt_subtitle">
+        <item quantity="one">%1$d passkey nel backup</item>
+        <item quantity="other">%1$d passkey nel backup</item>
+    </plurals>
+    <plurals name="main_imported">
+        <item quantity="one">%1$d passkey importata</item>
+        <item quantity="other">%1$d passkey importate</item>
+    </plurals>
+    <plurals name="main_imported_skipped">
+        <item quantity="one">, saltata %1$d già presente</item>
+        <item quantity="other">, saltate %1$d già presenti</item>
+    </plurals>
+    <string name="main_import">Importa</string>
+
+    <string name="main_name">Nome</string>
+    <string name="main_account">Account</string>
+    <string name="main_algorithm">Algoritmo</string>
+    <string name="main_created">Creata</string>
+    <string name="main_last_used">Ultimo uso</string>
+    <string name="main_kept_in">Conservata in</string>
+    <string name="main_kept_in_hardware">Chip di sicurezza, non esportabile</string>
+    <string name="main_kept_in_vault">Cassaforte cifrata, esportabile</string>
+    <string name="main_prf_used">Usata per la crittografia</string>
+    <string name="main_prf_used_yes">Sì: il sito ne ha derivato chiavi (PRF)</string>
+    <string name="main_prf_used_no">Non finora</string>
+    <string name="main_saving">Salvataggio…</string>
+    <string name="main_save">Salva</string>
+    <string name="main_delete">Elimina</string>
+    <string name="main_delete_title">Eliminare la passkey?</string>
+    <string name="main_delete_text">La passkey per %1$s su %2$s verrà eliminata. Potresti perdere l\'accesso a quell\'account, a meno che non sia in un backup.</string>
+    <string name="main_delete_text_hardware">La passkey per %1$s su %2$s verrà eliminata. È conservata nel chip di sicurezza e non è in nessun backup, quindi l\'operazione è irreversibile e potresti perdere l\'accesso a quell\'account.</string>
+    <string name="main_delete_text_prf">Il sito l\'ha anche usata per la crittografia: i dati che ha cifrato con questa passkey potrebbero andare persi.</string>
+    <string name="main_deleting">Eliminazione…</string>
+    <string name="main_delete_prompt">Elimina passkey</string>
+    <string name="main_passkey_deleted">Passkey eliminata</string>
+
+    <string name="main_erase_title">Cancellare la cassaforte?</string>
+    <string name="main_erase_text">Tutte le passkey e la passphrase di backup salvata su questo dispositivo verranno eliminate per sempre.</string>
+    <string name="main_erasing">Cancellazione…</string>
+    <string name="main_vault_erased">Cassaforte cancellata</string>
+    <string name="main_erase">Cancella</string>
+    <string name="main_erase_vault">Cancella cassaforte</string>
+
+    <string name="main_locked">PasskeyChest è bloccato</string>
+    <string name="main_unlock">Sblocca</string>
+
+    <string name="main_last_used_ago">Usata %1$s</string>
+    <string name="main_created_ago">Creata %1$s</string>
+    <string name="main_just_now">adesso</string>
+    <plurals name="main_minutes_ago">
+        <item quantity="one">%1$d min fa</item>
+        <item quantity="other">%1$d min fa</item>
+    </plurals>
+    <plurals name="main_hours_ago">
+        <item quantity="one">%1$d h fa</item>
+        <item quantity="other">%1$d h fa</item>
+    </plurals>
+    <string name="main_yesterday">ieri</string>
+    <plurals name="main_days_ago">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <string name="main_on_date">il %1$s</string>
+    <string name="main_no_name">(senza nome)</string>
+
+    <string name="main_no_strongbox">Questo dispositivo non ha il chip di sicurezza StrongBox. PasskeyChest richiede StrongBox e non può funzionare qui.</string>
+    <string name="main_no_screen_lock">Imposta un PIN, una sequenza o una password di blocco schermo nelle impostazioni di sistema. Protegge le tue passkey.</string>
+    <string name="main_no_authenticator">Nessuna biometria o credenziale del dispositivo utilizzabile (codice %1$d).</string>
+
+    <string name="main_use_on_computer">Usa su un computer</string>
+    <string name="main_search">Cerca</string>
+    <string name="main_sort_passkeys">Ordina passkey</string>
+</resources>

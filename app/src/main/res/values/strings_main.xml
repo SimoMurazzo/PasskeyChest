@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language of dates and times; follows the UI language, not the phone's locale. -->
+    <string name="main_locale_tag">en</string>
+
+    <!-- Results of background actions -->
+    <string name="main_auth_failed">Authentication failed: %1$s</string>
+    <string name="main_wrong_passphrase">Wrong passphrase or damaged backup file</string>
+    <string name="main_error">Error: %1$s</string>
+    <string name="main_unlock_prompt">Unlock PasskeyChest</string>
+
+    <!-- Export -->
+    <string name="main_exporting">Exporting…</string>
+    <string name="main_export_prompt_title">Export passkeys</string>
+    <string name="main_export_prompt_subtitle">Create an encrypted backup</string>
+    <string name="main_no_backup_passphrase">No backup passphrase set</string>
+    <string name="main_backup_too_large">The backup is too large to import</string>
+    <plurals name="main_exported">
+        <item quantity="one">Exported %1$d passkey</item>
+        <item quantity="other">Exported %1$d passkeys</item>
+    </plurals>
+    <plurals name="main_exported_skipped">
+        <item quantity="one">, skipped %1$d kept in the secure element</item>
+        <item quantity="other">, skipped %1$d kept in the secure element</item>
+    </plurals>
+    <string name="main_cannot_read_file">Cannot read that file</string>
+
+    <string name="main_hybrid_failed">Couldn\'t start sign-in on the computer: %1$s</string>
+    <string name="main_setting_failed">Couldn\'t change setting: %1$s</string>
+
+    <!-- Home screen -->
+    <string name="main_close_search">Close search</string>
+    <string name="main_search_passkeys">Search passkeys</string>
+    <string name="main_settings">Settings</string>
+    <string name="main_debug_warning">Debug build without StrongBox: keys are in the ordinary Keystore. For testing only, never store real passkeys here.</string>
+    <string name="main_vault_error">The vault cannot be opened (%1$s). This happens if the screen lock was removed, which permanently destroys the hardware keys. Erase the vault and restore a backup.</string>
+    <string name="main_credential_provider">Credential provider</string>
+    <string name="main_credential_provider_text">Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.</string>
+    <string name="main_open_settings">Open settings</string>
+    <string name="main_no_passkeys">No passkeys yet.\nCreate one on a website, for example webauthn.io.</string>
+    <string name="main_no_match">No passkeys match \u201c%1$s\u201d.</string>
+
+    <!-- Passphrase dialogs -->
+    <string name="main_your_passphrase">Your backup passphrase</string>
+    <string name="main_new_passphrase">New backup passphrase</string>
+    <string name="main_write_down">Write these 10 words down and keep them safe. They will not be shown again.</string>
+    <string name="main_wrote_it_down">I wrote it down</string>
+    <string name="main_cancel">Cancel</string>
+    <string name="main_confirm_passphrase">Confirm passphrase</string>
+    <string name="main_type_words">Type the 10 words, separated by spaces.</string>
+    <string name="main_saving_passphrase">Saving passphrase…</string>
+    <string name="main_change_passphrase_prompt">Change backup passphrase</string>
+    <string name="main_passphrase_changed">Backup passphrase changed. Future exports use the new one.</string>
+    <string name="main_confirm">Confirm</string>
+    <string name="main_show_again">Show again</string>
+    <string name="main_passphrase">Passphrase</string>
+
+    <!-- Import -->
+    <string name="main_import_backup">Import backup</string>
+    <string name="main_enter_passphrase">Enter the 10-word passphrase for this backup.</string>
+    <string name="main_importing">Importing…</string>
+    <string name="main_import_prompt_title">Import passkeys</string>
+    <plurals name="main_import_prompt_subtitle">
+        <item quantity="one">%1$d passkey in backup</item>
+        <item quantity="other">%1$d passkeys in backup</item>
+    </plurals>
+    <plurals name="main_imported">
+        <item quantity="one">Imported %1$d passkey</item>
+        <item quantity="other">Imported %1$d passkeys</item>
+    </plurals>
+    <plurals name="main_imported_skipped">
+        <item quantity="one">, skipped %1$d already present</item>
+        <item quantity="other">, skipped %1$d already present</item>
+    </plurals>
+    <string name="main_import">Import</string>
+
+    <!-- Passkey details -->
+    <string name="main_name">Name</string>
+    <string name="main_account">Account</string>
+    <string name="main_algorithm">Algorithm</string>
+    <string name="main_created">Created</string>
+    <string name="main_last_used">Last used</string>
+    <string name="main_kept_in">Kept in</string>
+    <string name="main_kept_in_hardware">Secure element, can\'t be exported</string>
+    <string name="main_kept_in_vault">Encrypted vault, exportable</string>
+    <string name="main_prf_used">Used for encryption</string>
+    <string name="main_prf_used_yes">Yes: the site has derived keys from it (PRF)</string>
+    <string name="main_prf_used_no">Not so far</string>
+    <string name="main_saving">Saving…</string>
+    <string name="main_save">Save</string>
+    <string name="main_delete">Delete</string>
+    <string name="main_delete_title">Delete passkey?</string>
+    <string name="main_delete_text">The passkey for %1$s on %2$s will be deleted. You may lose access to that account unless it is in a backup.</string>
+    <string name="main_delete_text_hardware">The passkey for %1$s on %2$s will be deleted. It is kept in the secure element and is in no backup, so this can\'t be undone and you may lose access to that account.</string>
+    <!-- Appended after a space to the delete text when the site has used the passkey for encryption. -->
+    <string name="main_delete_text_prf">The site has also used it for encryption: data it encrypted with this passkey may be lost.</string>
+    <string name="main_deleting">Deleting…</string>
+    <string name="main_delete_prompt">Delete passkey</string>
+    <string name="main_passkey_deleted">Passkey deleted</string>
+
+    <!-- Erase -->
+    <string name="main_erase_title">Erase vault?</string>
+    <string name="main_erase_text">All passkeys and the saved backup passphrase on this device will be permanently deleted.</string>
+    <string name="main_erasing">Erasing…</string>
+    <string name="main_vault_erased">Vault erased</string>
+    <string name="main_erase">Erase</string>
+    <string name="main_erase_vault">Erase vault</string>
+
+    <!-- Lock screen -->
+    <string name="main_locked">PasskeyChest is locked</string>
+    <string name="main_unlock">Unlock</string>
+
+    <!-- Passkey rows: "Last used 5 min ago", "Created on 3 Mar 2026" -->
+    <string name="main_last_used_ago">Last used %1$s</string>
+    <string name="main_created_ago">Created %1$s</string>
+    <string name="main_just_now">just now</string>
+    <plurals name="main_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="main_hours_ago">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <string name="main_yesterday">yesterday</string>
+    <plurals name="main_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="main_on_date">on %1$s</string>
+    <string name="main_no_name">(no name)</string>
+
+    <!-- Requirements -->
+    <string name="main_no_strongbox">This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here.</string>
+    <string name="main_no_screen_lock">Set a screen lock PIN, pattern or password in system settings. It protects your passkeys.</string>
+    <string name="main_no_authenticator">No usable biometric or device credential is available (code %1$d).</string>
+
+    <string name="main_use_on_computer">Use on a computer</string>
+    <string name="main_search">Search</string>
+    <string name="main_sort_passkeys">Sort passkeys</string>
+</resources>

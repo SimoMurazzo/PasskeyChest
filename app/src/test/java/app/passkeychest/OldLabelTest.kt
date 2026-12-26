@@ -15,6 +15,14 @@ class OldLabelTest {
         assertEquals("(old)", oldLabel(""))
     }
 
+    /** The mark is written in the app's language; a name marked in another one isn't marked again. */
+    @Test fun marksInTheAppsLanguageAndOnlyOnce() {
+        assertEquals("alice (vecchia)", oldLabel("alice", "vecchia"))
+        assertEquals("alice (old)", oldLabel("alice (old)", "vecchia"))
+        assertEquals("alice (vecchia)", oldLabel("alice (vecchia)", "old"))
+        assertEquals(Vault.MAX_LABEL, oldLabel("x".repeat(Vault.MAX_LABEL), "vecchia").length)
+    }
+
     @Test fun staysWithinTheLabelLimit() {
         val marked = oldLabel("x".repeat(Vault.MAX_LABEL))
         assertEquals(Vault.MAX_LABEL, marked.length)

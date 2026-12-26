@@ -57,8 +57,10 @@ class ChestProviderService : CredentialProviderService() {
             // The passkey is encrypted under a key held in StrongBox; the passkey itself is not in
             // the secure element (it can be backed up), so don't claim it is "stored" there.
             .setDescription(
-                if (HardwareKeys.isInsecureDebugMode(this)) "Debug build: no secure element, for testing only"
-                else "Protected by this device's secure element",
+                getString(
+                    if (HardwareKeys.isInsecureDebugMode(this)) R.string.provider_entry_debug
+                    else R.string.provider_entry_secure_element,
+                ),
             )
             .setPublicKeyCredentialCount(count)
             .build()

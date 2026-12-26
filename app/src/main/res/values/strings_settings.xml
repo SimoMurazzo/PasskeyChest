@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared -->
+    <string name="settings_back">Back</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_export_backup">Export backup</string>
+    <string name="settings_export_backup_summary_encrypted">Encrypted with your backup passphrase</string>
+    <string name="settings_export_backup_summary_new">You\'ll get a new passphrase to write down first</string>
+    <string name="settings_import_backup">Import backup</string>
+    <string name="settings_import_backup_summary">Adds passkeys from a backup file</string>
+    <string name="settings_rotate_passphrase">Rotate backup passphrase</string>
+    <string name="settings_rotate_passphrase_summary">Future backups use a new passphrase</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_material_theme">Use Material theme</string>
+    <string name="settings_material_theme_summary">Colours from your wallpaper, instead of the wooden chest</string>
+    <string name="settings_fetch_icons">Fetch site icons</string>
+    <string name="settings_fetch_icons_summary">When you create a passkey, download the site\'s icon from the site itself</string>
+    <string name="settings_section_system">System</string>
+    <string name="settings_provider_settings">Passkey provider settings</string>
+    <string name="settings_provider_enabled">PasskeyChest is enabled</string>
+    <string name="settings_provider_disabled">PasskeyChest isn\'t enabled yet</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="settings_algorithm_priority">Algorithm priority</string>
+    <string name="settings_algorithm_priority_summary">New passkeys prefer %1$s</string>
+    <string name="settings_algorithm_priority_summary_ask">Vault passkeys prefer %1$s</string>
+    <string name="settings_algorithm_priority_summary_secure_element">Secure element passkeys always use P-256</string>
+    <string name="settings_passkey_storage">Passkey storage</string>
+    <!-- %1$s: the storage mode, with a lower-case first letter -->
+    <string name="settings_passkey_storage_summary">New passkeys: %1$s</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_credits">Credits</string>
+    <string name="settings_credits_summary">Open source libraries and data PasskeyChest uses</string>
+
+    <!-- Algorithm priority screen -->
+    <string name="settings_algorithms_intro">New passkeys use the highest algorithm in this list that the site accepts. Passkeys you already have keep their algorithm. This only applies when you choose Encrypted vault: secure element passkeys always use P-256.</string>
+    <string name="settings_algorithms_section_order">Order</string>
+    <string name="settings_algorithms_section_default">Default</string>
+    <string name="settings_algorithms_reset">Reset order</string>
+    <string name="settings_algorithms_reset_summary">Post-quantum first, then P-384, P-256, then Ed25519</string>
+    <string name="settings_algorithms_move_up">Move %1$s up</string>
+    <string name="settings_algorithms_move_down">Move %1$s down</string>
+    <string name="settings_algorithm_ml_dsa_87_summary">Post-quantum, strongest, largest signatures</string>
+    <string name="settings_algorithm_ml_dsa_65_summary">Post-quantum, balanced</string>
+    <string name="settings_algorithm_ml_dsa_44_summary">Post-quantum, smallest signatures</string>
+    <string name="settings_algorithm_es384_summary">More security margin than P-256, but fewer providers use it</string>
+    <string name="settings_algorithm_es256_summary">What most passkey providers use</string>
+    <string name="settings_algorithm_ed25519_summary">Modern elliptic curve, small and fast</string>
+
+    <!-- Passkey storage -->
+    <string name="settings_storage_vault">Encrypted vault</string>
+    <string name="settings_storage_vault_summary">Uses your algorithm priority. Included when you export a backup.</string>
+    <string name="settings_storage_secure_element">Secure element only</string>
+    <string name="settings_storage_secure_element_summary">P-256 keys that never leave this phone\'s secure element. Can\'t be exported.</string>
+    <string name="settings_storage_ask">Ask every time</string>
+    <string name="settings_storage_ask_summary">Choose when a passkey is created.</string>
+    <string name="settings_storage_intro">Where the private key of a new passkey is kept. Passkeys you already have stay where they are.</string>
+    <string name="settings_storage_section_new">New passkeys</string>
+    <string name="settings_storage_default">%1$s (default)</string>
+    <string name="settings_storage_selected">Selected</string>
+    <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so keep another way into those accounts. These passkeys use P-256, which a site must accept. When a site asks one for an encryption key (PRF), signing in takes a second confirmation: the secure element approves one operation at a time.</string>
+    <string name="settings_storage_choice_title">Where to keep this passkey?</string>
+    <string name="settings_storage_choice_for">For %1$s</string>
+    <string name="settings_storage_choice_vault_summary">%1$s. Included when you export a backup.</string>
+    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Never leaves this phone\'s secure element and can\'t be exported.</string>
+    <string name="settings_cancel">Cancel</string>
+
+    <!-- Sort order of the passkey list -->
+    <string name="settings_sort_name">Name</string>
+    <string name="settings_sort_name_natural">A to Z</string>
+    <string name="settings_sort_name_reversed">Z to A</string>
+    <string name="settings_sort_created">Date created</string>
+    <string name="settings_sort_created_natural">Newest first</string>
+    <string name="settings_sort_created_reversed">Oldest first</string>
+    <string name="settings_sort_last_used">Last used</string>
+    <string name="settings_sort_last_used_natural">Most recent first</string>
+    <string name="settings_sort_last_used_reversed">Least recent first</string>
+
+    <!-- Credits screen -->
+    <string name="settings_credits_intro">PasskeyChest depends on these open source projects, from the cryptography that protects your passkeys, to the format those are exchanged. Consider sponsoring their work to support future development. Tap one to read its license.</string>
+    <string name="settings_credits_section_libraries">Libraries</string>
+    <string name="settings_credits_section_data">Bundled data</string>
+    <string name="settings_credit_androidx_used_for">Compose UI, Credential Manager, CameraX, activities and lifecycles</string>
+    <string name="settings_credit_kotlin_used_for">The language runtime and background work</string>
+    <string name="settings_credit_nullability_used_for">Nullability annotations</string>
+    <string name="settings_credit_guava_used_for">The public suffix list for checking which site may use a passkey; utilities AndroidX and CameraX depend on</string>
+    <string name="settings_credit_dagger_used_for">Dependency injection inside CameraX</string>
+    <string name="settings_credit_inject_used_for">Annotations Dagger depends on</string>
+    <string name="settings_credit_errorprone_used_for">Annotations CameraX\'s libraries depend on</string>
+    <string name="settings_credit_checker_used_for">Annotations Guava depends on</string>
+    <string name="settings_credit_zxing_used_for">Reading the QR code for using passkeys on a computer</string>
+    <string name="settings_credit_bouncycastle_used_for">ML-DSA, Ed25519 and Argon2id</string>
+    <string name="settings_credit_cbor_used_for">Passkey keys and attestation objects in CBOR</string>
+    <string name="settings_credit_numbers_used_for">Helpers the CBOR library depends on</string>
+    <string name="settings_credit_eff_used_for">Backup passphrases</string>
+    <string name="settings_credit_privileged_name">Privileged browsers list</string>
+    <string name="settings_credit_privileged_used_for">Which browsers may vouch for a website</string>
+    <!-- Licence names are proper names: not translated. -->
+    <string name="settings_license_apache_2_0" translatable="false">Apache License 2.0</string>
+    <string name="settings_license_bouncy_castle" translatable="false">Bouncy Castle Licence (MIT)</string>
+    <string name="settings_license_mit" translatable="false">MIT License</string>
+    <string name="settings_license_unlicense" translatable="false">The Unlicense</string>
+    <string name="settings_license_cc0_1_0" translatable="false">CC0 1.0 Universal</string>
+    <string name="settings_license_cc_by_3_0_us" translatable="false">CC BY 3.0 US</string>
+    <string name="settings_license_public_data">Public data</string>
+    <string name="settings_license_cc_by_3_0_us_note">The EFF large wordlist by the Electronic Frontier Foundation (https://www.eff.org/dice) is licensed under the Creative Commons Attribution 3.0 United States license (https://creativecommons.org/licenses/by/3.0/us/). PasskeyChest bundles it unchanged.</string>
+    <string name="settings_license_public_data_note">A snapshot of Google\'s public list of browsers allowed to vouch for a website\'s origin (https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json), bundled unchanged.</string>
+
+    <!-- First-launch disclaimer -->
+    <string name="settings_disclaimer_title">Before you start</string>
+    <string name="settings_disclaimer_paragraph_1">PasskeyChest is an independent project. It was written with the help of AI coding tools, and it has not been reviewed or audited by professional security engineers or cryptographers.</string>
+    <string name="settings_disclaimer_paragraph_2">It may contain mistakes that make your passkeys less secure than they appear, or that cause them to be lost. Use it with that in mind.</string>
+    <string name="settings_disclaimer_paragraph_3">To stay safe, keep another way to sign in to your important accounts, and avoid using it for critical services until a thorough validation is performed.</string>
+    <string name="settings_disclaimer_accept">I understand</string>
+
+    <!-- QR scanner -->
+    <string name="settings_qr_title">Use on a computer</string>
+    <string name="settings_qr_intro">Use this phone to sign in to a website on your computer, or to create a passkey there. On the computer, choose to use a phone, and the website shows a QR code. Point the camera below at it. When your phone asks, choose PasskeyChest.</string>
+    <string name="settings_qr_camera_failed">The camera couldn\'t be started on this device.</string>
+    <string name="settings_qr_not_passkey">That isn\'t a passkey code. Scan the QR code shown by the website.</string>
+    <string name="settings_qr_fit">Fit the QR code inside the square</string>
+    <string name="settings_qr_permission">PasskeyChest needs the camera to read the code. It is used only on this screen; nothing is stored or sent.</string>
+    <string name="settings_qr_allow_camera">Allow camera</string>
+    <string name="settings_qr_open_app_settings">Open app settings</string>
+
+    <!-- Atom mark -->
+    <string name="settings_atom_post_quantum">Post-quantum passkey</string>
+    <string name="settings_chip_secure_element">Kept in the secure element</string>
+</resources>

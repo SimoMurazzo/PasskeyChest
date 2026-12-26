@@ -42,11 +42,19 @@ class Caller(
      * domain the site lists as a related origin. Null for the site itself and for native apps,
      * which the prompt names by package.
      */
-    fun requesterNotice(rpId: String): String? {
+    fun requesterNotice(context: Context, rpId: String): String? = requester(rpId)?.let {
+        if (it.relatedSite) context.getString(R.string.provider_requested_by_related, it.site, rpId)
+        else context.getString(R.string.provider_requested_by, it.site)
+    }
+
+    /** The website named by [requesterNotice], and whether [rpId] lists it as a related site. */
+    data class Requester(val site: String, val relatedSite: Boolean)
+
+    fun requester(rpId: String): Requester? {
         if (!isBrowser) return null
         val site = WebAuthn.hostAndPort(origin) ?: origin
-        if (!WebAuthn.rpIdMatchesWebOrigin(rpId, origin)) return "Requested by $site, which $rpId lists as a related site."
-        return if (site == rpId.lowercase()) null else "Requested by $site."
+        if (!WebAuthn.rpIdMatchesWebOrigin(rpId, origin)) return Requester(site, relatedSite = true)
+        return if (site == rpId.lowercase()) null else Requester(site, relatedSite = false)
     }
 }
 

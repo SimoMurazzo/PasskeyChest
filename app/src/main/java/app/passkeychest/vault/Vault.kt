@@ -2,6 +2,7 @@ package app.passkeychest.vault
 
 import android.content.Context
 import android.util.AtomicFile
+import app.passkeychest.R
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.crypto.PasskeyAlgorithm
@@ -92,6 +93,11 @@ class SecretSession internal constructor(private val dek: ByteArray) : AutoClose
  * Envelope encryption keeps StrongBox (slow, tiny buffers) operations down to one 32-byte unwrap.
  */
 class Vault private constructor(context: Context) {
+    private val appContext = context
+
+    /** "old" in the app's language now, for marking an older passkey of an account (see [oldLabel]). */
+    private fun oldWord() = appContext.getString(R.string.vault_old_word)
+
     private val file = AtomicFile(File(context.noBackupFilesDir, "vault.json"))
 
     private data class State(
@@ -141,7 +147,7 @@ class Vault private constructor(context: Context) {
     @Synchronized
     fun markOlderPasskeys(rpId: String, userId: ByteArray) {
         val s = load()
-        save(s.copy(passkeys = markOlder(s.passkeys, rpId, userId)))
+        save(s.copy(passkeys = markOlder(s.passkeys, rpId, userId, oldWord())))
     }
 
     /** Records a sign-in; [prf] when the site received PRF output with it. */
@@ -215,7 +221,7 @@ class Vault private constructor(context: Context) {
      * Stores a passkey and returns the stored entry. A passkey already here for the same site and
      * user account is never deleted: its private key and PRF key may still be needed (the site may
      * reject the new one, or hold data encrypted with the old PRF output). With [markExistingOld]
-     * it is kept under its name plus "(old)"; the user deletes it by hand when it is no longer needed.
+     * it is kept under its name plus "(old)" ("(vecchia)" in Italian); the user deletes it by hand when it is no longer needed.
      */
     @Synchronized
     fun add(
@@ -261,7 +267,7 @@ class Vault private constructor(context: Context) {
     private fun store(entry: PasskeyEntry, markExistingOld: Boolean): PasskeyEntry {
         val s = load()
         val kept = s.passkeys.filterNot { it.credentialId.contentEquals(entry.credentialId) }.map {
-            if (markExistingOld && it.rpId == entry.rpId && it.userId.contentEquals(entry.userId)) it.withLabel(oldLabel(it.label ?: it.accountName))
+            if (markExistingOld && it.rpId == entry.rpId && it.userId.contentEquals(entry.userId)) it.withLabel(oldLabel(it.label ?: it.accountName, oldWord()))
             else it
         }
         save(s.copy(passkeys = kept + entry).pruned())
@@ -392,21 +398,28 @@ class Vault private constructor(context: Context) {
     }
 }
 
-private const val OLD_SUFFIX = " (old)"
+/** The words "(old)" is written with in each of the app's languages; any of them counts as marked. */
+private val OLD_WORDS = listOf("old", "vecchia")
 
-/** [name] marked as an older passkey of its account: "(old)" appended once, within [Vault.MAX_LABEL]. */
-internal fun oldLabel(name: String): String =
-    if (name.endsWith(OLD_SUFFIX.trim())) name
-    else (name.take(Vault.MAX_LABEL - OLD_SUFFIX.length).trimEnd() + OLD_SUFFIX).trim()
+/**
+ * [name] marked as an older passkey of its account: "([word])" appended once, within
+ * [Vault.MAX_LABEL]. [word] is in the app's language when the passkey is marked; the name is saved
+ * that way, so one already ending in a mark of another language isn't marked again.
+ */
+internal fun oldLabel(name: String, word: String = OLD_WORDS[0]): String {
+    if (OLD_WORDS.any { name.endsWith("($it)") }) return name
+    val suffix = " ($word)"
+    return (name.take(Vault.MAX_LABEL - suffix.length).trimEnd() + suffix).trim()
+}
 
 /**
  * [passkeys] with every passkey of the account ([rpId], [userId]) marked "(old)", except the most
  * recently created one, which is left untouched. Nothing is removed.
  */
-internal fun markOlder(passkeys: List<PasskeyEntry>, rpId: String, userId: ByteArray): List<PasskeyEntry> {
+internal fun markOlder(passkeys: List<PasskeyEntry>, rpId: String, userId: ByteArray, word: String = OLD_WORDS[0]): List<PasskeyEntry> {
     fun PasskeyEntry.inAccount() = this.rpId == rpId && this.userId.contentEquals(userId)
     val newest = passkeys.filter { it.inAccount() }.maxByOrNull { it.createdAt } ?: return passkeys
-    return passkeys.map { if (it.inAccount() && it !== newest) it.withLabel(oldLabel(it.label ?: it.accountName)) else it }
+    return passkeys.map { if (it.inAccount() && it !== newest) it.withLabel(oldLabel(it.label ?: it.accountName, word)) else it }
 }
 
 fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null

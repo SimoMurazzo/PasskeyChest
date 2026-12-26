@@ -1,5 +1,7 @@
 package app.passkeychest.backup
 
+import androidx.annotation.StringRes
+import app.passkeychest.R
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.util.B64
@@ -24,6 +26,12 @@ class Diceware(wordlist: InputStream) {
 
     fun generate(count: Int = 10): String = (1..count).joinToString(" ") { words[random.nextInt(words.size)] }
 }
+
+/**
+ * A backup file this app can't read. [message] is the English text; [messageRes] is the same
+ * text as a string resource, for showing it in the user's language.
+ */
+class BackupFormatException(@StringRes val messageRes: Int, message: String) : IllegalArgumentException(message)
 
 /** Canonical form of a typed passphrase: lower-case words separated by single spaces. */
 fun normalizePassphrase(s: String): String = s.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
@@ -98,18 +106,24 @@ object BackupCodec {
     /** @throws javax.crypto.AEADBadTagException on a wrong passphrase or tampered file. */
     fun decrypt(file: ByteArray, passphrase: String): List<BackupPasskey> {
         val o = JSONObject(String(file, Charsets.UTF_8))
-        require(o.getString("format") == FORMAT && o.getInt("version") == 1) { "Not a PasskeyChest backup" }
+        if (o.getString("format") != FORMAT || o.getInt("version") != 1) {
+            throw BackupFormatException(R.string.provider_backup_not_passkeychest, "Not a PasskeyChest backup")
+        }
         val kdf = o.getJSONObject("kdf")
         val cipher = o.getJSONObject("cipher")
-        require(kdf.getString("name") == "argon2id" && cipher.getString("name") == "AES-256-GCM") { "Unsupported algorithms" }
+        if (kdf.getString("name") != "argon2id" || cipher.getString("name") != "AES-256-GCM") {
+            throw BackupFormatException(R.string.provider_backup_unsupported_algorithms, "Unsupported algorithms")
+        }
         val salt = B64.decode(kdf.getString("salt"))
         val m = kdf.getInt("memoryKiB")
         val t = kdf.getInt("iterations")
         val p = kdf.getInt("parallelism")
         val nonce = B64.decode(cipher.getString("nonce"))
         // Bounds keep a hostile file from exhausting memory/CPU or weakening the KDF.
-        require(salt.size in 16..64 && nonce.size == 12) { "Bad header" }
-        require(m in 19 * 1024..256 * 1024 && t in 1..16 && p in 1..8) { "KDF parameters out of range" }
+        if (salt.size !in 16..64 || nonce.size != 12) throw BackupFormatException(R.string.provider_backup_bad_header, "Bad header")
+        if (m !in 19 * 1024..256 * 1024 || t !in 1..16 || p !in 1..8) {
+            throw BackupFormatException(R.string.provider_backup_kdf_out_of_range, "KDF parameters out of range")
+        }
         val key = deriveKey(passphrase, salt, m, t, p)
         val plain = try {
             gcm(Cipher.DECRYPT_MODE, key, nonce, aad(salt, m, t, p, nonce), B64.decode(o.getString("ciphertext")))
@@ -174,7 +188,8 @@ object BackupCodec {
         userId = B64.decode(o.getString("userId")),
         userName = o.getString("userName"),
         userDisplayName = o.optString("userDisplayName").ifEmpty { null },
-        alg = requireNotNull(PasskeyAlgorithm.fromCose(o.getInt("alg"))) { "Unsupported algorithm" },
+        alg = PasskeyAlgorithm.fromCose(o.getInt("alg"))
+            ?: throw BackupFormatException(R.string.provider_backup_unsupported_algorithm, "Unsupported algorithm"),
         createdAt = o.optLong("createdAt", System.currentTimeMillis()),
         privateKey = B64.decode(o.getString("privateKey")),
         prfKey = B64.decode(o.getString("prfKey")),

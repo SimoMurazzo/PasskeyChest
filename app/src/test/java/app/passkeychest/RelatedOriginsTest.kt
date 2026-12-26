@@ -10,17 +10,17 @@ import org.junit.Test
 class RelatedOriginsTest {
     @Test fun promptNamesTheRequestingSiteWhenItIsNotTheSiteItself() {
         fun browser(origin: String) = app.passkeychest.provider.Caller(origin, "com.android.chrome", isBrowser = true)
-        assertEquals("Requested by example.org, which example.com lists as a related site.",
-            browser("https://example.org").requesterNotice("example.com"))
-        assertEquals("Requested by login.example.com.", browser("https://login.example.com").requesterNotice("example.com"))
-        assertEquals("Requested by example.com:8443.", browser("https://example.com:8443").requesterNotice("example.com"))
-        assertEquals("Requested by login.example.com:8443.",
-            browser("https://login.example.com:8443").requesterNotice("example.com"))
-        assertNull(browser("https://example.com").requesterNotice("example.com"))
-        assertNull(browser("https://example.com:443").requesterNotice("Example.com"))
-        assertNull(browser("http://localhost").requesterNotice("localhost"))
+        fun requester(site: String, related: Boolean) = app.passkeychest.provider.Caller.Requester(site, related)
+        assertEquals(requester("example.org", related = true), browser("https://example.org").requester("example.com"))
+        assertEquals(requester("login.example.com", related = false), browser("https://login.example.com").requester("example.com"))
+        assertEquals(requester("example.com:8443", related = false), browser("https://example.com:8443").requester("example.com"))
+        assertEquals(requester("login.example.com:8443", related = false),
+            browser("https://login.example.com:8443").requester("example.com"))
+        assertNull(browser("https://example.com").requester("example.com"))
+        assertNull(browser("https://example.com:443").requester("Example.com"))
+        assertNull(browser("http://localhost").requester("localhost"))
         val app = app.passkeychest.provider.Caller("android:apk-key-hash:abc", "com.example.app", isBrowser = false)
-        assertNull(app.requesterNotice("example.com"))
+        assertNull(app.requester("example.com"))
     }
 
     @Test fun parsesTheOriginsArray() {

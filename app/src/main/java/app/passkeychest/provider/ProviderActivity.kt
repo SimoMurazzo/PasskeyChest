@@ -29,6 +29,7 @@ import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentia
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
 import app.passkeychest.IdleExit
+import app.passkeychest.R
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.AuthFailedException
@@ -123,17 +124,16 @@ class ProviderActivity : ComponentActivity() {
             StoragePlan.Vault, StoragePlan.VaultBecauseNoP256 -> false
         }
         val notices = listOfNotNull(
-            caller.requesterNotice(rpId),
-            "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
-            "Kept in the secure element: it can't be exported.".takeIf { inSecureElement },
-            "$rpId doesn't accept P-256 keys, so this passkey is kept in the encrypted vault and can be exported."
-                .takeIf { plan == StoragePlan.VaultBecauseNoP256 },
+            caller.requesterNotice(this, rpId),
+            getString(R.string.provider_existing_marked_old).takeIf { hasExisting },
+            getString(R.string.provider_kept_in_secure_element).takeIf { inSecureElement },
+            getString(R.string.provider_no_p256, rpId).takeIf { plan == StoragePlan.VaultBecauseNoP256 },
         ).joinToString(" ").ifEmpty { null }
         // 16 random bytes, the length Google Password Manager and Bitwarden use.
         val credentialId = Aead.randomBytes(16)
         val clientData = WebAuthn.clientDataJson("webauthn.create", options.challenge, caller.origin,
             caller.packageName.takeUnless { caller.isBrowser })
-        val title = "Create passkey for $rpId"
+        val title = getString(R.string.provider_create_title, rpId)
         val subtitle = subtitleFor(options.userName, caller)
 
         val json = if (inSecureElement) {
@@ -218,7 +218,7 @@ class ProviderActivity : ComponentActivity() {
         val clientDataHash = runCatching { caller.clientDataHash(option.clientDataHash, clientData) }
             .getOrElse { throw GetFailure(GetPublicKeyCredentialDomException(SecurityError(), it.message)) }
 
-        val title = "Sign in to $rpId"
+        val title = getString(R.string.provider_sign_in_title, rpId)
         val subtitle = subtitleFor(entry.userName, caller)
         val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
         var prfGiven = false
@@ -232,14 +232,14 @@ class ProviderActivity : ComponentActivity() {
                         "The key of this passkey is no longer usable in the secure element"))
                 }
             }
-            authorize(signer, title, subtitle, caller.requesterNotice(rpId))
+            authorize(signer, title, subtitle, caller.requesterNotice(this, rpId))
             val signature = withContext(Dispatchers.Default) { signer.update(authData + clientDataHash); signer.sign() }
             val prf = options.prfFor(entry.idB64)?.let { secureElementPrf(credentialId, rpId, subtitle, it) }
             prfGiven = prf != null
             WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
         } else {
             val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-            authorize(auth.cipher, title, subtitle, caller.requesterNotice(rpId))
+            authorize(auth.cipher, title, subtitle, caller.requesterNotice(this, rpId))
             withContext(Dispatchers.Default) {
                 vault.unlock(auth).use { session ->
                     val secret = vault.secretOf(entry, session)
@@ -271,10 +271,11 @@ class ProviderActivity : ComponentActivity() {
         val outputs = ArrayList<ByteArray>()
         for ((i, salt) in salts.withIndex()) {
             val mac = withContext(Dispatchers.IO) { HardwareKeys.passkeyPrf(credentialId) }
-            val why = "$rpId asked this passkey for an encryption key. The secure element approves one operation " +
-                "at a time, so this needs its own confirmation after the sign-in." +
-                if (salts.size > 1) " Key ${i + 1} of ${salts.size}." else ""
-            authorize(mac, "Encryption key for $rpId", subtitle, why)
+            val why = listOfNotNull(
+                getString(R.string.provider_prf_explanation, rpId),
+                getString(R.string.provider_prf_key_of, i + 1, salts.size).takeIf { salts.size > 1 },
+            ).joinToString(" ")
+            authorize(mac, getString(R.string.provider_prf_title, rpId), subtitle, why)
             outputs += withContext(Dispatchers.Default) { mac.doFinal(salt) }
         }
         return PrfOutputs(outputs[0], outputs.getOrNull(1))
@@ -318,7 +319,7 @@ class ProviderActivity : ComponentActivity() {
         else "${caller.packageName} is not linked to $rpId (Digital Asset Links), or the check could not be completed"
 
     private fun subtitleFor(user: String, caller: Caller): String =
-        if (caller.isBrowser) user else "$user · requested by app ${caller.packageName}"
+        if (caller.isBrowser) user else getString(R.string.provider_subtitle_app, user, caller.packageName)
 
     private fun fail(e: Exception) {
         val result = Intent()

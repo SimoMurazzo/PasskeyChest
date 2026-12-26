@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Approval prompt (BiometricPrompt) shown when a site or app uses a passkey -->
+    <string name="provider_create_title">Create passkey for %1$s</string>
+    <string name="provider_sign_in_title">Sign in to %1$s</string>
+    <string name="provider_subtitle_app">%1$s · requested by app %2$s</string>
+    <string name="provider_requested_by">Requested by %1$s.</string>
+    <string name="provider_requested_by_related">Requested by %1$s, which %2$s lists as a related site.</string>
+    <!-- "(old)" is the suffix stored in the passkey's name, which is not translated -->
+    <string name="provider_existing_marked_old">This account already has a passkey here. It will be kept and marked \"(old)\".</string>
+    <string name="provider_kept_in_secure_element">Kept in the secure element: it can\'t be exported.</string>
+    <string name="provider_no_p256">%1$s doesn\'t accept P-256 keys, so this passkey is kept in the encrypted vault and can be exported.</string>
+    <string name="provider_prf_title">Encryption key for %1$s</string>
+    <string name="provider_prf_explanation">%1$s asked this passkey for an encryption key. The secure element approves one operation at a time, so this needs its own confirmation after the sign-in.</string>
+    <string name="provider_prf_key_of">Key %1$d of %2$d.</string>
+
+    <!-- Entry in the system passkey sheet when a passkey is created -->
+    <string name="provider_entry_secure_element">Protected by this device\'s secure element</string>
+    <string name="provider_entry_debug">Debug build: no secure element, for testing only</string>
+
+    <!-- Errors reading a backup file -->
+    <string name="provider_backup_not_passkeychest">Not a PasskeyChest backup</string>
+    <string name="provider_backup_unsupported_algorithms">Unsupported algorithms</string>
+    <string name="provider_backup_bad_header">Bad header</string>
+    <string name="provider_backup_kdf_out_of_range">KDF parameters out of range</string>
+    <string name="provider_backup_unsupported_algorithm">Unsupported algorithm</string>
+
+    <!-- Written into the name of an older passkey of an account, as "name (old)". -->
+    <string name="vault_old_word">old</string>
+</resources>
