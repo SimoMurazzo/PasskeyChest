@@ -3,6 +3,7 @@ package app.passkeychest.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -106,7 +107,8 @@ private fun DrawScope.atomBalls(): List<Pair<Offset, Float>> {
 fun SilverAtom(size: Dp = 40.dp) {
     val k = size.value / 40f
     val d = with(LocalDensity.current) { 1.dp.toPx() } * k
-    Box(Modifier.size(size).semantics { contentDescription = "Post-quantum passkey" }) {
+    // Raised 0.75 dp (at 40 dp) so the nucleus sits on the centre line: the shadows below it made it look low.
+    Box(Modifier.size(size).offset(y = -0.75.dp * k).semantics { contentDescription = "Post-quantum passkey" }) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {
             translationX = d; translationY = d * 3.5f
             renderEffect = BlurEffect(d * 2f, d * 2f, TileMode.Decal)
