@@ -17,8 +17,8 @@ import java.nio.ByteBuffer
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Size of the carving: the mouldings are 23.5 units wide, so 21 dp, plus 4 dp for what overhangs them. */
-private const val UNIT_DP = 0.9f
+/** Size of the carving: the mouldings are 23.5 units wide, so 19 dp, plus 3.5 dp for what overhangs them. */
+private const val UNIT_DP = 0.8f
 
 /** Width of the baroque frame in dp, from the outer edge of the element to the picture. */
 internal const val BAROQUE_BAND = 28f * UNIT_DP
@@ -42,15 +42,16 @@ internal fun Modifier.baroqueFrame(): Modifier {
     return this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
-            // Whole numbers of scrolls and pearls between the ornaments, stretched a little to fit.
+            // Whole numbers of scrolls and pearls between the ornaments. Scrolls, pearls and rope are
+            // spaced about a third wider than the carving was drawn, so the pattern reads calmer.
             val unit = density * UNIT_DP
             val half = floatArrayOf(size.width / unit / 2f, size.height / unit / 2f)
             // An odd number of waves: the vine then meets the middle ornament with a leaf turned outwards.
             val waves = FloatArray(2) {
-                val fit = (half[it] - 76f) / 26f
+                val fit = (half[it] - 76f) / 35f
                 if (fit < 0.6f) 0f else 2f * floor(fit / 2f) + 1f
             }
-            val pearls = FloatArray(2) { half[it] / (half[it] / 4.7f).roundToInt().coerceAtLeast(1) }
+            val pearls = FloatArray(2) { half[it] / (half[it] / 6.3f).roundToInt().coerceAtLeast(1) }
             val shader = RuntimeShader(BAROQUE_AGSL).apply {
                 setInputBuffer("relief", relief)
                 setFloatUniform("size", size.width, size.height)
@@ -76,7 +77,7 @@ float dome(float q) { return sqrt(max(0.0, 1.0 - q * q)); }
 // The straight mouldings at distance d from the outer edge, m from the middle of the side.
 float moulding(float d, float m, float pitch) {
     if (d < 4.5 || d > 28.0) return 0.0;
-    if (d < 8.0) return 2.0 + dome((d - 6.25) / 1.75) * 2.0 * (0.72 + 0.28 * sqrt(abs(sin(m * 0.75 + (d - 6.0) * 0.7)))); // rope
+    if (d < 8.0) return 2.0 + dome((d - 6.25) / 1.75) * 2.0 * (0.72 + 0.28 * sqrt(abs(sin(m * 0.55 + (d - 6.0) * 0.7)))); // rope
     if (d < 21.0) return 1.6 + 1.8 * dome((d - 14.3) / 7.0);   // frieze ground
     if (d < 25.6) {                                            // pearls in a hollow
         float a = (fract(m / pitch) - 0.5) * pitch;
