@@ -13,7 +13,8 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | Phishing website | Browser-vouched origin plus RP ID check (below). |
 | Malicious app asking for another site's passkey | Digital Asset Links check (below). |
 | Network attacker | Connections are HTTPS only: the `assetlinks.json` and `.well-known/webauthn` fetches (no redirects; a tampered or failed fetch means refusal, never access) and, if enabled, site icons (below). |
-| Lost phone | Encrypted backup with a high-entropy passphrase. |
+| Lost phone | Encrypted backup with a high-entropy passphrase (not for passkeys kept in the secure element). |
+| Code running in the app's process, or root | A passkey kept in the secure element can't be copied, only used with a fresh biometric/PIN. Other passkeys: see [Key exposure during use](#key-exposure-during-use). |
 
 ## Caller and origin verification
 
@@ -104,7 +105,7 @@ that a passkey provider is checking it.
 
 ## Key exposure during use
 
-Passkey private keys are **not** hardware-bound. StrongBox protects the keys that encrypt
+By default, passkey private keys are **not** hardware-bound. StrongBox protects the keys that encrypt
 them, so that backups are possible. During a sign-in, an export or an import, the decrypted key
 material lives briefly in the app's memory and is wiped after use (best effort on the JVM). An
 import decrypts the backup before it asks for your fingerprint or PIN, so the keys in that backup
@@ -129,6 +130,36 @@ Consequence: an attacker with code execution **inside the app's process** at tha
 with root, could copy keys. A fully hardware-bound passkey could not be copied, only used while
 the attacker is present. This is the inherent price of backups, and the same model as other
 syncing or exportable passkey managers.
+
+## Passkeys kept in the secure element
+
+Optional (Settings → Advanced → Passkey storage): for every new passkey, or asked at each
+registration. The private key is generated inside StrongBox, can't be exported, and is never
+readable by the app or by Android. It only signs, and each signature needs its own biometric or
+PIN authentication. The same holds for the passkey's PRF key. Nothing of either key is in the
+app's memory during a sign-in, so the previous section doesn't apply to these passkeys.
+
+What that costs:
+
+- **No backup.** Export skips them and says how many. Losing or resetting the phone, removing the
+  app or its data, or removing the screen lock destroys them for good. Keep another way into
+  those accounts.
+- **P-256 only.** A site must accept ES256. Where it doesn't, the passkey is kept in the vault
+  instead, and the approval prompt says so. ES256 is not post-quantum.
+- **PRF takes a second confirmation.** The passkey's PRF key is a second key in the secure
+  element (HMAC-SHA-256), equally non-exportable, so PRF outputs are computed there and the key
+  is never in the app's memory. The secure element authorizes one operation for each
+  authentication, and a sign-in that asks for PRF output needs two: the signature, then the
+  output. The app therefore prompts again, and that prompt says why. A request with two PRF
+  inputs takes a prompt for each. One authentication could cover both operations only with a
+  key that stays usable for some seconds after any authentication, including unlocking the
+  phone, without a prompt; these keys don't allow that. At creation PRF is reported as enabled
+  but no output is given, which keeps creating a passkey to one prompt; sites then ask at
+  sign-in. Data a site encrypted with these outputs is lost with the passkey, as it is in no backup.
+- **Honest flags, which stand out.** They report BE=0 and BS=0 (not backup-eligible, not backed
+  up), unlike the app's other passkeys, so a site can tell the two kinds apart.
+- **Metadata is unchanged.** The site, account name and dates are in the vault like any other
+  passkey's.
 
 ## Metadata visibility
 
@@ -187,7 +218,7 @@ Remaining risks:
 
 ## Deliberate trade-offs
 
-- **BS (backed up) is claimed but not guaranteed.** New passkeys report BE=1, BS=1 like synced
+- **BS (backed up) is claimed but not guaranteed.** New passkeys in the vault report BE=1, BS=1 like synced
   providers, so responses don't stand out. Nothing is synced; a passkey is backed up only if the
   user exported after creating it. A site that relies on BS to decide whether to suggest a
   second sign-in method may stop doing so.
@@ -209,8 +240,9 @@ Remaining risks:
 
 ## Operational risks
 
-- **Removing the screen lock** permanently invalidates both StrongBox keys, and every passkey on
-  the device is lost. The app offers to erase the vault, and recovery is from a backup.
+- **Removing the screen lock** permanently invalidates every StrongBox key, and every passkey on
+  the device is lost. The app offers to erase the vault, and recovery is from a backup, except
+  for passkeys kept in the secure element, which are in none.
 - **Backup security** rests on the passphrase (~129 bits) and Argon2id. Where the backup file is
   stored is the user's choice. Anyone who has both the file and the passphrase has every passkey
   in it.

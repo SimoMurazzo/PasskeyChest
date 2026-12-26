@@ -6,13 +6,15 @@ import app.passkeychest.vault.SecretSession
 import app.passkeychest.vault.Vault
 
 /**
- * Decrypts every passkey for export. Requires an authorized [session]. The caller wipes the keys
- * of the returned list; if a passkey can't be decrypted, the ones decrypted so far are wiped here.
+ * Decrypts every passkey for export, except those kept in the secure element, whose keys can't
+ * leave it. Requires an authorized [session]. The caller wipes the keys of the returned list; if
+ * a passkey can't be decrypted, the ones decrypted so far are wiped here.
  */
 fun Vault.exportAll(session: SecretSession): List<BackupPasskey> {
     val out = ArrayList<BackupPasskey>()
     try {
         for (e in passkeys()) {
+            if (e.hardware) continue
             val s = secretOf(e, session)
             out += BackupPasskey(e.credentialId, e.rpId, e.rpName, e.userId, e.userName, e.userDisplayName, e.alg, e.createdAt, s.privateKey, s.prfKey, e.label, e.backupEligible)
         }

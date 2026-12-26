@@ -64,6 +64,9 @@ StrongBox AES-256-GCM "meta" key   unlocked-device-required, no per-use auth
 StrongBox AES-256-GCM "auth" key   unlocked-device-required, biometric/PIN per operation (timeout 0)
   └─ wraps secretDek (software AES-256)
        └─ seals each passkey's private key + PRF key (AAD = credential ID) and the backup passphrase
+StrongBox ECDSA P-256 key, one per secure-element passkey
+                                   unlocked-device-required, biometric/PIN per signature (timeout 0)
+  └─ is the passkey's private key: it signs inside StrongBox and is never exported
 ```
 
 Why it is shaped this way:
@@ -74,9 +77,22 @@ Why it is shaped this way:
 - **Why envelope keys (DEKs):** StrongBox is a separate secure element. It is slow and handles
   small buffers. Wrapping a 32-byte data key keeps each operation to a single StrongBox call,
   however large the vault grows (ML-DSA keys are kilobytes).
-- **Why passkey keys are not generated inside StrongBox:** keys that never leave the chip can
-  never be backed up, and portable backups are a goal. Keys are therefore generated in
+- **Why passkey keys are not generated inside StrongBox by default:** keys that never leave the
+  chip can never be backed up, and portable backups are a goal. Keys are therefore generated in
   software and sealed immediately. The trade-off is in [SECURITY.md](SECURITY.md#key-exposure-during-use).
+- **Secure-element passkeys:** the user can instead have a passkey's keys generated in StrongBox
+  (`HardwareKeys.generatePasskey`), for all new passkeys or by choice at each registration
+  (`StorageMode`, Settings → Advanced → Passkey storage). The vault then holds only that passkey's
+  metadata, marked `hardware`. `ProviderActivity` passes a `Signature` on the key to
+  `BiometricPrompt` and the chip signs; the vault's secret key is not unwrapped. At registration
+  the approval is bound to a first signature with the new key, which is discarded; a cancelled or
+  failed registration deletes the key. StrongBox signs only with P-256 here, so the site must
+  accept ES256; where it doesn't, the passkey goes to the vault and the prompt says so. These
+  passkeys report BE=0 and BS=0, are skipped by export, and their keys are deleted with the
+  passkey. Their PRF key is an HMAC-SHA-256 key in StrongBox with the same per-use
+  authentication: when a sign-in asks for PRF output, `ProviderActivity` shows one more prompt
+  for each output, bound to that `Mac` operation, and the chip computes it over the PRF salt.
+  The reasons are in [SECURITY.md](SECURITY.md#passkeys-kept-in-the-secure-element).
 - **Why timeout 0 + CryptoObject:** the Keystore authorizes exactly the cipher passed to
   `BiometricPrompt`, so no "authenticated for N seconds" window exists that another code path could
   reuse.
@@ -119,7 +135,7 @@ builds authenticator data and responses, and returns the JSON the browser or app
 - **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
   `HMAC-SHA-256(prfKey, SHA-256("WebAuthn PRF" || 0x00 || input))`, the WebAuthn PRF salt
   derivation on top of CTAP2 `hmac-secret`-style evaluation. Both `eval` and `evalByCredential`
-  are supported, at creation and at sign-in.
+  are supported, at creation and at sign-in (secure-element passkeys: at sign-in only).
 - **Response properties:**
 
   | Property | Value | Why |
@@ -165,7 +181,9 @@ builds authenticator data and responses, and returns the JSON the browser or app
 Jetpack Compose with Material 3, using a fixed brown palette (a chest) instead of dynamic colour.
 It has two screens: a list of passkeys (with a details dialog for renaming and deleting) and a
 settings page behind the cog for backups, the site-icons setting and the system provider settings. `ProviderActivity` is translucent,
-and the only thing the user sees from it is the system biometric prompt.
+and the user sees only the system biometric prompt from it, preceded in "ask every time" mode by a
+Material dialog asking where to keep the new passkey (Material in both looks, because it appears
+over the browser or app that asked).
 
 Site icons (`SiteIcons.kt`, opt-in) are fetched on a process-wide background coroutine right
 after `ProviderActivity` stores a new passkey, so registration never waits for the network, and

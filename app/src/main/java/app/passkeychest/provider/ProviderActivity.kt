@@ -1,9 +1,14 @@
 package app.passkeychest.provider
 
 import android.content.Intent
+import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetCredentialResponse
@@ -28,12 +33,20 @@ import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.AuthFailedException
 import app.passkeychest.crypto.HardwareKeys
+import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.crypto.PasskeyKeys
+import app.passkeychest.crypto.StorageMode
+import app.passkeychest.crypto.StoragePlan
 import app.passkeychest.crypto.authorize
+import app.passkeychest.ui.OverOtherAppsTheme
+import app.passkeychest.ui.StorageChoiceDialog
 import app.passkeychest.util.B64
 import app.passkeychest.vault.PasskeySecret
 import app.passkeychest.vault.Vault
+import app.passkeychest.webauthn.PrfInputs
+import app.passkeychest.webauthn.PrfOutputs
 import app.passkeychest.webauthn.WebAuthn
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +54,8 @@ import kotlinx.coroutines.withContext
 /**
  * Invisible activity the Credential Manager launches when the user picks this app. It verifies
  * the caller, asks for biometric/PIN (bound to the StrongBox key), performs the WebAuthn
- * operation and hands the JSON result back to the system.
+ * operation and hands the JSON result back to the system. Its only visible content is the
+ * question where to keep a new passkey, when the user chose to be asked.
  */
 class ProviderActivity : ComponentActivity() {
 
@@ -100,38 +114,72 @@ class ProviderActivity : ComponentActivity() {
         // before the user approves; the existing one is kept (see Vault.add).
         val hasExisting = stored.any { it.rpId == rpId && it.userId.contentEquals(options.userId) }
 
-        val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(
-            auth.cipher, "Create passkey for $rpId", subtitleFor(options.userName, caller),
-            description = listOfNotNull(
-                caller.requesterNotice(rpId),
-                "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
-            ).joinToString(" ").ifEmpty { null },
-        )
+        // Where the private key goes: the vault (any algorithm, exportable) or the secure element
+        // itself (P-256, never exportable). The user's setting decides, or the user does now.
+        val plan = StoragePlan.of(StorageMode.load(this), options.algorithms)
+        val inSecureElement = when (plan) {
+            StoragePlan.SecureElement -> true
+            StoragePlan.Ask -> askStorage(rpId, alg)
+            StoragePlan.Vault, StoragePlan.VaultBecauseNoP256 -> false
+        }
+        val notices = listOfNotNull(
+            caller.requesterNotice(rpId),
+            "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
+            "Kept in the secure element: it can't be exported.".takeIf { inSecureElement },
+            "$rpId doesn't accept P-256 keys, so this passkey is kept in the encrypted vault and can be exported."
+                .takeIf { plan == StoragePlan.VaultBecauseNoP256 },
+        ).joinToString(" ").ifEmpty { null }
+        // 16 random bytes, the length Google Password Manager and Bitwarden use.
+        val credentialId = Aead.randomBytes(16)
+        val clientData = WebAuthn.clientDataJson("webauthn.create", options.challenge, caller.origin,
+            caller.packageName.takeUnless { caller.isBrowser })
+        val title = "Create passkey for $rpId"
+        val subtitle = subtitleFor(options.userName, caller)
 
-        val json = withContext(Dispatchers.Default) {
-            vault.unlock(auth).use { session ->
-                val key = PasskeyKeys.generate(alg)
-                val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
-                try {
-                    // 16 random bytes, the length Google Password Manager and Bitwarden use.
-                    val credentialId = Aead.randomBytes(16)
-                    vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
-                        options.userName, options.userDisplayName, alg)
-                    // Optional (off by default): the site icon, fetched after the response is sent.
-                    SiteIcons.fetchInBackground(this@ProviderActivity, rpId)
-                    val clientData = WebAuthn.clientDataJson("webauthn.create", options.challenge, caller.origin,
-                        caller.packageName.takeUnless { caller.isBrowser })
-                    WebAuthn.registrationResponse(
-                        options, credentialId, clientData,
-                        WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
-                        key.spki, alg, secret.prfKey,
-                    )
-                } finally {
-                    secret.wipe()
+        val json = if (inSecureElement) {
+            val public = withContext(Dispatchers.IO) { PasskeyKeys.es256Public(HardwareKeys.generatePasskey(credentialId)) }
+            try {
+                // Approval is bound to the new key's first signature, which also proves the key
+                // answers to this authentication. The signature itself isn't sent (no attestation).
+                val signature = withContext(Dispatchers.IO) { HardwareKeys.passkeySignature(credentialId) }
+                authorize(signature, title, subtitle, notices)
+                withContext(Dispatchers.Default) { signature.update(clientData); signature.sign() }
+                withContext(Dispatchers.IO) {
+                    vault.addHardware(credentialId, rpId, options.rpName, options.userId, options.userName, options.userDisplayName)
+                }
+            } catch (e: Throwable) {
+                // Cancelled or failed: no passkey was created, so its key must not stay behind.
+                runCatching { HardwareKeys.deletePasskey(credentialId) }
+                throw e
+            }
+            WebAuthn.registrationResponse(
+                options, credentialId, clientData,
+                WebAuthn.registrationAuthData(rpId, credentialId, public.coseKey, backupEligible = false),
+                public.spki, PasskeyAlgorithm.ES256, prfKey = null,
+            )
+        } else {
+            val auth = withContext(Dispatchers.IO) { vault.authRequest() }
+            authorize(auth.cipher, title, subtitle, notices)
+            withContext(Dispatchers.Default) {
+                vault.unlock(auth).use { session ->
+                    val key = PasskeyKeys.generate(alg)
+                    val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
+                    try {
+                        vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
+                            options.userName, options.userDisplayName, alg)
+                        WebAuthn.registrationResponse(
+                            options, credentialId, clientData,
+                            WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
+                            key.spki, alg, secret.prfKey,
+                        )
+                    } finally {
+                        secret.wipe()
+                    }
                 }
             }
         }
+        // Optional (off by default): the site icon, fetched after the response is sent.
+        SiteIcons.fetchInBackground(this, rpId)
         val result = Intent()
         PendingIntentHandler.setCreateCredentialResponse(result, CreatePublicKeyCredentialResponse(json))
         setResult(RESULT_OK, result)
@@ -168,21 +216,36 @@ class ProviderActivity : ComponentActivity() {
         val clientDataHash = runCatching { caller.clientDataHash(option.clientDataHash, clientData) }
             .getOrElse { throw GetFailure(GetPublicKeyCredentialDomException(SecurityError(), it.message)) }
 
-        val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller), caller.requesterNotice(rpId))
-
-        val json = withContext(Dispatchers.Default) {
-            vault.unlock(auth).use { session ->
-                val secret = vault.secretOf(entry, session)
-                try {
-                    val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
-                    val signature = PasskeyKeys.sign(entry.alg, secret.privateKey, authData + clientDataHash)
-                    WebAuthn.assertionResponse(
-                        credentialId, clientData, authData, signature, entry.userId,
-                        options.prfFor(entry.idB64), secret.prfKey,
-                    )
-                } finally {
-                    secret.wipe()
+        val title = "Sign in to $rpId"
+        val subtitle = subtitleFor(entry.userName, caller)
+        val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
+        val json = if (entry.hardware) {
+            // The secure element signs: the private key never enters this process, and the vault
+            // isn't unlocked.
+            val signer = withContext(Dispatchers.IO) {
+                runCatching { HardwareKeys.passkeySignature(credentialId) }.getOrElse {
+                    Log.w(TAG, "Secure-element key unusable", it)
+                    throw GetFailure(GetPublicKeyCredentialDomException(NotAllowedError(),
+                        "The key of this passkey is no longer usable in the secure element"))
+                }
+            }
+            authorize(signer, title, subtitle, caller.requesterNotice(rpId))
+            val signature = withContext(Dispatchers.Default) { signer.update(authData + clientDataHash); signer.sign() }
+            val prf = options.prfFor(entry.idB64)?.let { secureElementPrf(credentialId, rpId, subtitle, it) }
+            WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
+        } else {
+            val auth = withContext(Dispatchers.IO) { vault.authRequest() }
+            authorize(auth.cipher, title, subtitle, caller.requesterNotice(rpId))
+            withContext(Dispatchers.Default) {
+                vault.unlock(auth).use { session ->
+                    val secret = vault.secretOf(entry, session)
+                    try {
+                        val signature = PasskeyKeys.sign(entry.alg, secret.privateKey, authData + clientDataHash)
+                        val prf = options.prfFor(entry.idB64)?.let { WebAuthn.prfOutputs(secret.prfKey, it) }
+                        WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
+                    } finally {
+                        secret.wipe()
+                    }
                 }
             }
         }
@@ -193,7 +256,57 @@ class ProviderActivity : ComponentActivity() {
         finish()
     }
 
+    /**
+     * The PRF outputs of a secure-element passkey, computed in the secure element. Its key takes
+     * one authentication for each operation, as the signing key does, so each output gets a
+     * prompt of its own after the one for the signature; the prompt says why.
+     */
+    private suspend fun secureElementPrf(credentialId: ByteArray, rpId: String, subtitle: String?, inputs: PrfInputs): PrfOutputs {
+        val salts = listOfNotNull(inputs.first, inputs.second).map(WebAuthn::prfSalt)
+        val outputs = ArrayList<ByteArray>()
+        for ((i, salt) in salts.withIndex()) {
+            val mac = withContext(Dispatchers.IO) { HardwareKeys.passkeyPrf(credentialId) }
+            val why = "$rpId asked this passkey for an encryption key. The secure element approves one operation " +
+                "at a time, so this needs its own confirmation after the sign-in." +
+                if (salts.size > 1) " Key ${i + 1} of ${salts.size}." else ""
+            authorize(mac, "Encryption key for $rpId", subtitle, why)
+            outputs += withContext(Dispatchers.Default) { mac.doFinal(salt) }
+        }
+        return PrfOutputs(outputs[0], outputs.getOrNull(1))
+    }
+
     // ---------------- Helpers ----------------
+
+    private class StorageQuestion(val rpId: String, val vaultAlgorithm: PasskeyAlgorithm, val answer: CompletableDeferred<Boolean>)
+
+    /** The question on screen in "ask every time" mode, if any. */
+    private var storageQuestion by mutableStateOf<StorageQuestion?>(null)
+
+    /**
+     * Asks where to keep the new passkey; true means the secure element. Cancelling cancels the
+     * request. The screen only gets content for this question, so other requests stay as light as before.
+     */
+    private suspend fun askStorage(rpId: String, vaultAlgorithm: PasskeyAlgorithm): Boolean {
+        val question = StorageQuestion(rpId, vaultAlgorithm, CompletableDeferred())
+        storageQuestion = question
+        setContent {
+            OverOtherAppsTheme {
+                storageQuestion?.let { q ->
+                    StorageChoiceDialog(
+                        rpId = q.rpId,
+                        vaultAlgorithm = q.vaultAlgorithm,
+                        onChoose = { q.answer.complete(it) },
+                        onCancel = { q.answer.completeExceptionally(AuthFailedException(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, "Cancelled")) },
+                    )
+                }
+            }
+        }
+        try {
+            return question.answer.await()
+        } finally {
+            storageQuestion = null
+        }
+    }
 
     private fun notAllowedMessage(caller: Caller, rpId: String) =
         if (caller.isBrowser) "RP ID does not match origin, and $rpId does not list it as a related origin"

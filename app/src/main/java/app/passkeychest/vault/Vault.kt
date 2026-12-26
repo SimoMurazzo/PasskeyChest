@@ -13,7 +13,10 @@ import org.json.JSONObject
 import java.io.File
 import javax.crypto.Cipher
 
-/** Non-secret passkey metadata plus the private material sealed under the secret data key. */
+/**
+ * Non-secret passkey metadata plus the private material sealed under the secret data key. A
+ * [hardware] passkey has no sealed material: its private key is in the secure element.
+ */
 class PasskeyEntry(
     val credentialId: ByteArray,
     val rpId: String,
@@ -32,10 +35,16 @@ class PasskeyEntry(
      * change): true for passkeys created since manual export existed, false for older ones.
      */
     val backupEligible: Boolean = false,
+    /**
+     * The private key is a non-exportable key in the secure element (see
+     * [HardwareKeys.generatePasskey]) instead of sealed material in the vault. Such a passkey is
+     * P-256, has its PRF key there too, is never backup-eligible and is left out of exports.
+     */
+    val hardware: Boolean = false,
 ) {
     val idB64: String get() = B64.encode(credentialId)
-    fun withLastUsed(t: Long) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible)
-    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible)
+    fun withLastUsed(t: Long) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware)
+    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware)
 
     /** The account as the relying party named it. */
     val accountName: String get() = userDisplayName?.takeIf { it.isNotBlank() } ?: userName
@@ -106,10 +115,14 @@ class Vault private constructor(context: Context) {
     @Synchronized
     fun hasBackupPassword(): Boolean = load().backupPassword != null
 
+    /** Deletes a passkey; for one kept in the secure element, its key there as well. */
     @Synchronized
     fun delete(credentialId: ByteArray) {
         val s = load()
+        val entry = s.passkeys.firstOrNull { it.credentialId.contentEquals(credentialId) }
         save(s.copy(passkeys = s.passkeys.filterNot { it.credentialId.contentEquals(credentialId) }).pruned())
+        // After the vault no longer lists it: a key without an entry is harmless, an entry without its key is not.
+        if (entry?.hardware == true) HardwareKeys.deletePasskey(credentialId)
     }
 
     @Synchronized
@@ -183,6 +196,7 @@ class Vault private constructor(context: Context) {
     }
 
     fun secretOf(entry: PasskeyEntry, session: SecretSession): PasskeySecret {
+        check(!entry.hardware) { "The key of this passkey is in the secure element" }
         val encoded = session.open(entry.sealedSecret, entry.credentialId)
         try {
             return PasskeySecret.decode(encoded)
@@ -210,14 +224,37 @@ class Vault private constructor(context: Context) {
     ): PasskeyEntry {
         val encoded = secret.encode()
         val sealed = try { session.seal(encoded, credentialId) } finally { encoded.fill(0) }
-        val entry = PasskeyEntry(
-            credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
-            sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
-            backupEligible,
+        return store(
+            PasskeyEntry(
+                credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
+                sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
+                backupEligible,
+            ),
+            markExistingOld,
         )
+    }
+
+    /**
+     * Stores a passkey whose P-256 private key was generated in the secure element for
+     * [credentialId] (see [HardwareKeys.generatePasskey]). Only metadata is written, so no
+     * [SecretSession] is needed. Existing passkeys of the account are kept, as in [add].
+     */
+    @Synchronized
+    fun addHardware(
+        credentialId: ByteArray, rpId: String, rpName: String?, userId: ByteArray,
+        userName: String, userDisplayName: String?,
+    ): PasskeyEntry = store(
+        PasskeyEntry(
+            credentialId, rpId, rpName, userId, userName, userDisplayName, PasskeyAlgorithm.ES256,
+            System.currentTimeMillis(), null, ByteArray(0), backupEligible = false, hardware = true,
+        ),
+        markExistingOld = true,
+    )
+
+    private fun store(entry: PasskeyEntry, markExistingOld: Boolean): PasskeyEntry {
         val s = load()
-        val kept = s.passkeys.filterNot { it.credentialId.contentEquals(credentialId) }.map {
-            if (markExistingOld && it.rpId == rpId && it.userId.contentEquals(userId)) it.withLabel(oldLabel(it.label ?: it.accountName))
+        val kept = s.passkeys.filterNot { it.credentialId.contentEquals(entry.credentialId) }.map {
+            if (markExistingOld && it.rpId == entry.rpId && it.userId.contentEquals(entry.userId)) it.withLabel(oldLabel(it.label ?: it.accountName))
             else it
         }
         save(s.copy(passkeys = kept + entry).pruned())
@@ -242,7 +279,7 @@ class Vault private constructor(context: Context) {
         }
     }
 
-    /** Deletes all passkeys, the backup password and both StrongBox keys. */
+    /** Deletes all passkeys, the backup password and every StrongBox key. */
     @Synchronized
     fun wipeEverything() {
         file.delete()
@@ -317,6 +354,7 @@ class Vault private constructor(context: Context) {
         .put("secret", B64.encode(e.sealedSecret))
         .put("label", e.label)
         .put("backupEligible", e.backupEligible)
+        .apply { if (e.hardware) put("hardware", true) }
 
     private fun entryFromJson(o: JSONObject) = PasskeyEntry(
         credentialId = B64.decode(o.getString("credentialId")),
@@ -331,6 +369,7 @@ class Vault private constructor(context: Context) {
         sealedSecret = B64.decode(o.getString("secret")),
         label = o.optStringOrNull("label"),
         backupEligible = o.optBoolean("backupEligible", false),
+        hardware = o.optBoolean("hardware", false),
     )
 
     companion object {

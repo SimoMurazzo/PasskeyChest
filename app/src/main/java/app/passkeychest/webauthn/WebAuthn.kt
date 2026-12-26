@@ -17,6 +17,9 @@ import javax.crypto.spec.SecretKeySpec
 /** Inputs of the WebAuthn PRF extension for one credential. */
 class PrfInputs(val first: ByteArray, val second: ByteArray?)
 
+/** The PRF outputs for [PrfInputs], 32 bytes each. */
+class PrfOutputs(val first: ByteArray, val second: ByteArray?)
+
 class CreateOptions(
     val rpId: String?,
     val rpName: String?,
@@ -199,21 +202,25 @@ object WebAuthn {
      * WebAuthn PRF evaluated the way CTAP2 hmac-secret does it:
      * HMAC-SHA-256(credentialPrfKey, SHA-256("WebAuthn PRF" || 0x00 || input)).
      */
-    fun prf(prfKey: ByteArray, input: ByteArray): ByteArray {
-        val salt = MessageDigest.getInstance("SHA-256").run {
-            update("WebAuthn PRF".toByteArray(Charsets.US_ASCII))
-            update(0)
-            digest(input)
-        }
-        return Mac.getInstance("HmacSHA256").run {
+    fun prf(prfKey: ByteArray, input: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").run {
             init(SecretKeySpec(prfKey, "HmacSHA256"))
-            doFinal(salt)
+            doFinal(prfSalt(input))
         }
+
+    /** What the passkey's PRF key is applied to for [input]; a secure-element key gets it as is. */
+    fun prfSalt(input: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run {
+        update("WebAuthn PRF".toByteArray(Charsets.US_ASCII))
+        update(0)
+        digest(input)
     }
 
-    private fun prfResults(prfKey: ByteArray, inputs: PrfInputs) = JSONObject()
-        .put("first", B64.encode(prf(prfKey, inputs.first)))
-        .apply { inputs.second?.let { put("second", B64.encode(prf(prfKey, it))) } }
+    fun prfOutputs(prfKey: ByteArray, inputs: PrfInputs) =
+        PrfOutputs(prf(prfKey, inputs.first), inputs.second?.let { prf(prfKey, it) })
+
+    private fun prfResults(outputs: PrfOutputs) = JSONObject()
+        .put("first", B64.encode(outputs.first))
+        .apply { outputs.second?.let { put("second", B64.encode(it)) } }
 
     // ---------------- Responses ----------------
 
@@ -224,13 +231,17 @@ object WebAuthn {
         authData: ByteArray,
         spki: ByteArray,
         alg: PasskeyAlgorithm,
-        prfKey: ByteArray,
+        /**
+         * Null for a passkey kept in the secure element: PRF is enabled, but outputs are only
+         * given at sign-in, where each takes its own authentication.
+         */
+        prfKey: ByteArray?,
     ): String {
         val ext = JSONObject()
         if (options.credPropsRequested) ext.put("credProps", JSONObject().put("rk", true))
         if (options.prfRequested) {
             ext.put("prf", JSONObject().put("enabled", true).apply {
-                options.prfEval?.let { put("results", prfResults(prfKey, it)) }
+                if (prfKey != null) options.prfEval?.let { put("results", prfResults(prfOutputs(prfKey, it))) }
             })
         }
         val id = B64.encode(credentialId)
@@ -256,11 +267,11 @@ object WebAuthn {
         authData: ByteArray,
         signature: ByteArray,
         userHandle: ByteArray,
-        prf: PrfInputs?,
-        prfKey: ByteArray,
+        /** The PRF outputs the site asked for, if any. */
+        prf: PrfOutputs?,
     ): String {
         val ext = JSONObject()
-        if (prf != null) ext.put("prf", JSONObject().put("results", prfResults(prfKey, prf)))
+        if (prf != null) ext.put("prf", JSONObject().put("results", prfResults(prf)))
         val id = B64.encode(credentialId)
         return JSONObject()
             .put("id", id)

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -110,27 +112,85 @@ private fun DrawScope.atomBalls(): List<Pair<Offset, Float>> {
  * wall, a light-to-dark body with a sheen, and glossy balls lit from the upper left.
  */
 @Composable
-fun SilverAtom(size: Dp = 40.dp) {
+fun SilverAtom(size: Dp = 40.dp) =
+    SilverRelief(size, "Post-quantum passkey", silhouette = { atomSilhouette(it) }) {
+        for ((c, r) in atomBalls()) glossyBall(c, r)
+    }
+
+/** A microchip in the same polished silver: marks a passkey whose key is kept in the secure element. */
+@Composable
+fun SilverChip(size: Dp = 40.dp) =
+    SilverRelief(size, CHIP_DESCRIPTION, silhouette = { chipSilhouette(it) }) {}
+
+/** The chip as a flat Material glyph, in the theme's primary colour. */
+@Composable
+fun MaterialChip(size: Dp = 24.dp) {
+    val ink = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(size).semantics { contentDescription = CHIP_DESCRIPTION }) { chipSilhouette(ink) }
+}
+
+private const val CHIP_DESCRIPTION = "Kept in the secure element"
+
+/**
+ * A microchip in one solid colour: a square package with a die in its middle and three pins on
+ * each side.
+ */
+private fun DrawScope.chipSilhouette(color: Color) {
+    val u = size.minDimension / 2f
+    val w = u * 0.11f
+    val body = u * 0.54f
+    for (side in 0 until 4) {
+        rotate(side * 90f) {
+            for (pin in -1..1) {
+                val x = center.x + pin * u * 0.32f
+                drawLine(color, Offset(x, center.y - body), Offset(x, center.y - u * 0.88f), strokeWidth = w, cap = StrokeCap.Round)
+            }
+        }
+    }
+    drawRoundRect(color, Offset(center.x - body, center.y - body), Size(body * 2, body * 2), CornerRadius(u * 0.13f), style = Stroke(w))
+    val die = u * 0.22f
+    drawRoundRect(color, Offset(center.x - die, center.y - die), Size(die * 2, die * 2), CornerRadius(u * 0.06f))
+}
+
+private fun DrawScope.glossyBall(c: Offset, r: Float) = drawCircle(
+    Brush.radialGradient(
+        listOf(SilverHighlight, SilverLight, SilverMid, SilverDark),
+        center = Offset(c.x - r * 0.35f, c.y - r * 0.4f), radius = r * 1.5f,
+    ),
+    r, c,
+)
+
+/**
+ * A [silhouette] in polished silver, raised like the brass pieces: a two-layer cast shadow, a
+ * side wall and a light-to-dark body with a sheen. [gloss] draws on top of the body.
+ */
+@Composable
+private fun SilverRelief(
+    size: Dp,
+    description: String,
+    silhouette: DrawScope.(color: Color) -> Unit,
+    gloss: DrawScope.() -> Unit,
+) {
     val k = size.value / 40f
     val d = with(LocalDensity.current) { 1.dp.toPx() } * k
     val depth = d * ICON_DEPTH_DP
-    // Raised 0.75 dp (at 40 dp) so the nucleus sits on the centre line: the shadows below it made it look low.
-    Box(Modifier.size(size).offset(y = -0.75.dp * k).semantics { contentDescription = "Post-quantum passkey" }) {
+    // Raised 0.75 dp (at 40 dp) so the mark's middle sits on the centre line: the shadows below it made it look low.
+    Box(Modifier.size(size).offset(y = -0.75.dp * k).semantics { contentDescription = description }) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {
-            // Right at the foot of the side wall, so the atom stands on the wood instead of floating.
+            // Right at the foot of the side wall, so the mark stands on the wood instead of floating.
             translationX = d * 0.4f; translationY = d * 1.3f + depth / 2
             renderEffect = BlurEffect(d * 1.4f, d * 1.4f, TileMode.Decal)
-        }) { atomSilhouette(Color.Black.copy(alpha = 0.5f)) }
+        }) { silhouette(Color.Black.copy(alpha = 0.5f)) }
         Canvas(Modifier.fillMaxSize().graphicsLayer {
             translationY = d * 0.4f + depth / 2
             renderEffect = BlurEffect(d * 0.5f, d * 0.5f, TileMode.Decal)
-        }) { atomSilhouette(Color.Black.copy(alpha = 0.8f)) }
+        }) { silhouette(Color.Black.copy(alpha = 0.8f)) }
         // The same thickness as the brass pieces, in a darker shade of the same metal.
         Canvas(Modifier.fillMaxSize()) {
-            extrude(depth) { t -> atomSilhouette(lerp(SilverWallTop, SilverWallFoot, t)) }
+            extrude(depth) { t -> silhouette(lerp(SilverWallTop, SilverWallFoot, t)) }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; translationY = -depth / 2 }) {
-            atomSilhouette(Color.White)
+            silhouette(Color.White)
             drawRect(
                 Brush.linearGradient(listOf(SilverHighlight, SilverLight, SilverMid, SilverDark), Offset.Zero, Offset(size.toPx(), size.toPx())),
                 blendMode = BlendMode.SrcIn,
@@ -143,15 +203,7 @@ fun SilverAtom(size: Dp = 40.dp) {
                 ),
                 blendMode = BlendMode.SrcAtop,
             )
-            for ((c, r) in atomBalls()) {
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(SilverHighlight, SilverLight, SilverMid, SilverDark),
-                        center = Offset(c.x - r * 0.35f, c.y - r * 0.4f), radius = r * 1.5f,
-                    ),
-                    r, c,
-                )
-            }
+            gloss()
         }
     }
 }

@@ -70,7 +70,8 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 Text(
                     "New passkeys use the highest algorithm in this list that the site accepts. " +
-                        "Passkeys you already have keep their algorithm.",
+                        "Passkeys you already have keep their algorithm. " +
+                        "This only applies when you choose Encrypted vault: secure element passkeys always use P-256.",
                     // One solid brass tone: the brass gradient spans the whole block, so on a
                     // paragraph it would turn the first line pale and the rest gold.
                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -90,7 +91,7 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                 }
                 Section("Default", wood, seed = 71.4f) {
                     Item(wood, R.drawable.ic_autorenew, "Reset order",
-                        "Post-quantum first, then ECDSA P-384, P-256, then Ed25519",
+                        "Post-quantum first, then P-384, P-256, then Ed25519",
                         enabled = order != AlgorithmOption.DEFAULT, onClick = { update(AlgorithmOption.DEFAULT) })
                 }
                 Spacer(Modifier.height(16.dp))

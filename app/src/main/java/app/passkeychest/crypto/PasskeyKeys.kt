@@ -10,6 +10,7 @@ import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory
 import org.bouncycastle.util.BigIntegers
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.PublicKey
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
@@ -48,6 +49,9 @@ enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa
  * @param spki X.509 SubjectPublicKeyInfo DER of the public key (for getPublicKey() in browsers).
  */
 class GeneratedKey(val privateKey: ByteArray, val coseKey: ByteArray, val spki: ByteArray)
+
+/** A public key as WebAuthn needs it: COSE_Key and X.509 SubjectPublicKeyInfo DER. */
+class PublicKeyParts(val coseKey: ByteArray, val spki: ByteArray)
 
 /** An ECDSA curve as COSE and the platform JCA name it. */
 private class EcCurve(val jcaName: String, val coseCrv: Int, val coordinateBytes: Int, val signature: String)
@@ -106,15 +110,23 @@ object PasskeyKeys {
         val kp = KeyPairGenerator.getInstance("EC").apply {
             initialize(ECGenParameterSpec(curve.jcaName), Aead.random)
         }.generateKeyPair()
-        val w = (kp.public as ECPublicKey).w
-        val cose = CBORObject.NewMap()
+        return GeneratedKey(kp.private.encoded, ecCoseKey(alg, curve, kp.public as ECPublicKey), kp.public.encoded)
+    }
+
+    private fun ecCoseKey(alg: PasskeyAlgorithm, curve: EcCurve, pub: ECPublicKey): ByteArray = Cbor.encode(
+        CBORObject.NewMap()
             .Add(COSE_KTY, COSE_KTY_EC2)
             .Add(COSE_ALG, alg.cose)
             .Add(-1, curve.coseCrv)
-            .Add(-2, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, w.affineX))
-            .Add(-3, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, w.affineY))
-        return GeneratedKey(kp.private.encoded, Cbor.encode(cose), kp.public.encoded)
-    }
+            .Add(-2, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, pub.w.affineX))
+            .Add(-3, BigIntegers.asUnsignedByteArray(curve.coordinateBytes, pub.w.affineY)),
+    )
+
+    /**
+     * The public half of a P-256 key whose private half stays in the secure element (see
+     * [HardwareKeys.generatePasskey]), encoded as for a generated ES256 key.
+     */
+    fun es256Public(pub: PublicKey): PublicKeyParts = PublicKeyParts(ecCoseKey(PasskeyAlgorithm.ES256, P256, pub as ECPublicKey), pub.encoded)
 
     /** Signs [data] (authenticatorData || clientDataHash) as WebAuthn expects for [alg]. */
     fun sign(alg: PasskeyAlgorithm, privateKey: ByteArray, data: ByteArray): ByteArray {

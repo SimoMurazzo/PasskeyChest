@@ -131,6 +131,7 @@ import app.passkeychest.backup.importAll
 import app.passkeychest.backup.normalizePassphrase
 import app.passkeychest.crypto.AuthFailedException
 import app.passkeychest.crypto.HardwareKeys
+import app.passkeychest.crypto.StorageMode
 import app.passkeychest.crypto.authorize
 import app.passkeychest.crypto.confirmUser
 import app.passkeychest.hybrid.Hybrid
@@ -364,7 +365,9 @@ private fun App(activity: MainActivity) {
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
             }
-            "Exported $count passkey(s)"
+            // Their keys can't leave the secure element, so they are in no backup.
+            val skipped = passkeys.count { it.hardware }
+            "Exported $count passkey(s)" + if (skipped > 0) ", skipped $skipped kept in the secure element" else ""
         }
     }
 
@@ -387,6 +390,7 @@ private fun App(activity: MainActivity) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
+    var showStorage by rememberSaveable { mutableStateOf(false) }
     var showScanner by rememberSaveable { mutableStateOf(false) }
     // The search box replaces the title while it is open; closing it clears the search.
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -411,6 +415,7 @@ private fun App(activity: MainActivity) {
         showScanner && ready && hybridAvailable -> Screen.Scanner
         showSettings && showCredits && ready -> Screen.Credits
         showSettings && showAlgorithms && ready -> Screen.Algorithms
+        showSettings && showStorage && ready -> Screen.Storage
         showSettings && ready -> Screen.Settings
         else -> Screen.Home
     }
@@ -457,6 +462,9 @@ private fun App(activity: MainActivity) {
     ) else if (shown == Screen.Algorithms) AlgorithmsScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showAlgorithms = false },
+    ) else if (shown == Screen.Storage) StorageScreen(
+        wood = if (woodTheme) wood else null,
+        onBack = { showStorage = false },
     ) else if (shown == Screen.Settings) SettingsScreen(
         snackbar = snackbar,
         busy = busy != null,
@@ -480,6 +488,8 @@ private fun App(activity: MainActivity) {
         onProviderSettings = activity::openProviderSettings,
         firstAlgorithm = remember(showAlgorithms) { AlgorithmPriority.load(context).first().label },
         onAlgorithms = { showAlgorithms = true },
+        storageMode = remember(showStorage) { StorageMode.load(context) },
+        onStorage = { showStorage = true },
         onCredits = { showCredits = true },
         wood = if (woodTheme) wood else null,
         onToggleMaterial = { AppTheme.setMaterial(context, !AppTheme.material) },
@@ -765,6 +775,7 @@ private fun App(activity: MainActivity) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             DetailLine("Account", listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
                             DetailLine("Algorithm", p.alg.label)
+                            DetailLine("Kept in", if (p.hardware) "Secure element, can't be exported" else "Encrypted vault, exportable")
                             DetailLine("Created", date.format(Date(p.createdAt)))
                             p.lastUsedAt?.let { DetailLine("Last used", date.format(Date(it))) }
                         }
@@ -792,7 +803,11 @@ private fun App(activity: MainActivity) {
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
             title = { Text("Delete passkey?") },
-            text = { Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. You may lose access to that account unless it is in a backup.") },
+            text = {
+                Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. " +
+                    if (d.entry.hardware) "It is kept in the secure element and is in no backup, so this can't be undone and you may lose access to that account."
+                    else "You may lose access to that account unless it is in a backup.")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = Dialog.None
@@ -968,9 +983,13 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(lastActivity(p), style = t.style(MaterialTheme.typography.bodySmall, secondary = true))
             }
+            // A passkey is one or the other: the secure element only holds P-256 keys.
             if (p.alg.postQuantum) {
                 Spacer(Modifier.width(12.dp))
                 SilverAtom(size = 40.dp)
+            } else if (p.hardware) {
+                Spacer(Modifier.width(12.dp))
+                SilverChip(size = 40.dp)
             }
         }
     }
@@ -983,7 +1002,11 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = { SiteAvatar(p, hue, icon) },
-        trailingContent = if (p.alg.postQuantum) ({ MaterialAtom(size = 40.dp) }) else null,
+        trailingContent = when {
+            p.alg.postQuantum -> ({ MaterialAtom(size = 40.dp) })
+            p.hardware -> ({ MaterialChip(size = 40.dp) })
+            else -> null
+        },
         supportingContent = {
             Column {
                 Text(p.rpId, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1158,7 +1181,7 @@ private fun Porthole(size: Dp = 64.dp) {
 
 
 /** The app's screens, by how deep they are; going deeper slides forward, shallower slides back. */
-private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Credits(2) }
+private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Storage(2), Credits(2) }
 
 /**
  * The slide between screens. Each screen paints its own opaque background, so no fading is

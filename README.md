@@ -27,7 +27,8 @@ used.
   </tr>
 </table>
 
-Screenshots use made-up accounts on `example.com` sites. The atom marks a post-quantum passkey.
+Screenshots use made-up accounts on `example.com` sites. The atom marks a post-quantum passkey;
+a chip marks one kept in the secure element.
 
 ## Features
 
@@ -35,6 +36,9 @@ Screenshots use made-up accounts on `example.com` sites. The atom marks a post-q
   **Google Play Services is not required** (only for using a passkey on another computer).
 - **StrongBox protection**: every use, export, import and deletion asks for a Class 3 biometric or
   the device PIN, bound to the key operation. The app locks whenever it leaves the screen.
+- **Secure-element passkeys** (optional): a passkey's private key can be created inside StrongBox
+  itself, where neither the app nor Android can read it. P-256 only, and such a passkey is in no
+  backup. Choose it for all new passkeys, or be asked each time.
 - **Post-quantum and modern algorithms**: ML-DSA-44/65/87, ECDSA P-384 and P-256, Ed25519, in an
   order you can change. Supports the **PRF** extension for apps that encrypt with passkeys.
 - **Phishing-resistant**: only privileged browsers may vouch for a website, the site must match the

@@ -76,6 +76,17 @@ fun ChestTheme(content: @Composable () -> Unit) {
 }
 
 /**
+ * Material You dynamic colours whatever look the app uses, for what is shown over other apps
+ * (the question where to keep a new passkey): a wooden plank looks out of place there.
+ */
+@Composable
+fun OverOtherAppsTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    MaterialTheme(colorScheme = softened(scheme), content = content)
+}
+
+/**
  * Material You's base surface is near-white (light) or near-black (dark). Use the tinted "surface
  * container low" tone instead: two steps from the list tiles and cards (surface container highest),
  * so they stand out clearly. Tonal buttons and inset panels (secondary container) are a shade

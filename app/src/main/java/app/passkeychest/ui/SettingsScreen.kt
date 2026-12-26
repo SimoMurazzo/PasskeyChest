@@ -37,6 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.passkeychest.R
+import app.passkeychest.crypto.StorageMode
 
 /** The settings page. Dialogs stay owned by [App]. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +57,9 @@ internal fun SettingsScreen(
     /** The algorithm new passkeys prefer, shown under the entry to the priority page. */
     firstAlgorithm: String,
     onAlgorithms: () -> Unit,
+    /** Where new passkeys are kept, shown under the entry to the storage page. */
+    storageMode: StorageMode,
+    onStorage: () -> Unit,
     onCredits: () -> Unit,
     /** Non-null when the wooden chest look is on. */
     wood: WoodPalette?,
@@ -117,8 +121,16 @@ internal fun SettingsScreen(
                 }
 
                 Section("Advanced", wood, seed = 5.7f) {
+                    Item(wood, R.drawable.ic_memory, "Passkey storage",
+                        "New passkeys: ${storageMode.label.replaceFirstChar { it.lowercase() }}", enabled = true, onClick = onStorage)
+                    // The secure element only holds P-256 keys, so the priority has nothing to choose there.
                     Item(wood, R.drawable.ic_swap_vert, "Algorithm priority",
-                        "New passkeys prefer $firstAlgorithm", enabled = true, onClick = onAlgorithms)
+                        when (storageMode) {
+                            StorageMode.Vault -> "New passkeys prefer $firstAlgorithm"
+                            StorageMode.Ask -> "Vault passkeys prefer $firstAlgorithm"
+                            StorageMode.SecureElement -> "Secure element passkeys always use P-256"
+                        },
+                        enabled = storageMode != StorageMode.SecureElement, onClick = onAlgorithms)
                 }
 
                 Section("About", wood, seed = 33.1f) {

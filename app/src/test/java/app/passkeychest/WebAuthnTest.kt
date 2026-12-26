@@ -219,7 +219,7 @@ class WebAuthnTest {
             "extensions":{"prf":{"eval":{"first":"AQ"},"evalByCredential":{"BwcH":{"first":"Ag","second":"Aw"}}}}}""")
         val prfKey = ByteArray(32) { 1 }
         val json = JSONObject(WebAuthn.assertionResponse(byteArrayOf(7, 7, 7), "{}".toByteArray(), ByteArray(37), ByteArray(8),
-            byteArrayOf(9), get.prfFor("BwcH"), prfKey))
+            byteArrayOf(9), WebAuthn.prfOutputs(prfKey, get.prfFor("BwcH")!!)))
         val results = json.getJSONObject("clientExtensionResults").getJSONObject("prf").getJSONObject("results")
         assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(2))), results.getString("first"))
         assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(3))), results.getString("second"))
