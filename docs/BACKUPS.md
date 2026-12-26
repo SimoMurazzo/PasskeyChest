@@ -37,5 +37,5 @@ The key is Argon2id of the normalized passphrase: lower-case words joined by sin
 The associated data is
 `passkeychest-backup|1|argon2id|<salt>|<m>|<t>|<p>|AES-256-GCM|<nonce>`.
 The plaintext is `{"passkeys":[{credentialId, rpId, rpName, userId, userName, userDisplayName,
-alg, createdAt, privateKey, prfKey}]}`. `privateKey` is PKCS#8 for ES256 and ES384, the 32-byte RFC 8032
+alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed?}]}`. `privateKey` is PKCS#8 for ES256 and ES384, the 32-byte RFC 8032
 private key for Ed25519, and the 32-byte seed for ML-DSA.

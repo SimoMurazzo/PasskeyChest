@@ -41,10 +41,15 @@ class PasskeyEntry(
      * P-256, has its PRF key there too, is never backup-eligible and is left out of exports.
      */
     val hardware: Boolean = false,
+    /**
+     * A site has received PRF output from this passkey, so it may hold data encrypted with a key
+     * derived from it. Only known from when PasskeyChest started recording it.
+     */
+    val prfUsed: Boolean = false,
 ) {
     val idB64: String get() = B64.encode(credentialId)
-    fun withLastUsed(t: Long) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware)
-    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware)
+    fun withLastUsed(t: Long, prf: Boolean = false) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware, prfUsed || prf)
+    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware, prfUsed)
 
     /** The account as the relying party named it. */
     val accountName: String get() = userDisplayName?.takeIf { it.isNotBlank() } ?: userName
@@ -139,11 +144,12 @@ class Vault private constructor(context: Context) {
         save(s.copy(passkeys = markOlder(s.passkeys, rpId, userId)))
     }
 
+    /** Records a sign-in; [prf] when the site received PRF output with it. */
     @Synchronized
-    fun markUsed(credentialId: ByteArray) {
+    fun markUsed(credentialId: ByteArray, prf: Boolean = false) {
         val s = load()
         val now = System.currentTimeMillis()
-        save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLastUsed(now) else it }))
+        save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLastUsed(now, prf) else it }))
     }
 
     // ---- Site icons (optional; metadata like the rest) ----
@@ -220,6 +226,7 @@ class Vault private constructor(context: Context) {
         createdAt: Long = System.currentTimeMillis(),
         label: String? = null,
         backupEligible: Boolean = true,
+        prfUsed: Boolean = false,
         markExistingOld: Boolean = true,
     ): PasskeyEntry {
         val encoded = secret.encode()
@@ -228,7 +235,7 @@ class Vault private constructor(context: Context) {
             PasskeyEntry(
                 credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
                 sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
-                backupEligible,
+                backupEligible, prfUsed = prfUsed,
             ),
             markExistingOld,
         )
@@ -355,6 +362,7 @@ class Vault private constructor(context: Context) {
         .put("label", e.label)
         .put("backupEligible", e.backupEligible)
         .apply { if (e.hardware) put("hardware", true) }
+        .apply { if (e.prfUsed) put("prfUsed", true) }
 
     private fun entryFromJson(o: JSONObject) = PasskeyEntry(
         credentialId = B64.decode(o.getString("credentialId")),
@@ -370,6 +378,7 @@ class Vault private constructor(context: Context) {
         label = o.optStringOrNull("label"),
         backupEligible = o.optBoolean("backupEligible", false),
         hardware = o.optBoolean("hardware", false),
+        prfUsed = o.optBoolean("prfUsed", false),
     )
 
     companion object {

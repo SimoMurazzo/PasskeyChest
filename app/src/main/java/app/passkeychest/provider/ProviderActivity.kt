@@ -165,8 +165,10 @@ class ProviderActivity : ComponentActivity() {
                     val key = PasskeyKeys.generate(alg)
                     val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
                     try {
+                        // PRF output given at creation counts as use, like at sign-in.
                         vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
-                            options.userName, options.userDisplayName, alg)
+                            options.userName, options.userDisplayName, alg,
+                            prfUsed = options.prfRequested && options.prfEval != null)
                         WebAuthn.registrationResponse(
                             options, credentialId, clientData,
                             WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
@@ -219,6 +221,7 @@ class ProviderActivity : ComponentActivity() {
         val title = "Sign in to $rpId"
         val subtitle = subtitleFor(entry.userName, caller)
         val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
+        var prfGiven = false
         val json = if (entry.hardware) {
             // The secure element signs: the private key never enters this process, and the vault
             // isn't unlocked.
@@ -232,6 +235,7 @@ class ProviderActivity : ComponentActivity() {
             authorize(signer, title, subtitle, caller.requesterNotice(rpId))
             val signature = withContext(Dispatchers.Default) { signer.update(authData + clientDataHash); signer.sign() }
             val prf = options.prfFor(entry.idB64)?.let { secureElementPrf(credentialId, rpId, subtitle, it) }
+            prfGiven = prf != null
             WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
         } else {
             val auth = withContext(Dispatchers.IO) { vault.authRequest() }
@@ -242,6 +246,7 @@ class ProviderActivity : ComponentActivity() {
                     try {
                         val signature = PasskeyKeys.sign(entry.alg, secret.privateKey, authData + clientDataHash)
                         val prf = options.prfFor(entry.idB64)?.let { WebAuthn.prfOutputs(secret.prfKey, it) }
+                        prfGiven = prf != null
                         WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
                     } finally {
                         secret.wipe()
@@ -249,7 +254,7 @@ class ProviderActivity : ComponentActivity() {
                 }
             }
         }
-        withContext(Dispatchers.IO) { vault.markUsed(credentialId) }
+        withContext(Dispatchers.IO) { vault.markUsed(credentialId, prf = prfGiven) }
         val result = Intent()
         PendingIntentHandler.setGetCredentialResponse(result, GetCredentialResponse(PublicKeyCredential(json)))
         setResult(RESULT_OK, result)

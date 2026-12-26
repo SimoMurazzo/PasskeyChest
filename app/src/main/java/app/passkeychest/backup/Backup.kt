@@ -42,6 +42,7 @@ class BackupPasskey(
     val prfKey: ByteArray,
     val label: String? = null,
     val backupEligible: Boolean = false,
+    val prfUsed: Boolean = false,
 )
 
 /**
@@ -54,7 +55,7 @@ class BackupPasskey(
  *   "ciphertext": b64url }
  * ```
  * The plaintext is JSON: { "passkeys": [ { credentialId, rpId, rpName, userId, userName,
- * userDisplayName, alg, createdAt, privateKey, prfKey, label?, backupEligible? } ] } where privateKey is PKCS#8 DER for
+ * userDisplayName, alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed? } ] } where privateKey is PKCS#8 DER for
  * ES256 (-7) and ES384 (-35), the 32-byte RFC 8032 private key for Ed25519 (-8/-19) and the 32-byte FIPS 204
  * seed for ML-DSA (-48/-49/-50). Binary values are base64url.
  */
@@ -164,6 +165,7 @@ object BackupCodec {
         .put("prfKey", B64.encode(p.prfKey))
         .put("label", p.label)
         .put("backupEligible", p.backupEligible)
+        .apply { if (p.prfUsed) put("prfUsed", true) }
 
     private fun fromJson(o: JSONObject) = BackupPasskey(
         credentialId = B64.decode(o.getString("credentialId")),
@@ -178,5 +180,6 @@ object BackupCodec {
         prfKey = B64.decode(o.getString("prfKey")),
         label = o.optString("label").ifEmpty { null },
         backupEligible = o.optBoolean("backupEligible", false),
+        prfUsed = o.optBoolean("prfUsed", false),
     )
 }

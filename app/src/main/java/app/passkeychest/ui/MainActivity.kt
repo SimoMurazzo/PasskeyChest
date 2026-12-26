@@ -776,6 +776,7 @@ private fun App(activity: MainActivity) {
                             DetailLine("Account", listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
                             DetailLine("Algorithm", p.alg.label)
                             DetailLine("Kept in", if (p.hardware) "Secure element, can't be exported" else "Encrypted vault, exportable")
+                            DetailLine("Used for encryption", if (p.prfUsed) "Yes: the site has derived keys from it (PRF)" else "Not so far")
                             DetailLine("Created", date.format(Date(p.createdAt)))
                             p.lastUsedAt?.let { DetailLine("Last used", date.format(Date(it))) }
                         }
@@ -805,8 +806,9 @@ private fun App(activity: MainActivity) {
             title = { Text("Delete passkey?") },
             text = {
                 Text("The passkey for ${d.entry.label ?: d.entry.accountName} on ${d.entry.rpId} will be deleted. " +
-                    if (d.entry.hardware) "It is kept in the secure element and is in no backup, so this can't be undone and you may lose access to that account."
-                    else "You may lose access to that account unless it is in a backup.")
+                    (if (d.entry.hardware) "It is kept in the secure element and is in no backup, so this can't be undone and you may lose access to that account."
+                    else "You may lose access to that account unless it is in a backup.") +
+                    if (d.entry.prfUsed) " The site has also used it for encryption: data it encrypted with this passkey may be lost." else "")
             },
             confirmButton = {
                 TextButton(onClick = {

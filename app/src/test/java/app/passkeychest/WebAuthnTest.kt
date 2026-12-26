@@ -241,6 +241,14 @@ class WebAuthnTest {
         assertThrowsBadTag { BackupCodec.decrypt(tampered, pw) }
     }
 
+    @Test fun backupKeepsWhetherAPasskeyWasUsedForEncryption() {
+        fun passkey(prfUsed: Boolean) = BackupPasskey(byteArrayOf(if (prfUsed) 1 else 2), "webauthn.io", null, byteArrayOf(3), "alice", null,
+            PasskeyAlgorithm.ES256, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 }, prfUsed = prfUsed)
+        val pw = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
+        val back = BackupCodec.decrypt(BackupCodec.encrypt(listOf(passkey(true), passkey(false)), pw), pw)
+        assertEquals(listOf(true, false), back.map { it.prfUsed })
+    }
+
     private fun assertThrowsBadTag(block: () -> Unit) {
         try { block(); throw AssertionError("expected AEADBadTagException") } catch (_: AEADBadTagException) {}
     }
