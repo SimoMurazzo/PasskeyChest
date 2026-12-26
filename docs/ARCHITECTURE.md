@@ -188,8 +188,8 @@ memory (see [SECURITY.md](SECURITY.md#key-exposure-during-use)). `MainActivity` 
 away on purpose), `ProviderActivity`, the bound `ChestProviderService`, backup operations and icon
 fetches each hold the process. It exits 2 s after the last hold is released, and 1.5 s after
 `ACTION_SCREEN_OFF` regardless of holds. Vault writes go through `AtomicFile`, so an exit can't
-leave a half-written vault. The passphrase dialog keeps the screen on, because its words don't
-survive the exit.
+leave a half-written vault. The new-passphrase dialog keeps the screen on for up to 5 minutes, because
+its words don't survive the exit; after that the phone's own screen timeout applies.
 
 ## Build and CI
 

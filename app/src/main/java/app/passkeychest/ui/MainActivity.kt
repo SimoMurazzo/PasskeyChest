@@ -79,7 +79,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,6 +138,7 @@ import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.SecretSession
 import app.passkeychest.vault.Vault
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -228,6 +228,9 @@ class MainActivity : ComponentActivity() {
             .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
 }
+
+/** How long the new backup passphrase keeps the screen on, after which the phone's own timeout applies. */
+private const val PASSPHRASE_SCREEN_ON_MS = 5 * 60_000L
 
 private sealed interface Dialog {
     data object None : Dialog
@@ -642,11 +645,16 @@ private fun App(activity: MainActivity) {
             title = { Text(if (d.forExport) "Your backup passphrase" else "New backup passphrase") },
             text = {
                 // The words are gone once the screen turns off (the process ends, see IdleExit), so
-                // don't let it time out while they are being written down.
+                // don't let it time out while they are being written down. Only for a while, so a
+                // phone left on this dialog still turns its screen off eventually.
                 val view = LocalView.current
-                DisposableEffect(view) {
+                LaunchedEffect(view) {
                     view.keepScreenOn = true
-                    onDispose { view.keepScreenOn = false }
+                    try {
+                        delay(PASSPHRASE_SCREEN_ON_MS)
+                    } finally {
+                        view.keepScreenOn = false
+                    }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Write these 10 words down and keep them safe. They will not be shown again.")
