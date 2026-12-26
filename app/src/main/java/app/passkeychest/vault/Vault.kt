@@ -182,8 +182,14 @@ class Vault private constructor(context: Context) {
         return SecretSession(request.cipher.doFinal(wrapped, HardwareKeys.GCM_IV_BYTES, wrapped.size - HardwareKeys.GCM_IV_BYTES))
     }
 
-    fun secretOf(entry: PasskeyEntry, session: SecretSession): PasskeySecret =
-        PasskeySecret.decode(session.open(entry.sealedSecret, entry.credentialId))
+    fun secretOf(entry: PasskeyEntry, session: SecretSession): PasskeySecret {
+        val encoded = session.open(entry.sealedSecret, entry.credentialId)
+        try {
+            return PasskeySecret.decode(encoded)
+        } finally {
+            encoded.fill(0) // the decoded secret has its own arrays, which the caller wipes
+        }
+    }
 
     /**
      * Stores a passkey and returns the stored entry. A passkey already here for the same site and
@@ -202,9 +208,11 @@ class Vault private constructor(context: Context) {
         backupEligible: Boolean = true,
         markExistingOld: Boolean = true,
     ): PasskeyEntry {
+        val encoded = secret.encode()
+        val sealed = try { session.seal(encoded, credentialId) } finally { encoded.fill(0) }
         val entry = PasskeyEntry(
             credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
-            session.seal(secret.encode(), credentialId), label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
+            sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
             backupEligible,
         )
         val s = load()
@@ -219,13 +227,20 @@ class Vault private constructor(context: Context) {
     @Synchronized
     fun setBackupPassword(session: SecretSession, password: String) {
         val s = load()
-        val sealed = session.seal(password.toByteArray(Charsets.UTF_8), AAD_BACKUP_PASSWORD)
+        val bytes = password.toByteArray(Charsets.UTF_8)
+        val sealed = try { session.seal(bytes, AAD_BACKUP_PASSWORD) } finally { bytes.fill(0) }
         save(s.copy(backupPassword = sealed))
     }
 
     @Synchronized
-    fun backupPassword(session: SecretSession): String? =
-        load().backupPassword?.let { String(session.open(it, AAD_BACKUP_PASSWORD), Charsets.UTF_8) }
+    fun backupPassword(session: SecretSession): String? {
+        val bytes = session.open(load().backupPassword ?: return null, AAD_BACKUP_PASSWORD)
+        try {
+            return String(bytes, Charsets.UTF_8)
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     /** Deletes all passkeys, the backup password and both StrongBox keys. */
     @Synchronized

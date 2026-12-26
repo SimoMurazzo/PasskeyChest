@@ -5,10 +5,22 @@ import app.passkeychest.vault.PasskeySecret
 import app.passkeychest.vault.SecretSession
 import app.passkeychest.vault.Vault
 
-/** Decrypts every passkey for export. Requires an authorized [session]. */
-fun Vault.exportAll(session: SecretSession): List<BackupPasskey> = passkeys().map { e ->
-    val s = secretOf(e, session)
-    BackupPasskey(e.credentialId, e.rpId, e.rpName, e.userId, e.userName, e.userDisplayName, e.alg, e.createdAt, s.privateKey, s.prfKey, e.label, e.backupEligible)
+/**
+ * Decrypts every passkey for export. Requires an authorized [session]. The caller wipes the keys
+ * of the returned list; if a passkey can't be decrypted, the ones decrypted so far are wiped here.
+ */
+fun Vault.exportAll(session: SecretSession): List<BackupPasskey> {
+    val out = ArrayList<BackupPasskey>()
+    try {
+        for (e in passkeys()) {
+            val s = secretOf(e, session)
+            out += BackupPasskey(e.credentialId, e.rpId, e.rpName, e.userId, e.userName, e.userDisplayName, e.alg, e.createdAt, s.privateKey, s.prfKey, e.label, e.backupEligible)
+        }
+        return out
+    } catch (t: Throwable) {
+        out.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
+        throw t
+    }
 }
 
 class ImportResult(val imported: Int, val skipped: Int)

@@ -142,7 +142,21 @@ class WebAuthnTest {
             val msg = "authData||hash".toByteArray()
             val sig = PasskeyKeys.sign(alg, key.privateKey, msg)
             assertTrue(MLDSASigner().run { init(false, pub); update(msg, 0, msg.size); verifySignature(sig) })
+            // The SPKI carries the same public key (generation destroys the private key object afterwards).
+            assertArrayEquals(pub.encoded, org.bouncycastle.asn1.x509.SubjectPublicKeyInfo.getInstance(key.spki).publicKeyData.bytes)
         }
+    }
+
+    /** The vault wipes the encoded form of a secret once it is decoded; the decoded keys must not share it. */
+    @Test fun decodedSecretSurvivesWipingItsEncoding() {
+        val secret = app.passkeychest.vault.PasskeySecret(ByteArray(48) { (it + 1).toByte() }, ByteArray(32) { (it + 101).toByte() })
+        val encoded = secret.encode()
+        val decoded = app.passkeychest.vault.PasskeySecret.decode(encoded)
+        encoded.fill(0)
+        assertArrayEquals(secret.privateKey, decoded.privateKey)
+        assertArrayEquals(secret.prfKey, decoded.prfKey)
+        decoded.wipe()
+        assertTrue(decoded.privateKey.all { it == 0.toByte() } && decoded.prfKey.all { it == 0.toByte() })
     }
 
     /**

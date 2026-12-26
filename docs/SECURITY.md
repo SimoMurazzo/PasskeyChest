@@ -106,7 +106,9 @@ that a passkey provider is checking it.
 
 Passkey private keys are **not** hardware-bound. StrongBox protects the keys that encrypt
 them, so that backups are possible. During a sign-in, an export or an import, the decrypted key
-material lives briefly in the app's memory and is wiped after use (best effort on the JVM).
+material lives briefly in the app's memory and is wiped after use (best effort on the JVM). An
+import decrypts the backup before it asks for your fingerprint or PIN, so the keys in that backup
+stay in memory for as long as the prompt is open.
 
 Consequence: an attacker with code execution **inside the app's process** at that moment, or
 with root, could copy keys. A fully hardware-bound passkey could not be copied, only used while

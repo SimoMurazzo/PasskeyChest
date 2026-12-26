@@ -75,12 +75,19 @@ object PasskeyKeys {
         val params = alg.mldsa ?: return generateEd25519(alg)
         return run {
             val seed = Aead.randomBytes(32)
-            val pub = MLDSAPrivateKeyParameters(params, seed).publicKeyParameters
-            val cose = CBORObject.NewMap()
-                .Add(COSE_KTY, COSE_KTY_AKP)
-                .Add(COSE_ALG, alg.cose)
-                .Add(-1, pub.encoded) // "pub"
-            GeneratedKey(seed, Cbor.encode(cose), SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(pub).encoded)
+            // A copy: destroy() below clears the array the key was given, and the seed is returned.
+            val expanded = MLDSAPrivateKeyParameters(params, seed.clone())
+            try {
+                // Encoded before the private key is destroyed, in case they share arrays.
+                val pub = expanded.publicKeyParameters
+                val cose = CBORObject.NewMap()
+                    .Add(COSE_KTY, COSE_KTY_AKP)
+                    .Add(COSE_ALG, alg.cose)
+                    .Add(-1, pub.encoded) // "pub"
+                GeneratedKey(seed, Cbor.encode(cose), SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(pub).encoded)
+            } finally {
+                expanded.destroy()
+            }
         }
     }
 
