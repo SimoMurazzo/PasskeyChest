@@ -8,14 +8,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RelatedOriginsTest {
-    @Test fun promptNamesTheRequestingSiteOnlyForRelatedOrigins() {
+    @Test fun promptNamesTheRequestingSiteWhenItIsNotTheSiteItself() {
         fun browser(origin: String) = app.passkeychest.provider.Caller(origin, "com.android.chrome", isBrowser = true)
         assertEquals("Requested by example.org, which example.com lists as a related site.",
-            browser("https://example.org").relatedOriginNotice("example.com"))
-        assertNull(browser("https://example.com").relatedOriginNotice("example.com"))
-        assertNull(browser("https://login.example.com").relatedOriginNotice("example.com"))
+            browser("https://example.org").requesterNotice("example.com"))
+        assertEquals("Requested by login.example.com.", browser("https://login.example.com").requesterNotice("example.com"))
+        assertEquals("Requested by example.com:8443.", browser("https://example.com:8443").requesterNotice("example.com"))
+        assertEquals("Requested by login.example.com:8443.",
+            browser("https://login.example.com:8443").requesterNotice("example.com"))
+        assertNull(browser("https://example.com").requesterNotice("example.com"))
+        assertNull(browser("https://example.com:443").requesterNotice("Example.com"))
+        assertNull(browser("http://localhost").requesterNotice("localhost"))
         val app = app.passkeychest.provider.Caller("android:apk-key-hash:abc", "com.example.app", isBrowser = false)
-        assertNull(app.relatedOriginNotice("example.com"))
+        assertNull(app.requesterNotice("example.com"))
     }
 
     @Test fun parsesTheOriginsArray() {

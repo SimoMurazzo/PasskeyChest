@@ -41,6 +41,10 @@ for browsers, a web origin.
 A fake site therefore gets nothing. This is the same phishing resistance passkeys have
 everywhere.
 
+**The prompt names the requester.** A subdomain may use its parent site's passkeys, so when the
+page asking isn't exactly the site the passkey belongs to (a subdomain, another port or a
+related origin), the approval prompt shows "Requested by" with that page's address.
+
 **Related origins:** a site that lists another domain in its file lets that domain use its
 passkeys, so the file is trusted as published, like `assetlinks.json` below. The fetch happens
 only for a site that has a matching passkey on this device (when listing) or that the user picked

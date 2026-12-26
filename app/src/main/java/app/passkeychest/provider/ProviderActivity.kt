@@ -97,7 +97,7 @@ class ProviderActivity : ComponentActivity() {
         authorize(
             auth.cipher, "Create passkey for $rpId", subtitleFor(options.userName, caller),
             description = listOfNotNull(
-                caller.relatedOriginNotice(rpId),
+                caller.requesterNotice(rpId),
                 "This account already has a passkey here. It will be kept and marked \"(old)\".".takeIf { hasExisting },
             ).joinToString(" ").ifEmpty { null },
         )
@@ -162,7 +162,7 @@ class ProviderActivity : ComponentActivity() {
             .getOrElse { throw GetFailure(GetPublicKeyCredentialDomException(SecurityError(), it.message)) }
 
         val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller), caller.relatedOriginNotice(rpId))
+        authorize(auth.cipher, "Sign in to $rpId", subtitleFor(entry.userName, caller), caller.requesterNotice(rpId))
 
         val json = withContext(Dispatchers.Default) {
             vault.unlock(auth).use { session ->

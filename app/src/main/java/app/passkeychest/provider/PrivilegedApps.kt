@@ -37,12 +37,16 @@ class Caller(
     }
 
     /**
-     * For the approval prompt: names the website that is asking when it isn't [rpId]'s own site
-     * (a related origin), so the user sees both. Null for a site's own pages and for native apps.
+     * For the approval prompt: names the website that is asking when it isn't exactly [rpId]'s
+     * own address, so the user sees both. That is a subdomain of the site, another port, or a
+     * domain the site lists as a related origin. Null for the site itself and for native apps,
+     * which the prompt names by package.
      */
-    fun relatedOriginNotice(rpId: String): String? {
-        if (!isBrowser || WebAuthn.rpIdMatchesWebOrigin(rpId, origin)) return null
-        return "Requested by ${WebAuthn.hostOf(origin) ?: origin}, which $rpId lists as a related site."
+    fun requesterNotice(rpId: String): String? {
+        if (!isBrowser) return null
+        val site = WebAuthn.hostAndPort(origin) ?: origin
+        if (!WebAuthn.rpIdMatchesWebOrigin(rpId, origin)) return "Requested by $site, which $rpId lists as a related site."
+        return if (site == rpId.lowercase()) null else "Requested by $site."
     }
 }
 

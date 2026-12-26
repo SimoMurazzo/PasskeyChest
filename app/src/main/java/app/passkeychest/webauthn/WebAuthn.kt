@@ -141,6 +141,14 @@ object WebAuthn {
 
     fun hostOf(origin: String): String? = runCatching { URI(origin).host?.lowercase() }.getOrNull()
 
+    /** The origin's host, with its port when that isn't the scheme's default. Null if it has no host. */
+    fun hostAndPort(origin: String): String? {
+        val uri = runCatching { URI(origin) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val default = when (uri.scheme) { "https" -> 443; "http" -> 80; else -> -1 }
+        return if (uri.port == -1 || uri.port == default) host else "$host:${uri.port}"
+    }
+
     fun apkKeyHashOrigin(signingCert: ByteArray): String =
         "android:apk-key-hash:" + B64.encode(sha256(signingCert))
 
