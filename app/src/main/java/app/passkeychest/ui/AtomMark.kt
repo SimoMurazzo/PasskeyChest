@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -27,6 +28,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** Orbit half-axes, relative to half the size: the electrons, which stick out past them, still fit inside. */
+private const val ORBIT_RX = 0.87f
+private const val ORBIT_RY = 0.33f
 
 /** The atom as a flat Material glyph, in the theme's primary colour. */
 @Composable
@@ -41,8 +46,8 @@ private fun LineAtom(ink: Color, halo: Color, size: Dp) {
             .semantics { contentDescription = "Post-quantum passkey" },
     ) {
         val u = this.size.minDimension / 2f
-        val rx = u * 0.95f
-        val ry = u * 0.36f
+        val rx = u * ORBIT_RX
+        val ry = u * ORBIT_RY
         val w = u * 0.07f
         for (angle in listOf(90f, 30f, -30f)) {
             rotate(angle) {
@@ -71,25 +76,26 @@ private val SilverHighlight = Color(0xFFFFFFFF)
 private val SilverLight = Color(0xFFE2E6EA)
 private val SilverMid = Color(0xFFA3AAB2)
 private val SilverDark = Color(0xFF6A7179)
-private val SilverEdge = Color(0xFF3A4046)
+private val SilverWallTop = Color(0xFF646C75)
+private val SilverWallFoot = Color(0xFF373D44)
 
-/** The atom's outline (orbits and balls) in one solid colour; [grow] widens it for an edge. */
-private fun DrawScope.atomSilhouette(color: Color, grow: Float = 0f) {
+/** The atom's outline (orbits and balls) in one solid colour. */
+private fun DrawScope.atomSilhouette(color: Color) {
     val u = size.minDimension / 2f
-    val rx = u * 0.95f
-    val ry = u * 0.36f
-    val w = u * 0.1f + grow
+    val rx = u * ORBIT_RX
+    val ry = u * ORBIT_RY
+    val w = u * 0.1f
     for (angle in listOf(90f, 30f, -30f)) {
         rotate(angle) { drawOval(color, Offset(center.x - rx, center.y - ry), Size(rx * 2, ry * 2), style = Stroke(w)) }
     }
-    for ((c, r) in atomBalls()) drawCircle(color, r + grow / 2, c)
+    for ((c, r) in atomBalls()) drawCircle(color, r, c)
 }
 
 /** Centre and radius of the three electrons and the nucleus, in unrotated canvas coordinates. */
 private fun DrawScope.atomBalls(): List<Pair<Offset, Float>> {
     val u = size.minDimension / 2f
-    val rx = u * 0.95f
-    val ry = u * 0.36f
+    val rx = u * ORBIT_RX
+    val ry = u * ORBIT_RY
     val electrons = listOf(90f to 0.35f, 30f to 2.2f, -30f to 5.5f).map { (deg, t) ->
         val x = rx * cos(t)
         val y = ry * sin(t)
@@ -100,25 +106,30 @@ private fun DrawScope.atomBalls(): List<Pair<Offset, Float>> {
 }
 
 /**
- * The atom in polished silver, raised like the brass frames: a two-layer cast shadow, a dark
- * edge, a light-to-dark body with a sheen, and glossy balls lit from the upper left.
+ * The atom in polished silver, raised like the brass pieces: a two-layer cast shadow, a side
+ * wall, a light-to-dark body with a sheen, and glossy balls lit from the upper left.
  */
 @Composable
 fun SilverAtom(size: Dp = 40.dp) {
     val k = size.value / 40f
     val d = with(LocalDensity.current) { 1.dp.toPx() } * k
+    val depth = d * ICON_DEPTH_DP
     // Raised 0.75 dp (at 40 dp) so the nucleus sits on the centre line: the shadows below it made it look low.
     Box(Modifier.size(size).offset(y = -0.75.dp * k).semantics { contentDescription = "Post-quantum passkey" }) {
         Canvas(Modifier.fillMaxSize().graphicsLayer {
-            translationX = d; translationY = d * 3.5f
-            renderEffect = BlurEffect(d * 2f, d * 2f, TileMode.Decal)
-        }) { atomSilhouette(Color.Black.copy(alpha = 0.45f)) }
+            // Right at the foot of the side wall, so the atom stands on the wood instead of floating.
+            translationX = d * 0.4f; translationY = d * 1.3f + depth / 2
+            renderEffect = BlurEffect(d * 1.4f, d * 1.4f, TileMode.Decal)
+        }) { atomSilhouette(Color.Black.copy(alpha = 0.5f)) }
         Canvas(Modifier.fillMaxSize().graphicsLayer {
-            translationY = d * 1.6f
-            renderEffect = BlurEffect(d * 0.6f, d * 0.6f, TileMode.Decal)
-        }) { atomSilhouette(Color.Black.copy(alpha = 0.6f)) }
-        Canvas(Modifier.fillMaxSize()) { atomSilhouette(SilverEdge, grow = d * 1.2f) }
-        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            translationY = d * 0.4f + depth / 2
+            renderEffect = BlurEffect(d * 0.5f, d * 0.5f, TileMode.Decal)
+        }) { atomSilhouette(Color.Black.copy(alpha = 0.8f)) }
+        // The same thickness as the brass pieces, in a darker shade of the same metal.
+        Canvas(Modifier.fillMaxSize()) {
+            extrude(depth) { t -> atomSilhouette(lerp(SilverWallTop, SilverWallFoot, t)) }
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; translationY = -depth / 2 }) {
             atomSilhouette(Color.White)
             drawRect(
                 Brush.linearGradient(listOf(SilverHighlight, SilverLight, SilverMid, SilverDark), Offset.Zero, Offset(size.toPx(), size.toPx())),

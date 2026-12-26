@@ -35,7 +35,11 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.res.painterResource
-import android.graphics.ColorMatrixColorFilter
+import android.graphics.RenderEffect as AndroidRenderEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.LocalTextStyle
@@ -57,6 +61,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
@@ -277,29 +283,26 @@ fun woodTopBarColors(p: WoodPalette?): TopAppBarColors =
 fun WoodSwitch(checked: Boolean, p: WoodPalette, enabled: Boolean = true) {
     val t by animateFloatAsState(if (checked) 1f else 0f, label = "woodSwitch")
     val brass = p.metalIsBrass
-    Canvas(Modifier.size(52.dp, 32.dp).alpha(if (enabled) 1f else 0.38f)) {
+    Canvas(Modifier.size(52.dp, 32.dp).fadedWithRelief(if (enabled) 1f else 0.38f)) {
         val w = size.width
         val h = size.height
         val r = h / 2
         val dp1 = 1.dp.toPx()
         if (brass) {
-            // The whole switch casts a shadow onto the plank.
-            drawRoundRect(Color.Black.copy(alpha = 0.22f), topLeft = Offset(-dp1, 3.5f * dp1), size = Size(w + 2 * dp1, h + dp1), cornerRadius = CornerRadius(r + dp1))
-            drawRoundRect(Color.Black.copy(alpha = 0.4f), topLeft = Offset(0f, 2f * dp1), size = size, cornerRadius = CornerRadius(r))
-            drawRoundRect(Color.Black.copy(alpha = 0.55f), cornerRadius = CornerRadius(r))
-            drawRoundRect(Brush.verticalGradient(listOf(p.brassShadow, p.brass, p.brassHighlight)), cornerRadius = CornerRadius(r), alpha = t)
-            // The groove's upper edge is in shadow.
-            // Concave groove: shadow under the upper edge, a little light on the lower one.
-            drawRoundRect(
-                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.5f to Color.Transparent, 0.85f to Color.Transparent, 1f to Color.White.copy(alpha = 0.25f)),
-                cornerRadius = CornerRadius(r),
-            )
-            val sw = 2f * dp1
-            drawRoundRect(
-                Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), Offset.Zero, Offset(w, h)),
-                topLeft = Offset(sw / 2, sw / 2), size = Size(w - sw, h - sw), cornerRadius = CornerRadius(r - sw / 2), style = Stroke(sw),
-            )
-            drawRoundRect(p.brassEdge, topLeft = Offset(0.5f * dp1, 0.5f * dp1), size = Size(w - dp1, h - dp1), cornerRadius = CornerRadius(r - 0.5f * dp1), style = Stroke(dp1))
+            raised(Offset.Zero, size, r, ICON_DEPTH_DP * dp1, p.brassWallTop, p.brassWallFoot) {
+                drawRoundRect(Color.Black.copy(alpha = 0.55f), cornerRadius = CornerRadius(r))
+                drawRoundRect(Brush.verticalGradient(listOf(p.brassShadow, p.brass, p.brassHighlight)), cornerRadius = CornerRadius(r), alpha = t)
+                // Concave groove: shadow under the upper edge, a little light on the lower one.
+                drawRoundRect(
+                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.5f to Color.Transparent, 0.85f to Color.Transparent, 1f to Color.White.copy(alpha = 0.25f)),
+                    cornerRadius = CornerRadius(r),
+                )
+                val sw = 2f * dp1
+                drawRoundRect(
+                    Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), Offset.Zero, Offset(w, h)),
+                    topLeft = Offset(sw / 2, sw / 2), size = Size(w - sw, h - sw), cornerRadius = CornerRadius(r - sw / 2), style = Stroke(sw),
+                )
+            }
         } else {
             // Pyrography: a faint scorch inside, then (when on) the burnt-in fill, then the burnt
             // outline with a soft halo made of widening, fading strokes.
@@ -325,27 +328,27 @@ fun WoodSwitch(checked: Boolean, p: WoodPalette, enabled: Boolean = true) {
         val tr = (8f + 4f * t) * dp1
         val c = Offset(r + (w - 2 * r) * t, h / 2)
         if (brass) {
-            drawCircle(Color.Black.copy(alpha = 0.35f), tr + 1.5f * dp1, c + Offset(0f, 3.5f * dp1))
-            drawCircle(Color.Black.copy(alpha = 0.7f), tr, c + Offset(0f, 2.5f * dp1))
-            drawCircle(Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), c - Offset(tr, tr), c + Offset(tr, tr)), tr, c)
-            drawCircle(
-                Brush.sweepGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent, Color.White.copy(alpha = 0.2f),
-                        Color.Transparent, Color.White.copy(alpha = 0.3f), Color.Transparent),
-                    c,
-                ),
-                tr, c,
-            )
-            // Domed: a soft highlight spot up-left, a darker lower rim.
-            drawCircle(
-                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent), center = c - Offset(tr * 0.35f, tr * 0.4f), radius = tr * 0.6f),
-                tr, c,
-            )
-            drawCircle(
-                Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f), startY = c.y - tr, endY = c.y + tr),
-                tr, c,
-            )
-            drawCircle(p.brassEdge, tr - 0.5f * dp1, c, style = Stroke(dp1))
+            // Rises from the middle of the groove, up through the rim.
+            raised(c - Offset(tr, tr), Size(2 * tr, 2 * tr), tr, ICON_DEPTH_DP * dp1, p.brassWallTop, p.brassWallFoot) {
+                drawCircle(Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), c - Offset(tr, tr), c + Offset(tr, tr)), tr, c)
+                drawCircle(
+                    Brush.sweepGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent, Color.White.copy(alpha = 0.2f),
+                            Color.Transparent, Color.White.copy(alpha = 0.3f), Color.Transparent),
+                        c,
+                    ),
+                    tr, c,
+                )
+                // Domed: a soft highlight spot up-left, a darker lower rim.
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent), center = c - Offset(tr * 0.35f, tr * 0.4f), radius = tr * 0.6f),
+                    tr, c,
+                )
+                drawCircle(
+                    Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f), startY = c.y - tr, endY = c.y + tr),
+                    tr, c,
+                )
+            }
         } else {
             val scorch = p.textShadow.color.copy(alpha = 1f)
             // Halo around the knob, then the knob: a burnt dot when off; when on, a disc of pale,
@@ -381,15 +384,8 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
     Box(
         Modifier
             .drawBehind {
-                // A soft, deep cast shadow (stacked, widening layers) so the plate stands off the wood.
-                val r = CornerRadius(size.height / 2)
-                for ((dy, grow, alpha) in listOf(Triple(4f, 2f, 0.18f), Triple(3f, 1f, 0.25f), Triple(2f, 0f, 0.35f))) {
-                    val g = grow.dp.toPx()
-                    drawRoundRect(
-                        Color.Black.copy(alpha = alpha), topLeft = Offset(-g, dy.dp.toPx() - g),
-                        size = Size(size.width + 2 * g, size.height + 2 * g), cornerRadius = CornerRadius(r.x + g),
-                    )
-                }
+                // The side wall is below the plate, so the label keeps its place.
+                raised(Offset.Zero, size, size.height / 2, ICON_DEPTH_DP.dp.toPx(), p.brassWallTop, p.brassWallFoot, lift = 0f)
             }
             .clip(shape)
             .drawBehind {
@@ -406,21 +402,12 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
                     ),
                     cornerRadius = r,
                 )
-                // Bevel: bright upper rim, dark lower rim, then the outer edge.
-                val bevel = 2.dp.toPx()
-                val inset = Size(size.width - bevel, size.height - bevel)
+                // The upper rim catches the light; below, the side wall is the dark edge.
+                val bevel = 1.5.dp.toPx()
                 drawRoundRect(
                     Brush.verticalGradient(0f to Color.White.copy(alpha = 0.75f), 0.5f to Color.Transparent),
-                    topLeft = Offset(bevel / 2, bevel / 2), size = inset, cornerRadius = CornerRadius(r.x - bevel / 2), style = Stroke(bevel),
-                )
-                drawRoundRect(
-                    Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f)),
-                    topLeft = Offset(bevel / 2, bevel / 2), size = inset, cornerRadius = CornerRadius(r.x - bevel / 2), style = Stroke(bevel),
-                )
-                val sw = 1.dp.toPx()
-                drawRoundRect(
-                    p.brassEdge, topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw),
-                    cornerRadius = CornerRadius(r.x - sw / 2), style = Stroke(sw),
+                    topLeft = Offset(bevel / 2, bevel / 2), size = Size(size.width - bevel, size.height - bevel),
+                    cornerRadius = CornerRadius(r.x - bevel / 2), style = Stroke(bevel),
                 )
             }
             .clickable(role = Role.Button, onClick = onClick)
@@ -449,11 +436,14 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
 @Composable
 fun TopBarIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?) {
     val scale = 28f / 24f
-    Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) { WoodIcon(id, contentDescription, p) }
+    Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+        // Enlarging it would thicken the wall as well.
+        WoodIcon(id, contentDescription, p, depthDp = ICON_DEPTH_DP / scale)
+    }
 }
 
 @Composable
-fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?, secondary: Boolean = false, alpha: Float = 1f) {
+fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?, secondary: Boolean = false, alpha: Float = 1f, depthDp: Float = ICON_DEPTH_DP) {
     val painter = painterResource(id)
     if (p == null) {
         Icon(painter, contentDescription, tint = LocalContentColor.current.copy(alpha = alpha))
@@ -475,29 +465,36 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
     }
     // Brass in relief the same way as the frames and switch knobs: shading only *inside* the
     // silhouette (gradient, sheen, a highlight spot and a darker lower part) plus a two-layer
-    // shadow beneath. No bevel bands, which distorted the edges at 24 dp.
+    // shadow beneath. No bevel bands, which distorted the edges at 24 dp. The thickness is a side wall
+    // below the face, in darker brass, and the shadows start right at its foot: any gap or offset
+    // there makes the icon float above the wood instead of standing on it; half of it is above the middle, so the icon stays centred.
     val d = with(LocalDensity.current) { 1.dp.toPx() }
+    val depth = d * depthDp
     Box(Modifier.alpha(alpha)) {
         Icon(
             painter, null, tint = Color.Black.copy(alpha = 0.5f),
             modifier = Modifier.graphicsLayer {
-                translationX = d * 1f
-                translationY = d * 4.5f
-                renderEffect = BlurEffect(d * 2.2f, d * 2.2f, TileMode.Decal)
+                translationX = d * 0.4f
+                translationY = d * 1.3f + depth / 2
+                renderEffect = BlurEffect(d * 1.4f, d * 1.4f, TileMode.Decal)
             },
         )
         Icon(
             painter, null, tint = Color.Black.copy(alpha = 0.8f),
             modifier = Modifier.graphicsLayer {
-                translationX = d * 0.4f
-                translationY = d * 2.2f
-                renderEffect = BlurEffect(d * 0.7f, d * 0.7f, TileMode.Decal)
+                translationY = d * 0.4f + depth / 2
+                renderEffect = BlurEffect(d * 0.5f, d * 0.5f, TileMode.Decal)
             },
         )
+        Box(Modifier.matchParentSize().drawBehind {
+            extrude(depth) { t ->
+                with(painter) { draw(this@drawBehind.size, colorFilter = ColorFilter.tint(lerp(p.brassWallTop, p.brassWallFoot, t))) }
+            }
+        })
         Icon(
             painter, contentDescription, tint = Color.White,
             modifier = Modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; translationY = -depth / 2 }
                 .drawWithContent {
                     drawContent()
                     drawRect(
@@ -529,27 +526,88 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
     }
 }
 
+/** How thick the metal pieces (icons, frames, switches, buttons) are. */
+internal const val ICON_DEPTH_DP = 2.9f
+private const val PLANK_DEPTH_DP = 3f
+/** Thinner than the metal pieces: a thicker wall would fill the gaps in small letters. */
+private const val TEXT_DEPTH_DP = 1f
+
+/** Side wall of brass pieces, from just under the face down to the foot. */
+private val WoodPalette.brassWallTop get() = lerp(brassShadow, brassEdge, 0.80f)
+private val WoodPalette.brassWallFoot get() = lerp(brassEdge, Color.Black, 0.45f)
+
 /**
- * The raised look for brass text: a real black, blurred copy of the content drawn below it as a
- * layer effect. Nothing for burnt text (its halo is an ordinary text shadow) or without the look.
+ * Side wall of a metal shape [depth] px thick, centred on its place: [silhouette] drawn from the foot
+ * (1) up to the face (0) in half-pixel steps, close enough to leave a smooth wall without ridges.
+ */
+internal inline fun DrawScope.extrude(depth: Float, silhouette: DrawScope.(Float) -> Unit) {
+    val steps = kotlin.math.ceil(depth * 2f).toInt().coerceAtLeast(1)
+    for (i in steps downTo 0) {
+        val t = i / steps.toFloat()
+        translate(top = depth * (t - 0.5f)) { silhouette(t) }
+    }
+}
+
+/**
+ * A solid piece standing on the surface, the one relief used everywhere: a side wall [depth] px
+ * high, a tight and a soft shadow that start right at its foot, and [face] on top. The shape is a
+ * rounded rectangle, or a disc when [corner] is half its size. [lift] is how much of the wall goes
+ * above the shape's place: 0.5 keeps the piece centred, 0 leaves the face exactly there. [unit] is
+ * the shadow's scale, 1 dp for a normal piece.
+ */
+internal fun DrawScope.raised(
+    topLeft: Offset, size: Size, corner: Float, depth: Float, wallTop: Color, wallFoot: Color,
+    unit: Float = 1.dp.toPx(), lift: Float = 0.5f, face: DrawScope.() -> Unit = {},
+) = translate(top = depth * (0.5f - lift)) {
+    blurredShape(0.5f, topLeft + Offset(unit * 0.4f, unit * 1.3f + depth / 2), size, corner, unit * 1.4f)
+    blurredShape(0.8f, topLeft + Offset(0f, unit * 0.4f + depth / 2), size, corner, unit * 0.5f)
+    extrude(depth) { t -> drawRoundRect(lerp(wallTop, wallFoot, t), topLeft, size, CornerRadius(corner)) }
+    translate(top = -depth / 2) { face() }
+}
+
+private fun DrawScope.blurredShape(alpha: Float, topLeft: Offset, size: Size, corner: Float, blur: Float) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.Black.copy(alpha = alpha).toArgb()
+        maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    drawContext.canvas.nativeCanvas.drawRoundRect(
+        topLeft.x, topLeft.y, topLeft.x + size.width, topLeft.y + size.height, corner, corner, paint,
+    )
+}
+
+/** Like Modifier.alpha, which would cut off the wall and shadow outside the element's bounds. */
+private fun Modifier.fadedWithRelief(alpha: Float): Modifier =
+    if (alpha == 1f) this
+    else drawWithContent {
+        val m = 8.dp.toPx()
+        val canvas = drawContext.canvas
+        canvas.saveLayer(Rect(-m, -m, size.width + m, size.height + m), Paint().apply { this.alpha = alpha })
+        drawContent()
+        canvas.restore()
+    }
+
+/**
+ * The raised look for brass text: a low side wall and a shadow at its foot, made of copies of the content
+ * as a layer effect. Nothing for burnt text (its halo is an ordinary text shadow) or without the look.
  */
 fun Modifier.woodTextRelief(p: WoodPalette?): Modifier =
     if (p?.textBrush == null) this
     else graphicsLayer {
-        val dy = 2.dp.toPx()
-        val blur = 1.75.dp.toPx()
-        val toBlack = ColorMatrixColorFilter(
-            floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.95f, 0f),
-        )
-        val shadow = android.graphics.RenderEffect.createOffsetEffect(
+        val depth = TEXT_DEPTH_DP.dp.roundToPx().coerceAtLeast(1)
+        val blur = 1.dp.toPx()
+        fun copy(color: Color, dy: Float) = AndroidRenderEffect.createOffsetEffect(
             0f, dy,
-            android.graphics.RenderEffect.createBlurEffect(
-                blur, blur, android.graphics.RenderEffect.createColorFilterEffect(toBlack), android.graphics.Shader.TileMode.DECAL,
+            AndroidRenderEffect.createColorFilterEffect(
+                android.graphics.PorterDuffColorFilter(color.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN),
             ),
         )
-        renderEffect = android.graphics.RenderEffect.createBlendModeEffect(
-            shadow, android.graphics.RenderEffect.createOffsetEffect(0f, 0f), android.graphics.BlendMode.SRC_OVER,
-        ).asComposeRenderEffect()
+        fun over(below: AndroidRenderEffect, above: AndroidRenderEffect) =
+            AndroidRenderEffect.createBlendModeEffect(below, above, android.graphics.BlendMode.SRC_OVER)
+        var stack = AndroidRenderEffect.createBlurEffect(
+            blur, blur, copy(Color.Black.copy(alpha = 0.95f), depth + 0.6.dp.toPx()), android.graphics.Shader.TileMode.DECAL,
+        )
+        for (i in depth downTo 1) stack = over(stack, copy(lerp(p.brassWallTop, p.brassWallFoot, i / depth.toFloat()), i.toFloat()))
+        renderEffect = over(stack, AndroidRenderEffect.createOffsetEffect(0f, 0f)).asComposeRenderEffect()
     }
 
 /** A title bar title, in wood text when the wooden look is on. */
@@ -577,16 +635,14 @@ fun Plank(
     Box(
         modifier.fillMaxWidth()
             .drawBehind {
-                if (!castShadow) return@drawBehind
-                // A deep cast shadow (stacked, widening, fading layers); the platform elevation
-                // shadow is too faint to lift a plank off the wood behind it.
+                // The thickness is below the face, so the content keeps its place.
+                val depth = PLANK_DEPTH_DP.dp.toPx()
                 val corner = 4.dp.toPx()
-                for ((dy, grow, alpha) in listOf(Triple(5f, 3f, 0.14f), Triple(3.5f, 1.5f, 0.24f), Triple(2f, 0f, 0.4f))) {
-                    val g = grow.dp.toPx()
-                    drawRoundRect(
-                        Color.Black.copy(alpha = alpha), topLeft = Offset(-g, dy.dp.toPx() - g),
-                        size = Size(size.width + 2 * g, size.height + 2 * g), cornerRadius = CornerRadius(corner + g),
-                    )
+                val wallTop = lerp(p.plankFaceDark, Color.Black, 0.50f)
+                val wallFoot = lerp(p.plankFaceDark, Color.Black, 0.75f)
+                if (castShadow) raised(Offset.Zero, size, corner, depth, wallTop, wallFoot, unit = 1.5.dp.toPx(), lift = 0f)
+                else translate(top = depth / 2) {
+                    extrude(depth) { t -> drawRoundRect(lerp(wallTop, wallFoot, t), cornerRadius = CornerRadius(corner)) }
                 }
             }
             .clip(shape)
@@ -598,22 +654,22 @@ fun Plank(
     }
 }
 
-/** Plank relief: a light top edge, a dark bottom edge, and four iron nail heads. */
+/** Plank relief: a light top edge and four iron nail heads. */
 fun Modifier.plankDetails() = drawBehind {
     val px = 1.dp.toPx()
     drawRect(Color.White.copy(alpha = 0.28f), size = size.copy(height = 1.5f * px))
-    drawRect(Color.Black.copy(alpha = 0.5f), topLeft = Offset(0f, size.height - 2f * px), size = size.copy(height = 2f * px))
     val inset = 7.dp.toPx()
     for (x in listOf(inset, size.width - inset)) for (y in listOf(inset + 2 * px, size.height - inset - 2 * px)) nail(Offset(x, y))
 }
 
 private fun DrawScope.nail(c: Offset) {
     val r = 2.4.dp.toPx()
-    drawCircle(Color.Black.copy(alpha = 0.6f), r * 1.2f, c + Offset(0f, r * 0.55f))
-    drawCircle(
-        Brush.radialGradient(listOf(Color(0xFFB5ADA0), Color(0xFF5D554C), Color(0xFF2A2420)), center = c - Offset(r * 0.35f, r * 0.35f), radius = r * 1.4f),
-        r, c,
-    )
+    raised(c - Offset(r, r), Size(2 * r, 2 * r), r, r * 0.4f, Color(0xFF2A2420), Color(0xFF14100D), unit = r * 0.2f) {
+        drawCircle(
+            Brush.radialGradient(listOf(Color(0xFFB5ADA0), Color(0xFF5D554C), Color(0xFF2A2420)), center = c - Offset(r * 0.35f, r * 0.35f), radius = r * 1.4f),
+            r, c,
+        )
+    }
 }
 
 /**
@@ -630,31 +686,33 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
             val c = center
             val outer = size.minDimension / 2
             val inner = innerSize.toPx() / 2
-            drawCircle(Color.Black.copy(alpha = 0.25f), outer + 1.dp.toPx() * k, c + Offset(0f, 3.5.dp.toPx() * k))
-            drawCircle(Color.Black.copy(alpha = 0.55f), outer, c + Offset(0f, 2.dp.toPx() * k))
-            drawCircle(Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), Offset.Zero, Offset(size.width, size.height)), outer, c)
-            drawCircle(
-                Brush.sweepGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.30f), Color.Transparent, Color.White.copy(alpha = 0.18f),
-                        Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent),
-                    c,
-                ),
-                outer, c,
-            )
-            drawCircle(p.brassEdge, outer - 0.5.dp.toPx() * k, c, style = Stroke(1.dp.toPx() * k))
-            drawContent()
-            drawCircle(Brush.radialGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f), center = c, radius = inner), inner, c)
-            drawCircle(
-                Brush.linearGradient(listOf(p.brassEdge, p.brassShadow, p.brassHighlight), Offset.Zero, Offset(size.width, size.height)),
-                inner + 0.75.dp.toPx() * k, c, style = Stroke(1.5.dp.toPx() * k),
-            )
-            val rr = 1.4.dp.toPx() * k.coerceAtMost(2f)
-            val rivetRadius = (inner + outer) / 2 + 0.3.dp.toPx() * k
-            for (i in 0 until rivets) {
-                val a = Math.toRadians(45.0 + i * 360.0 / rivets)
-                val pos = c + Offset((cos(a) * rivetRadius).toFloat(), (sin(a) * rivetRadius).toFloat())
-                drawCircle(Color.Black.copy(alpha = 0.6f), rr * 1.15f, pos + Offset(0f, rr * 0.6f))
-                drawCircle(Brush.radialGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), center = pos - Offset(rr * 0.4f, rr * 0.4f), radius = rr * 1.5f), rr, pos)
+            // A big frame is thicker, but not in proportion: it would look like a drum.
+            val unit = 1.dp.toPx() * (1f + (k - 1f) / 2)
+            raised(c - Offset(outer, outer), Size(2 * outer, 2 * outer), outer, unit * ICON_DEPTH_DP, p.brassWallTop, p.brassWallFoot, unit) {
+                drawCircle(Brush.linearGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), Offset.Zero, Offset(size.width, size.height)), outer, c)
+                drawCircle(
+                    Brush.sweepGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.30f), Color.Transparent, Color.White.copy(alpha = 0.18f),
+                            Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent),
+                        c,
+                    ),
+                    outer, c,
+                )
+                this@drawWithContent.drawContent()
+                drawCircle(Brush.radialGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f), center = c, radius = inner), inner, c)
+                drawCircle(
+                    Brush.linearGradient(listOf(p.brassEdge, p.brassShadow, p.brassHighlight), Offset.Zero, Offset(size.width, size.height)),
+                    inner + 0.75.dp.toPx() * k, c, style = Stroke(1.5.dp.toPx() * k),
+                )
+                val rr = 1.4.dp.toPx() * k.coerceAtMost(2f)
+                val rivetRadius = (inner + outer) / 2 + 0.3.dp.toPx() * k
+                for (i in 0 until rivets) {
+                    val a = Math.toRadians(45.0 + i * 360.0 / rivets)
+                    val pos = c + Offset((cos(a) * rivetRadius).toFloat(), (sin(a) * rivetRadius).toFloat())
+                    raised(pos - Offset(rr, rr), Size(2 * rr, 2 * rr), rr, rr * 0.5f, p.brassWallTop, p.brassWallFoot, unit = rr * 0.25f) {
+                        drawCircle(Brush.radialGradient(listOf(p.brassHighlight, p.brass, p.brassShadow), center = pos - Offset(rr * 0.4f, rr * 0.4f), radius = rr * 1.5f), rr, pos)
+                    }
+                }
             }
         },
         contentAlignment = Alignment.Center,

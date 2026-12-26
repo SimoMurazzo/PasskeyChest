@@ -1064,22 +1064,8 @@ private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
         }
         return
     }
-    // Raised above the wood like the Material floating button. The system elevation shadow is
-    // too faint on dark wood, so this draws a soft one: darker, offset down, fading out past the rim.
     Box(
-        Modifier
-            .size(64.dp)
-            .drawBehind {
-                val r = size.minDimension / 2
-                val c = center + Offset(0f, 3.dp.toPx())
-                drawCircle(
-                    Brush.radialGradient(
-                        0.80f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent,
-                        center = c, radius = r + 6.dp.toPx(),
-                    ),
-                    radius = r + 6.dp.toPx(), center = c,
-                )
-            },
+        Modifier.size(64.dp),
         contentAlignment = Alignment.Center,
     ) {
         Porthole()
@@ -1100,6 +1086,7 @@ private fun QrButton(wood: WoodPalette?, onClick: () -> Unit) {
 private fun Porthole(size: Dp = 64.dp) {
     // Blued steel, so it can't be mistaken for the brass rings around the site icons.
     val steelLight = Color(0xFFD6E1EB); val steel = Color(0xFF8B9DB0); val steelDark = Color(0xFF4A5A6C)
+    val steelWall = Color(0xFF36424F); val steelFoot = Color(0xFF1C232B)
     Box(
         Modifier.size(size).drawBehind {
             val c = center
@@ -1107,9 +1094,10 @@ private fun Porthole(size: Dp = 64.dp) {
             val frame = 8.5.dp.toPx()
             val glass = r - frame
             val px = 1.dp.toPx()
+            // Its thickness is below the face, so the glass and symbol keep their place.
+            raised(Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), r, ICON_DEPTH_DP * px, steelWall, steelFoot, lift = 0f)
             // Frame: a heavy ring, lit from the upper left, with a raised inner lip.
             drawCircle(Brush.linearGradient(listOf(steelLight, steel, steelDark), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)), r, c)
-            drawCircle(Color.Black.copy(alpha = 0.5f), r - 0.5f * px, c, style = Stroke(px))
             drawCircle(Brush.linearGradient(listOf(steelDark, steel, steelLight), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)),
                 glass + 1.8f * px, c, style = Stroke(2.4f * px))
             // Eight bolts round the frame: domed heads with a slot.
@@ -1117,9 +1105,10 @@ private fun Porthole(size: Dp = 64.dp) {
             for (i in 0 until 8) {
                 val a = Math.toRadians(22.5 + i * 45.0)
                 val b = c + Offset((kotlin.math.cos(a) * ring).toFloat(), (kotlin.math.sin(a) * ring).toFloat())
-                drawCircle(Color.Black.copy(alpha = 0.55f), boltR * 1.15f, b + Offset(0f, 0.7f * px))
-                drawCircle(Brush.radialGradient(listOf(steelLight, steel, steelDark), center = b - Offset(boltR * 0.4f, boltR * 0.4f), radius = boltR * 1.6f), boltR, b)
-                drawLine(steelDark, b - Offset(boltR * 0.7f, boltR * 0.7f), b + Offset(boltR * 0.7f, boltR * 0.7f), strokeWidth = 0.6f * px)
+                raised(b - Offset(boltR, boltR), Size(2 * boltR, 2 * boltR), boltR, boltR * 0.5f, steelWall, steelFoot, unit = boltR * 0.25f) {
+                    drawCircle(Brush.radialGradient(listOf(steelLight, steel, steelDark), center = b - Offset(boltR * 0.4f, boltR * 0.4f), radius = boltR * 1.6f), boltR, b)
+                    drawLine(steelDark, b - Offset(boltR * 0.7f, boltR * 0.7f), b + Offset(boltR * 0.7f, boltR * 0.7f), strokeWidth = 0.6f * px)
+                }
             }
             // Sea glass: deep green-blue, darker at the rim (thick glass), with a shadow from the frame.
             drawCircle(Brush.radialGradient(listOf(Color(0xFF2F5B5E), Color(0xFF173436), Color(0xFF0B1A1C)), center = c - Offset(glass * 0.2f, glass * 0.25f), radius = glass * 1.3f), glass, c)
