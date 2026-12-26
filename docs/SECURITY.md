@@ -110,6 +110,21 @@ material lives briefly in the app's memory and is wiped after use (best effort o
 import decrypts the backup before it asks for your fingerprint or PIN, so the keys in that backup
 stay in memory for as long as the prompt is open.
 
+Wiping only reaches the arrays the app owns. Strings (a backup's contents, the passphrase), copies
+inside Android's crypto classes and what the garbage collector left behind can't be wiped, so the
+app **ends its own process** when it is no longer in use: 2 seconds after its last screen, sign-in,
+backup operation or icon fetch has finished, and 1.5 seconds after the screen turns off, whatever
+is still running. A phone that is locked, or left on the home screen or in another app, therefore
+has no PasskeyChest process to attach to or dump. Android starts the app again for the next
+sign-in.
+
+Ending the process returns its memory to the kernel, but most Android kernels zero memory when it
+is handed out again, not when it is freed. Until the kernel reuses them, freed pages still hold
+whatever the app couldn't wipe. Reading them needs kernel-level access (a kernel exploit) or a
+physical attack on the RAM, not just root. Systems that zero memory when it is freed, such as
+GrapheneOS, close that gap too. The process stays while the app's own file picker or the provider settings are open, until
+you return or the screen turns off.
+
 Consequence: an attacker with code execution **inside the app's process** at that moment, or
 with root, could copy keys. A fully hardware-bound passkey could not be copied, only used while
 the attacker is present. This is the inherent price of backups, and the same model as other

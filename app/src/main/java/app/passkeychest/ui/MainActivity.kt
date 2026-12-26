@@ -79,6 +79,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -118,6 +120,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.passkeychest.IdleExit
 import app.passkeychest.R
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.backup.BackupCodec
@@ -154,9 +157,29 @@ object AppLock {
 }
 
 class MainActivity : ComponentActivity() {
+    /** Whether this screen is keeping the process alive (see [IdleExit]). */
+    private var holdsProcess = false
+
+    override fun onStart() {
+        super.onStart()
+        if (!holdsProcess) { IdleExit.acquire(); holdsProcess = true }
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !AppLock.awayOnPurpose) AppLock.unlocked = false
+        if (!isChangingConfigurations && !AppLock.awayOnPurpose) {
+            AppLock.unlocked = false
+            releaseProcess()
+        }
+    }
+
+    override fun onDestroy() {
+        releaseProcess()
+        super.onDestroy()
+    }
+
+    private fun releaseProcess() {
+        if (holdsProcess) { holdsProcess = false; IdleExit.release() }
     }
 
     override fun onResume() {
@@ -270,6 +293,8 @@ private fun App(activity: MainActivity) {
     fun run(label: String, action: suspend () -> String?) {
         scope.launch {
             busy = label
+            // Leaving the app must not end the process in the middle of an export or import.
+            IdleExit.acquire()
             val message = try {
                 action()
             } catch (e: AuthFailedException) {
@@ -280,6 +305,7 @@ private fun App(activity: MainActivity) {
                 "Error: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 busy = null
+                IdleExit.release()
             }
             refresh()
             message?.let { snackbar.showSnackbar(it) }
@@ -615,6 +641,13 @@ private fun App(activity: MainActivity) {
             onDismissRequest = { dialog = Dialog.None },
             title = { Text(if (d.forExport) "Your backup passphrase" else "New backup passphrase") },
             text = {
+                // The words are gone once the screen turns off (the process ends, see IdleExit), so
+                // don't let it time out while they are being written down.
+                val view = LocalView.current
+                DisposableEffect(view) {
+                    view.keepScreenOn = true
+                    onDispose { view.keepScreenOn = false }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Write these 10 words down and keep them safe. They will not be shown again.")
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {

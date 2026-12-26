@@ -8,9 +8,11 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.Log
 import androidx.core.graphics.createBitmap
+import app.passkeychest.IdleExit
 import app.passkeychest.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -44,13 +46,21 @@ object SiteIcons {
     /** Fetches and stores the icon for [rpId] in the background, if the setting is on. */
     fun fetchInBackground(context: Context, rpId: String) {
         val app = context.applicationContext
-        scope.launch {
-            runCatching {
-                val vault = Vault.get(app)
-                if (!vault.fetchIconsEnabled() || vault.icon(rpId) != null) return@launch
-                fetch(rpId)?.let { vault.setIcon(rpId, it) }
-            }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+        keepingProcess {
+            scope.launch {
+                runCatching {
+                    val vault = Vault.get(app)
+                    if (!vault.fetchIconsEnabled() || vault.icon(rpId) != null) return@launch
+                    fetch(rpId)?.let { vault.setIcon(rpId, it) }
+                }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+            }
         }
+    }
+
+    /** Keeps the process (see [IdleExit]) until the job that [start] launches, and its children, have finished. */
+    private fun keepingProcess(start: () -> Job) {
+        IdleExit.acquire()
+        start().invokeOnCompletion { IdleExit.release() }
     }
 
     /**
@@ -60,19 +70,21 @@ object SiteIcons {
      */
     fun fetchMissingInBackground(context: Context, rpIds: Collection<String>, onStored: () -> Unit = {}) {
         val app = context.applicationContext
-        scope.launch {
-            val vault = Vault.get(app)
-            val missing = runCatching {
-                if (!vault.fetchIconsEnabled()) emptyList() else rpIds.distinct().filter { vault.icon(it) == null }
-            }.getOrDefault(emptyList())
-            val queue = Channel<String>(Channel.UNLIMITED).apply { missing.forEach(::trySend); close() }
-            repeat(minOf(PARALLEL_FETCHES, missing.size)) {
-                launch {
-                    for (rpId in queue) {
-                        runCatching {
-                            if (!vault.fetchIconsEnabled()) return@launch // turned off meanwhile
-                            fetch(rpId)?.let { vault.setIcon(rpId, it); withContext(Dispatchers.Main) { onStored() } }
-                        }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+        keepingProcess {
+            scope.launch {
+                val vault = Vault.get(app)
+                val missing = runCatching {
+                    if (!vault.fetchIconsEnabled()) emptyList() else rpIds.distinct().filter { vault.icon(it) == null }
+                }.getOrDefault(emptyList())
+                val queue = Channel<String>(Channel.UNLIMITED).apply { missing.forEach(::trySend); close() }
+                repeat(minOf(PARALLEL_FETCHES, missing.size)) {
+                    launch {
+                        for (rpId in queue) {
+                            runCatching {
+                                if (!vault.fetchIconsEnabled()) return@launch // turned off meanwhile
+                                fetch(rpId)?.let { vault.setIcon(rpId, it); withContext(Dispatchers.Main) { onStored() } }
+                            }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+                        }
                     }
                 }
             }

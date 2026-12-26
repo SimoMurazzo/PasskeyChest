@@ -22,6 +22,7 @@ import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
+import app.passkeychest.IdleExit
 import app.passkeychest.R
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.vault.Vault
@@ -79,8 +80,14 @@ class ChestProviderService : CredentialProviderService() {
         cancellationSignal.setOnCancelListener { job.cancel() }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        IdleExit.acquire() // while Android keeps the service bound
+    }
+
     override fun onDestroy() {
         scope.cancel()
+        IdleExit.release()
         super.onDestroy()
     }
 

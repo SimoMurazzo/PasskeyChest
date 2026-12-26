@@ -183,6 +183,14 @@ memory and resets in `onStop`. The exceptions are configuration changes and the 
 intents (document pickers, provider settings), which set a one-shot "away on purpose" flag. See
 [SECURITY.md](SECURITY.md#app-lock) for what it does and doesn't protect.
 
+`IdleExit` ends the process when nothing uses it, so secrets that can't be wiped don't stay in
+memory (see [SECURITY.md](SECURITY.md#key-exposure-during-use)). `MainActivity` (while started, or
+away on purpose), `ProviderActivity`, the bound `ChestProviderService`, backup operations and icon
+fetches each hold the process. It exits 2 s after the last hold is released, and 1.5 s after
+`ACTION_SCREEN_OFF` regardless of holds. Vault writes go through `AtomicFile`, so an exit can't
+leave a half-written vault. The passphrase dialog keeps the screen on, because its words don't
+survive the exit.
+
 ## Build and CI
 
 - compileSdk 37.1, targetSdk 37. Tool versions are listed in [DEPENDENCIES.md](DEPENDENCIES.md).

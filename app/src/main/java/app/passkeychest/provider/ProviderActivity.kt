@@ -23,6 +23,7 @@ import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCreden
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
+import app.passkeychest.IdleExit
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.AuthFailedException
@@ -49,6 +50,7 @@ class ProviderActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        IdleExit.acquire() // until onDestroy: the process must outlive the request, not the result
         if (HardwareKeys.readiness(this) != HardwareKeys.Readiness.Ready) {
             fail(IllegalStateException("StrongBox and a secure lock screen are required"))
             return
@@ -65,6 +67,11 @@ class ProviderActivity : ComponentActivity() {
                 fail(e)
             }
         }
+    }
+
+    override fun onDestroy() {
+        IdleExit.release()
+        super.onDestroy()
     }
 
     // ---------------- Registration ----------------
