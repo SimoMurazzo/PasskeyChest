@@ -91,7 +91,9 @@ private fun DrawScope.atomSilhouette(color: Color) {
     val u = size.minDimension / 2f
     val rx = u * ORBIT_RX
     val ry = u * ORBIT_RY
-    val w = u * 0.1f
+    // Thinner than the chip's lines (0.11): with the side wall, the atom's many crossing orbits
+    // look heavier than the chip at the same width.
+    val w = u * 0.08f
     for (angle in listOf(90f, 30f, -30f)) {
         rotate(angle) { drawOval(color, Offset(center.x - rx, center.y - ry), Size(rx * 2, ry * 2), style = Stroke(w)) }
     }
