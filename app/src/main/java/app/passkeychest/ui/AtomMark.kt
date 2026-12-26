@@ -53,7 +53,9 @@ private fun LineAtom(ink: Color, halo: Color, size: Dp) {
         val u = this.size.minDimension / 2f
         val rx = u * ORBIT_RX
         val ry = u * ORBIT_RY
-        val w = u * 0.07f
+        // A touch thinner than the chip's lines (MaterialChip, 0.11): the atom has more of them,
+        // so at the same width it looks heavier than the chip.
+        val w = u * 0.10f
         for (angle in listOf(90f, 30f, -30f)) {
             rotate(angle) {
                 val tl = Offset(center.x - rx, center.y - ry)
@@ -64,9 +66,9 @@ private fun LineAtom(ink: Color, halo: Color, size: Dp) {
             }
         }
         for ((angle, t) in listOf(90f to 0.35f, 30f to 2.2f, -30f to 5.5f)) {
-            rotate(angle) { burntDot(Offset(center.x + rx * cos(t), center.y + ry * sin(t)), u * 0.1f, ink, halo) }
+            rotate(angle) { burntDot(Offset(center.x + rx * cos(t), center.y + ry * sin(t)), u * 0.125f, ink, halo) }
         }
-        burntDot(center, u * 0.16f, ink, halo)
+        burntDot(center, u * 0.19f, ink, halo)
     }
 }
 
