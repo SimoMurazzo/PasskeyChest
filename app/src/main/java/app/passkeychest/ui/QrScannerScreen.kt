@@ -1,7 +1,6 @@
 package app.passkeychest.ui
 
 import android.Manifest
-import android.graphics.RuntimeShader
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -26,14 +25,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -227,13 +218,13 @@ private fun CameraPreview(modifier: Modifier, onError: () -> Unit, onText: (Stri
 }
 
 /**
- * Holds the camera preview, which is shown unaltered. Wooden look: a fabric-covered frame (see
- * [FabricFrame]). Material look: rounded corners and an outline.
+ * Holds the camera preview, which is shown unaltered. Wooden look: a carved baroque frame (see
+ * [CarvedFrame]). Material look: rounded corners and an outline.
  */
 @Composable
 private fun ViewfinderFrame(wood: WoodPalette?, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     if (wood != null) {
-        FabricFrame(modifier, content)
+        CarvedFrame(modifier, content)
     } else {
         val shape = RoundedCornerShape(28.dp)
         Box(
@@ -297,107 +288,12 @@ private fun ScanTarget(hint: String) {
     }
 }
 
-/**
- * An upholstered frame around [content]: a colourful tartan woven in a 2/2 twill, pulled over
- * padding (lit from the top left), with mitred seams and a stitched line along each edge.
- */
+/** A carved baroque frame around [content]; its ornaments hang a little over the picture. */
 @Composable
-private fun FabricFrame(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
-    val band = 22.dp
-    Box(
-        modifier.drawBehind {
-            for ((dy, grow, alpha) in listOf(Triple(5f, 3f, 0.14f), Triple(3.5f, 1.5f, 0.24f), Triple(2f, 0f, 0.4f))) {
-                val g = grow.dp.toPx()
-                drawRoundRect(Color.Black.copy(alpha = alpha), Offset(-g, dy.dp.toPx() - g),
-                    Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(6.dp.toPx() + g))
-            }
-        },
-    ) {
-        Box(Modifier.matchParentSize().clip(RoundedCornerShape(6.dp)).weave(FABRIC_AGSL, threadDp = 1.1f))
-        Box(Modifier.fillMaxSize().padding(band).clip(RectangleShape), contentAlignment = Alignment.Center, content = content)
-        Box(
-            Modifier.matchParentSize().clip(RoundedCornerShape(6.dp)).drawBehind {
-                val b = band.toPx(); val w = size.width; val h = size.height
-                // Padding: the cloth bulges between the outer edge and the picture, so each side is
-                // shaded across its width (dark where it folds round the edges, lit on the crown).
-                fun padding(from: Offset, to: Offset) = Brush.linearGradient(
-                    0.00f to Color.Black.copy(alpha = 0.45f), 0.18f to Color.Black.copy(alpha = 0.05f),
-                    0.42f to Color.White.copy(alpha = 0.16f), 0.70f to Color.Transparent,
-                    1.00f to Color.Black.copy(alpha = 0.40f), start = from, end = to,
-                )
-                fun side(pts: List<Offset>) = Path().apply {
-                    moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
-                }
-                val top = side(listOf(Offset(0f, 0f), Offset(w, 0f), Offset(w - b, b), Offset(b, b)))
-                val left = side(listOf(Offset(0f, 0f), Offset(b, b), Offset(b, h - b), Offset(0f, h)))
-                val right = side(listOf(Offset(w, 0f), Offset(w, h), Offset(w - b, h - b), Offset(w - b, b)))
-                val bottom = side(listOf(Offset(0f, h), Offset(b, h - b), Offset(w - b, h - b), Offset(w, h)))
-                drawPath(top, padding(Offset(0f, 0f), Offset(0f, b))); drawPath(top, Color.White.copy(alpha = 0.06f))
-                drawPath(left, padding(Offset(0f, 0f), Offset(b, 0f)))
-                drawPath(right, padding(Offset(w, 0f), Offset(w - b, 0f))); drawPath(right, Color.Black.copy(alpha = 0.10f))
-                drawPath(bottom, padding(Offset(0f, h), Offset(0f, h - b))); drawPath(bottom, Color.Black.copy(alpha = 0.16f))
-                // Mitred seams: a crease, darker on one side and lit on the other.
-                val px = 1.dp.toPx()
-                for ((o, i) in listOf(
-                    Offset(0f, 0f) to Offset(b, b), Offset(w, 0f) to Offset(w - b, b),
-                    Offset(0f, h) to Offset(b, h - b), Offset(w, h) to Offset(w - b, h - b),
-                )) {
-                    drawLine(Color.Black.copy(alpha = 0.45f), o, i, strokeWidth = 1.5f * px)
-                    drawLine(Color.White.copy(alpha = 0.18f), o + Offset(px, 0f), i + Offset(px, 0f), strokeWidth = px)
-                }
-                // Stitches: cream thread sinking into the cloth, a short shadow under each one.
-                val stitch = PathEffect.dashPathEffect(floatArrayOf(4f * px, 3f * px))
-                for (inset in listOf(4.5f * px, b - 5.5f * px)) {
-                    val tl = Offset(inset, inset); val sz = Size(w - 2 * inset, h - 2 * inset)
-                    drawRect(Color.Black.copy(alpha = 0.35f), tl + Offset(0.6f * px, 0.8f * px), sz,
-                        style = Stroke(1.4f * px, pathEffect = stitch))
-                    drawRect(Color(0xFFF3E7CC), tl, sz, style = Stroke(1.2f * px, pathEffect = stitch))
-                }
-                drawRect(Color.Black.copy(alpha = 0.5f), Offset(b, b), Size(w - 2 * b, h - 2 * b), style = Stroke(px))
-            },
-        )
+private fun CarvedFrame(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier) {
+        Box(Modifier.fillMaxSize().padding((BAROQUE_BAND - 1f).dp).clip(RectangleShape),
+            contentAlignment = Alignment.Center, content = content)
+        Box(Modifier.matchParentSize().baroqueFrame())
     }
 }
-
-/** Fills the element with a woven-cloth shader; [threadDp] is the width of one thread. */
-private fun Modifier.weave(source: String, threadDp: Float): Modifier = drawWithCache {
-    val shader = RuntimeShader(source).apply { setFloatUniform("thread", threadDp.dp.toPx()) }
-    val brush = ShaderBrush(shader)
-    onDrawBehind { drawRect(brush) }
-}
-
-/** A tartan in a 2/2 twill: red, navy, green with a mustard and a cream line, the same sett both ways. */
-private const val FABRIC_AGSL = """
-uniform float thread;
-
-half3 sett(float t) {
-    float m = mod(t, 64.0);
-    if (m < 16.0) return half3(0.70, 0.15, 0.18);   // red
-    if (m < 22.0) return half3(0.12, 0.23, 0.37);   // navy
-    if (m < 26.0) return half3(0.70, 0.15, 0.18);
-    if (m < 38.0) return half3(0.18, 0.42, 0.25);   // green
-    if (m < 40.0) return half3(0.88, 0.65, 0.15);   // mustard
-    if (m < 52.0) return half3(0.18, 0.42, 0.25);
-    if (m < 56.0) return half3(0.70, 0.15, 0.18);
-    if (m < 62.0) return half3(0.12, 0.23, 0.37);
-    return half3(0.95, 0.91, 0.80);                 // cream
-}
-
-half4 main(float2 p) {
-    float2 q = p / thread;
-    float2 i = floor(q);
-    float2 f = fract(q);
-    // 2/2 twill: the warp (vertical threads) lies on top in diagonal runs of two.
-    bool warpUp = mod(i.x + i.y, 4.0) < 2.0;
-    half3 c = warpUp ? sett(i.x) : sett(i.y);
-    float across = warpUp ? f.x : f.y;
-    float along = warpUp ? f.y : f.x;
-    // Round threads: lighter on the crown, dark in the gaps; each float dips where it crosses under.
-    float shade = 0.62 + 0.45 * sin(3.14159 * across);
-    shade *= 0.88 + 0.12 * sin(3.14159 * along);
-    float fuzz = fract(sin(dot(i, float2(12.9898, 78.233))) * 43758.5453);
-    shade *= 0.93 + 0.10 * fuzz;
-    return half4(c * shade, 1.0);
-}
-"""
-
