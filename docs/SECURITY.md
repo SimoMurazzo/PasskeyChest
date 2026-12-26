@@ -153,6 +153,9 @@ Off by default. When turned on, creating a passkey makes the app fetch the site'
 (no third-party favicon service), over HTTPS only, with 5 s timeouts and 512 KiB caps, and happen
 right after you registered on that site, so the site learns nothing it didn't already know.
 Icons are stored inside the encrypted vault like other metadata, and aren't included in backups.
+Restoring a backup while the setting is on fetches the icons of the restored sites again, four
+sites at a time. Unlike the fetch at registration, this contacts each of those sites at a moment
+you aren't using it, so each sees a request from your IP address then.
 
 Remaining risks:
 

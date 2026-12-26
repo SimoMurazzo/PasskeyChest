@@ -131,6 +131,7 @@ import app.passkeychest.crypto.authorize
 import app.passkeychest.crypto.confirmUser
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
+import app.passkeychest.provider.SiteIcons
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.SecretSession
 import app.passkeychest.vault.Vault
@@ -687,6 +688,8 @@ private fun App(activity: MainActivity) {
                                 val r = activity.withSecrets("Import passkeys", "${items.size} passkey(s) in backup") { vault, session ->
                                     vault.importAll(session, items)
                                 }
+                                // Icons aren't in backups: fetch them again if the setting is on.
+                                SiteIcons.fetchMissingInBackground(context, items.map { it.rpId }) { scope.launch { refresh() } }
                                 "Imported ${r.imported} passkey(s)" + if (r.skipped > 0) ", skipped ${r.skipped} already present" else ""
                             } finally {
                                 items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }

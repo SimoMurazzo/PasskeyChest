@@ -168,7 +168,9 @@ settings page behind the cog for backups, the site-icons setting and the system 
 and the only thing the user sees from it is the system biometric prompt.
 
 Site icons (`SiteIcons.kt`, opt-in) are fetched on a process-wide background coroutine right
-after `ProviderActivity` stores a new passkey, so registration never waits for the network. The
+after `ProviderActivity` stores a new passkey, so registration never waits for the network, and
+for every restored site without an icon after a backup import (four at a time, the list
+refreshing as each arrives). The
 fetcher reads `<link rel="icon">` and `apple-touch-icon` entries from the site's home page
 (preferring the smallest size of at least 96 px; SVG skipped), then falls back to
 `/favicon.ico`. The image is decoded with `BitmapFactory` and re-encoded as a 128×128 PNG. Icons

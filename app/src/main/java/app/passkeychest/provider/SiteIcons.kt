@@ -12,14 +12,16 @@ import app.passkeychest.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /**
  * Optional site icons (off by default; see [Vault.fetchIconsEnabled]). When a passkey is created,
- * the site's icon is fetched directly from `https://<rpId>/`: the `<link rel="…icon…">` entries of
+ * or restored from a backup, the site's icon is fetched directly from `https://<rpId>/`: the `<link rel="…icon…">` entries of
  * its home page, then `/favicon.ico`. No third-party favicon service is involved, and the request
  * happens while the user is registering on that very site, so it tells the site nothing new.
  *
@@ -33,6 +35,7 @@ object SiteIcons {
     private const val MAX_IMAGE_BYTES = 512 * 1024
     private const val MAX_DIMENSION = 4096
     private const val MAX_CANDIDATES = 3
+    private const val PARALLEL_FETCHES = 4
     /** Stored size in pixels: 40 dp at xxxhdpi is 160 px. */
     const val SIZE = 128
 
@@ -47,6 +50,32 @@ object SiteIcons {
                 if (!vault.fetchIconsEnabled() || vault.icon(rpId) != null) return@launch
                 fetch(rpId)?.let { vault.setIcon(rpId, it) }
             }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+        }
+    }
+
+    /**
+     * After a restore: fetches the icons of [rpIds] that have none yet, if the setting is on,
+     * [PARALLEL_FETCHES] sites at a time. Runs in the background, so it outlives the screen that
+     * started it; [onStored] is called after each icon is saved.
+     */
+    fun fetchMissingInBackground(context: Context, rpIds: Collection<String>, onStored: () -> Unit = {}) {
+        val app = context.applicationContext
+        scope.launch {
+            val vault = Vault.get(app)
+            val missing = runCatching {
+                if (!vault.fetchIconsEnabled()) emptyList() else rpIds.distinct().filter { vault.icon(it) == null }
+            }.getOrDefault(emptyList())
+            val queue = Channel<String>(Channel.UNLIMITED).apply { missing.forEach(::trySend); close() }
+            repeat(minOf(PARALLEL_FETCHES, missing.size)) {
+                launch {
+                    for (rpId in queue) {
+                        runCatching {
+                            if (!vault.fetchIconsEnabled()) return@launch // turned off meanwhile
+                            fetch(rpId)?.let { vault.setIcon(rpId, it); withContext(Dispatchers.Main) { onStored() } }
+                        }.onFailure { Log.w(TAG, "Icon fetch failed for $rpId", it) }
+                    }
+                }
+            }
         }
     }
 
