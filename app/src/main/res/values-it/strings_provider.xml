@@ -7,6 +7,7 @@
     <string name="provider_requested_by_related">Richiesta da %1$s, che %2$s indica come sito correlato.</string>
     <string name="provider_existing_marked_old">Questo account ha già una passkey qui. Verrà conservata e contrassegnata come \"(vecchia)\".</string>
     <string name="provider_kept_in_secure_element">Conservata nel chip di sicurezza: non può essere esportata.</string>
+    <string name="provider_prf_notice">Questa approvazione dà al richiedente anche una chiave di crittografia derivata da questa passkey.</string>
     <string name="provider_prf_title">Chiave di crittografia per %1$s</string>
     <string name="provider_prf_explanation">%1$s ha chiesto una chiave di crittografia a questa passkey. Il chip di sicurezza approva un\'operazione alla volta, quindi serve una conferma a parte dopo l\'accesso.</string>
     <string name="provider_prf_key_of">Chiave %1$d di %2$d.</string>

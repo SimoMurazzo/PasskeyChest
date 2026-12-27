@@ -140,6 +140,8 @@ class ProviderActivity : ComponentActivity() {
         }
         val notices = listOfNotNull(
             caller.requesterNotice(this, rpId),
+            // A vault passkey answers PRF inputs given at creation: this approval releases that key too.
+            getString(R.string.provider_prf_notice).takeIf { !inSecureElement && options.prfRequested && options.prfEval != null },
             getString(R.string.provider_existing_marked_old).takeIf { hasExisting },
             getString(R.string.provider_kept_in_secure_element).takeIf { inSecureElement },
         ).joinToString(" ").ifEmpty { null }
@@ -248,12 +250,17 @@ class ProviderActivity : ComponentActivity() {
             }
             authorize(signer, title, subtitle, caller.requesterNotice(this, rpId))
             val signature = withContext(Dispatchers.Default) { signer.update(authData + clientDataHash); signer.sign() }
-            val prf = options.prfFor(entry.idB64)?.let { secureElementPrf(credentialId, rpId, subtitle, it) }
+            val prf = options.prfFor(entry.idB64)?.let { secureElementPrf(credentialId, rpId, subtitle, caller.requesterNotice(this, rpId), it) }
             prfGiven = prf != null
             WebAuthn.assertionResponse(credentialId, clientData, authData, signature, entry.userId, prf)
         } else {
             val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-            authorize(auth.cipher, title, subtitle, caller.requesterNotice(this, rpId))
+            // One approval covers the signature and the PRF outputs here, so it says when a key is released.
+            val notices = listOfNotNull(
+                caller.requesterNotice(this, rpId),
+                getString(R.string.provider_prf_notice).takeIf { options.prfFor(entry.idB64) != null },
+            ).joinToString(" ").ifEmpty { null }
+            authorize(auth.cipher, title, subtitle, notices)
             withContext(Dispatchers.Default) {
                 vault.unlock(auth).use { session ->
                     val secret = vault.secretOf(entry, session)
@@ -280,17 +287,27 @@ class ProviderActivity : ComponentActivity() {
      * one authentication for each operation, as the signing key does, so each output gets a
      * prompt of its own after the one for the signature; the prompt says why.
      */
-    private suspend fun secureElementPrf(credentialId: ByteArray, rpId: String, subtitle: String?, inputs: PrfInputs): PrfOutputs {
+    private suspend fun secureElementPrf(
+        credentialId: ByteArray, rpId: String, subtitle: String?, requesterNotice: String?, inputs: PrfInputs,
+    ): PrfOutputs {
         val salts = listOfNotNull(inputs.first, inputs.second).map(WebAuthn::prfSalt)
         val outputs = ArrayList<ByteArray>()
-        for ((i, salt) in salts.withIndex()) {
-            val mac = withContext(Dispatchers.IO) { HardwareKeys.passkeyPrf(credentialId) }
-            val why = listOfNotNull(
-                getString(R.string.provider_prf_explanation, rpId),
-                getString(R.string.provider_prf_key_of, i + 1, salts.size).takeIf { salts.size > 1 },
-            ).joinToString(" ")
-            authorize(mac, getString(R.string.provider_prf_title, rpId), subtitle, why)
-            outputs += withContext(Dispatchers.Default) { mac.doFinal(salt) }
+        try {
+            for ((i, salt) in salts.withIndex()) {
+                val mac = withContext(Dispatchers.IO) { HardwareKeys.passkeyPrf(credentialId) }
+                // Like the sign-in prompt, this one names who asked when it isn't the site itself.
+                val why = listOfNotNull(
+                    requesterNotice,
+                    getString(R.string.provider_prf_explanation, rpId),
+                    getString(R.string.provider_prf_key_of, i + 1, salts.size).takeIf { salts.size > 1 },
+                ).joinToString(" ")
+                authorize(mac, getString(R.string.provider_prf_title, rpId), subtitle, why)
+                outputs += withContext(Dispatchers.Default) { mac.doFinal(salt) }
+            }
+        } catch (e: Throwable) {
+            // Cancelled or failed part-way: nothing is returned, so an output already computed must not linger.
+            outputs.forEach { it.fill(0) }
+            throw e
         }
         return PrfOutputs(outputs[0], outputs.getOrNull(1))
     }

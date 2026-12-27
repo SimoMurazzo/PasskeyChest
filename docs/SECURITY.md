@@ -93,6 +93,11 @@ a web origin.
 - **Privacy:** the fetch tells the site's server that some app on this device is asking for its
   passkey, along with your IP address. The request carries no identifiers or cookies, and it
   happens only when you are signing in to that site from an app.
+- **PRF outputs go to whoever asked.** A PRF output is a reusable secret, and the same passkey
+  gives the same output to every website or app allowed to use it (the site, its subdomains,
+  its related sites, its linked apps). Every approval that releases one says so and, as for
+  signatures, names the requester when it isn't the site itself. With a vault passkey that is
+  the sign-in or creation prompt; with a secure-element passkey, the second prompt.
 
 ## What network requests reveal
 
@@ -151,7 +156,7 @@ What that costs:
   element (HMAC-SHA-256), equally non-exportable, so PRF outputs are computed there and the key
   is never in the app's memory. The secure element authorizes one operation for each
   authentication, and a sign-in that asks for PRF output needs two: the signature, then the
-  output. The app therefore prompts again, and that prompt says why. A request with two PRF
+  output. The app therefore prompts again, and that prompt says why and who asked. A request with two PRF
   inputs takes a prompt for each. One authentication could cover both operations only with a
   key that stays usable for some seconds after any authentication, including unlocking the
   phone, without a prompt; these keys don't allow that. At creation PRF is reported as enabled
