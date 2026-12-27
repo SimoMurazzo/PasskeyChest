@@ -98,7 +98,7 @@
     <string name="main_kept_in_vault">Cassaforte cifrata, esportabile</string>
     <string name="main_prf_used">Usata per la crittografia</string>
     <string name="main_prf_used_yes">Sì: il sito ne ha derivato chiavi (PRF)</string>
-    <string name="main_prf_used_no">Non finora</string>
+    <string name="main_prf_used_no">Nessun uso registrato</string>
     <string name="main_saving">Salvataggio…</string>
     <string name="main_save">Salva</string>
     <string name="main_delete">Elimina</string>

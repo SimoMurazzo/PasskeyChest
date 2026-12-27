@@ -105,7 +105,7 @@
     <string name="main_kept_in_vault">Encrypted vault, exportable</string>
     <string name="main_prf_used">Used for encryption</string>
     <string name="main_prf_used_yes">Yes: the site has derived keys from it (PRF)</string>
-    <string name="main_prf_used_no">Not so far</string>
+    <string name="main_prf_used_no">No recorded use</string>
     <string name="main_saving">Saving…</string>
     <string name="main_save">Save</string>
     <string name="main_delete">Delete</string>
