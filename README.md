@@ -6,24 +6,28 @@ used.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/disclaimer.png" width="220" alt="First-launch notice"></td>
-    <td><img src="docs/screenshots/home.png" width="220" alt="Passkey list"></td>
-    <td><img src="docs/screenshots/details.png" width="220" alt="Passkey details"></td>
+    <td><img src="docs/screenshots/disclaimer.png" width="200" alt="First-launch notice"></td>
+    <td><img src="docs/screenshots/home.png" width="200" alt="Passkey list"></td>
+    <td><img src="docs/screenshots/details.png" width="200" alt="Passkey details"></td>
+    <td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
   </tr>
   <tr>
     <td align="center">First launch</td>
     <td align="center">Passkeys</td>
     <td align="center">Passkey details</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/settings.png" width="220" alt="Settings"></td>
-    <td><img src="docs/screenshots/qr.png" width="220" alt="Scanning a QR code to use a passkey on a computer"></td>
-    <td><img src="docs/screenshots/sheet.png" width="220" alt="System sheet when creating a passkey, in dark mode"></td>
-  </tr>
-  <tr>
     <td align="center">Settings</td>
-    <td align="center">Use on a computer</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/storage.png" width="200" alt="Choosing where new passkeys are kept"></td>
+    <td><img src="docs/screenshots/sheet.png" width="200" alt="System sheet when creating a passkey, in dark mode"></td>
+    <td><img src="docs/screenshots/storage-choice.png" width="200" alt="Asked where to keep a new passkey, over the website, in dark mode"></td>
+    <td><img src="docs/screenshots/qr.png" width="200" alt="Scanning a QR code to use a passkey on a computer"></td>
+  </tr>
+  <tr>
+    <td align="center">Passkey storage</td>
     <td align="center">Creating a passkey</td>
+    <td align="center">Where to keep it</td>
+    <td align="center">Use on a computer</td>
   </tr>
 </table>
 
