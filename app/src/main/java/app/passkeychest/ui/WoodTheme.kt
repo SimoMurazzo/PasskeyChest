@@ -50,6 +50,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Snackbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -812,3 +815,24 @@ fun ChestDialog(
 /** The same hue, brightened by the factor [f]. */
 private fun Color.brighter(f: Float) =
     Color((red * f).coerceAtMost(1f), (green * f).coerceAtMost(1f), (blue * f).coerceAtMost(1f), alpha)
+
+/**
+ * The app's snackbars: with the wooden look ([p] set) a short plank with burnt-in text, like the
+ * passkey rows; otherwise the standard Material snackbar.
+ */
+@Composable
+fun ChestSnackbarHost(state: SnackbarHostState, p: WoodPalette?) {
+    SnackbarHost(state) { data ->
+        if (p == null) Snackbar(data)
+        // Pale wood (birch), so the message stands out from the planks it covers.
+        else Plank(seed = 61.3f, p.copy(plankFaceLight = Color(0xFFF3E3C3), plankFaceDark = Color(0xFFCFAE7C), plankGrain = 0.45f),
+            Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            val t = p.onPlank()
+            Text(
+                data.visuals.message,
+                style = t.style(MaterialTheme.typography.bodyMedium),
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp).woodTextRelief(t),
+            )
+        }
+    }
+}

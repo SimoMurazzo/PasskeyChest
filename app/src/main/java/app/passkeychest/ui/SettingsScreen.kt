@@ -24,7 +24,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,7 +81,7 @@ internal fun SettingsScreen(
                     },
                 )
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { ChestSnackbarHost(snackbar, wood) },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
