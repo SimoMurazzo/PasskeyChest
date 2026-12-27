@@ -144,6 +144,10 @@ class WebAuthnTest {
             val msg = "authData||hash".toByteArray()
             val sig = PasskeyKeys.sign(alg, key.privateKey, msg)
             assertTrue(MLDSASigner().run { init(false, pub); update(msg, 0, msg.size); verifySignature(sig) })
+            // Signing is randomized: the same message signed again gives another signature, which also verifies.
+            val again = PasskeyKeys.sign(alg, key.privateKey, msg)
+            assertFalse(sig.contentEquals(again))
+            assertTrue(MLDSASigner().run { init(false, pub); update(msg, 0, msg.size); verifySignature(again) })
             // The SPKI carries the same public key (generation destroys the private key object afterwards).
             assertArrayEquals(pub.encoded, org.bouncycastle.asn1.x509.SubjectPublicKeyInfo.getInstance(key.spki).publicKeyData.bytes)
         }

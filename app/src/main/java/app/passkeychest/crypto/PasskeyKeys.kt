@@ -4,6 +4,7 @@ import com.upokecenter.cbor.CBORObject
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.MLDSAParameters
 import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.ParametersWithRandom
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.bouncycastle.crypto.signers.MLDSASigner
 import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory
@@ -160,7 +161,10 @@ object PasskeyKeys {
                 // clears it, which would zero the caller's private key.
                 val key = MLDSAPrivateKeyParameters(params, privateKey.clone())
                 try {
-                    init(true, key) // pure ML-DSA, empty context
+                    // Pure ML-DSA, empty context. With fresh randomness (FIPS 204's default, "hedged"
+                    // signing): without it BouncyCastle signs deterministically, which is allowed
+                    // but gives up the protection randomness adds against fault attacks.
+                    init(true, ParametersWithRandom(key, Aead.random))
                     update(data, 0, data.size)
                     generateSignature()
                 } finally {
