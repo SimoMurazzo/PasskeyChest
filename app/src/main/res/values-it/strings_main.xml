@@ -20,6 +20,24 @@
         <item quantity="one">, saltata %1$d conservata nel chip di sicurezza</item>
         <item quantity="other">, saltate %1$d conservate nel chip di sicurezza</item>
     </plurals>
+    <string name="main_export_coverage_title">Cosa contiene questo backup</string>
+    <plurals name="main_export_coverage_included">
+        <item quantity="one">Il backup conterrà %1$d passkey.</item>
+        <item quantity="other">Il backup conterrà %1$d passkey.</item>
+    </plurals>
+    <plurals name="main_export_coverage_skipped">
+        <item quantity="one">%1$d passkey conservata nel chip di sicurezza non può essere inclusa: la sua chiave non può uscire dal chip, quindi nessun backup la ripristina. Tieni un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Tieni un altro modo per accedere a quegli account.</item>
+    </plurals>
+    <string name="main_export_nothing_title">Niente da esportare</string>
+    <plurals name="main_export_nothing_all_hardware">
+        <item quantity="one">La tua unica passkey è conservata nel chip di sicurezza. La sua chiave non può uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quegli account.</item>
+    </plurals>
+    <string name="main_export_nothing_empty">Non ci sono ancora passkey di cui fare il backup.</string>
+    <string name="main_export_continue">Continua</string>
+    <string name="main_ok">OK</string>
+
     <string name="main_cannot_read_file">Impossibile leggere il file</string>
 
     <string name="main_hybrid_failed">Impossibile avviare l\'accesso sul computer: %1$s</string>

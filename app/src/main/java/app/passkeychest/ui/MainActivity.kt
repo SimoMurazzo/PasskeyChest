@@ -258,6 +258,8 @@ private sealed interface Dialog {
     data class Details(val entry: PasskeyEntry) : Dialog
     data class ConfirmDelete(val entry: PasskeyEntry) : Dialog
     data object ConfirmErase : Dialog
+    /** Before an export that leaves passkeys out, or has nothing to write: what the backup will hold. */
+    data class ExportCoverage(val included: Int, val skipped: Int) : Dialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -414,6 +416,11 @@ private fun App(activity: MainActivity) {
 
     fun exportFileName() = "passkeychest-backup-${java.time.LocalDate.now()}.json"
 
+    fun startExport() {
+        if (hasBackupPassword) { activity.leavingOnPurpose(); exportLauncher.launch(exportFileName()) }
+        else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
+    }
+
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
@@ -500,8 +507,11 @@ private fun App(activity: MainActivity) {
         providerEnabled = providerEnabled,
         onBack = { showSettings = false },
         onExport = {
-            if (hasBackupPassword) { activity.leavingOnPurpose(); exportLauncher.launch(exportFileName()) }
-            else dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = true)
+            // Secure-element passkeys can't be exported: say what the backup will and won't hold
+            // before anything is written, and write nothing when it would hold nothing.
+            val skipped = passkeys.count { it.hardware }
+            if (skipped > 0 || passkeys.isEmpty()) dialog = Dialog.ExportCoverage(passkeys.size - skipped, skipped)
+            else startExport()
         },
         onImport = { activity.leavingOnPurpose(); importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
         onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
@@ -852,6 +862,25 @@ private fun App(activity: MainActivity) {
                 }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.main_delete)) }
             },
             dismissButton = { TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
+        )
+        is Dialog.ExportCoverage -> ChestDialog(
+            wood = dialogWood,
+            onDismissRequest = { dialog = Dialog.None },
+            title = { Text(stringResource(if (d.included > 0) R.string.main_export_coverage_title else R.string.main_export_nothing_title)) },
+            text = {
+                Text(when {
+                    d.included > 0 ->
+                        pluralStringResource(R.plurals.main_export_coverage_included, d.included, d.included) + " " +
+                            pluralStringResource(R.plurals.main_export_coverage_skipped, d.skipped, d.skipped)
+                    d.skipped > 0 -> pluralStringResource(R.plurals.main_export_nothing_all_hardware, d.skipped, d.skipped)
+                    else -> stringResource(R.string.main_export_nothing_empty)
+                })
+            },
+            confirmButton = {
+                if (d.included > 0) TextButton(onClick = { dialog = Dialog.None; startExport() }) { Text(stringResource(R.string.main_export_continue)) }
+                else TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_ok)) }
+            },
+            dismissButton = { if (d.included > 0) TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
         Dialog.ConfirmErase -> ChestDialog(
             wood = dialogWood,

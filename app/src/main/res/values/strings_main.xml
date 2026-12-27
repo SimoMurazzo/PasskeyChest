@@ -23,6 +23,24 @@
         <item quantity="one">, skipped %1$d kept in the secure element</item>
         <item quantity="other">, skipped %1$d kept in the secure element</item>
     </plurals>
+    <string name="main_export_coverage_title">What this backup holds</string>
+    <plurals name="main_export_coverage_included">
+        <item quantity="one">The backup will hold %1$d passkey.</item>
+        <item quantity="other">The backup will hold %1$d passkeys.</item>
+    </plurals>
+    <plurals name="main_export_coverage_skipped">
+        <item quantity="one">%1$d passkey kept in the secure element can\'t be included: its key can\'t leave the chip, so no backup restores it. Keep another way into that account.</item>
+        <item quantity="other">%1$d passkeys kept in the secure element can\'t be included: their keys can\'t leave the chip, so no backup restores them. Keep another way into those accounts.</item>
+    </plurals>
+    <string name="main_export_nothing_title">Nothing to export</string>
+    <plurals name="main_export_nothing_all_hardware">
+        <item quantity="one">Your only passkey is kept in the secure element. Its key can\'t leave the chip, so there is nothing to put in a backup. Keep another way into that account.</item>
+        <item quantity="other">All %1$d passkeys are kept in the secure element. Their keys can\'t leave the chip, so there is nothing to put in a backup. Keep another way into those accounts.</item>
+    </plurals>
+    <string name="main_export_nothing_empty">There are no passkeys to back up yet.</string>
+    <string name="main_export_continue">Continue</string>
+    <string name="main_ok">OK</string>
+
     <string name="main_cannot_read_file">Cannot read that file</string>
 
     <string name="main_hybrid_failed">Couldn\'t start sign-in on the computer: %1$s</string>

@@ -10,8 +10,9 @@ How backups behave, and the backup file format. The design reasons are in
   wordlist, or from an Italian list of the same size when the app is in Italian (~129 bits of
   entropy either way), and shows it once. You must type it back before the app stores it under
   the auth-bound key. Later exports reuse it silently and never show it again.
-- Passkeys kept in the secure element are not in any export: their keys can't leave it. Export
-  reports how many it skipped.
+- Passkeys kept in the secure element are not in any export: their keys can't leave it. Before
+  writing anything, Export says how many passkeys the backup will hold and how many it can't
+  include. With nothing it can include, it writes no file.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
   files keep their old passphrase.
 - **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already
