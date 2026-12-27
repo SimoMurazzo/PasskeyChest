@@ -128,6 +128,18 @@ object PasskeyKeys {
      */
     fun es256Public(pub: PublicKey): PublicKeyParts = PublicKeyParts(ecCoseKey(PasskeyAlgorithm.ES256, P256, pub as ECPublicKey), pub.encoded)
 
+    /**
+     * Whether [privateKey] has the form this app stores for [alg]: PKCS#8 on the right curve for
+     * ECDSA, 32 bytes for Ed25519 and for the ML-DSA seed. For keys that come from a backup file.
+     */
+    fun isWellFormedPrivateKey(alg: PasskeyAlgorithm, privateKey: ByteArray): Boolean = when (alg) {
+        PasskeyAlgorithm.ES256, PasskeyAlgorithm.ES384 -> runCatching {
+            val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKey)) as java.security.interfaces.ECPrivateKey
+            key.params.curve.field.fieldSize == if (alg == PasskeyAlgorithm.ES256) 256 else 384
+        }.getOrDefault(false)
+        else -> privateKey.size == 32
+    }
+
     /** Signs [data] (authenticatorData || clientDataHash) as WebAuthn expects for [alg]. */
     fun sign(alg: PasskeyAlgorithm, privateKey: ByteArray, data: ByteArray): ByteArray {
         val curve = alg.ecCurve

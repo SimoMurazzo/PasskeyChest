@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.passkeychest.R
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.PasskeyAlgorithm
+import app.passkeychest.crypto.PasskeyKeys
 import app.passkeychest.util.B64
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
@@ -185,7 +186,15 @@ object BackupCodec {
         .put("backupEligible", p.backupEligible)
         .apply { if (p.prfUsed) put("prfUsed", true) }
 
-    private fun fromJson(o: JSONObject) = BackupPasskey(
+    /** Keys of the wrong size or form are refused here, so a damaged or hand-made file can't put one in the vault. */
+    private fun fromJson(o: JSONObject) = passkeyFromJson(o).also {
+        if (it.prfKey.size != 32 || !PasskeyKeys.isWellFormedPrivateKey(it.alg, it.privateKey)) {
+            it.privateKey.fill(0); it.prfKey.fill(0)
+            throw BackupFormatException(R.string.provider_backup_bad_key, "A key in the backup is not valid")
+        }
+    }
+
+    private fun passkeyFromJson(o: JSONObject) = BackupPasskey(
         credentialId = B64.decode(o.getString("credentialId")),
         rpId = o.getString("rpId"),
         rpName = o.optString("rpName").ifEmpty { null },

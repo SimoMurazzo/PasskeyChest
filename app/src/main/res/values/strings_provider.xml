@@ -23,6 +23,7 @@
     <string name="provider_backup_unsupported_algorithms">Unsupported algorithms</string>
     <string name="provider_backup_bad_header">Bad header</string>
     <string name="provider_backup_kdf_out_of_range">KDF parameters out of range</string>
+    <string name="provider_backup_bad_key">A key in the backup is not valid</string>
     <string name="provider_backup_unsupported_algorithm">Unsupported algorithm</string>
 
     <!-- Written into the name of an older passkey of an account, as "name (old)". -->

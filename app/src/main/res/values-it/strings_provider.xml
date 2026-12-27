@@ -19,6 +19,7 @@
     <string name="provider_backup_unsupported_algorithms">Algoritmi non supportati</string>
     <string name="provider_backup_bad_header">Intestazione non valida</string>
     <string name="provider_backup_kdf_out_of_range">Parametri KDF fuori intervallo</string>
+    <string name="provider_backup_bad_key">Una chiave nel backup non è valida</string>
     <string name="provider_backup_unsupported_algorithm">Algoritmo non supportato</string>
 
     <string name="vault_old_word">vecchia</string>

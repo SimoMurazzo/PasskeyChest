@@ -278,9 +278,27 @@ class WebAuthnTest {
         }
     }
 
+    /** A backup can't bring in a key of the wrong size or form. */
+    @Test fun backupRefusesMalformedKeys() {
+        val pw = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
+        fun passkey(alg: PasskeyAlgorithm, privateKey: ByteArray, prfKey: ByteArray = ByteArray(32) { 6 }) =
+            BackupPasskey(byteArrayOf(1), "webauthn.io", null, byteArrayOf(3), "alice", null, alg, 1L, privateKey, prfKey)
+        fun refused(p: BackupPasskey) = assertTrue(runCatching { BackupCodec.decrypt(BackupCodec.encrypt(listOf(p), pw), pw) }
+            .exceptionOrNull() is app.passkeychest.backup.BackupFormatException)
+        refused(passkey(PasskeyAlgorithm.ML_DSA_65, ByteArray(31)))
+        refused(passkey(PasskeyAlgorithm.EDDSA, ByteArray(33)))
+        refused(passkey(PasskeyAlgorithm.ES256, ByteArray(32)))                               // not PKCS#8
+        refused(passkey(PasskeyAlgorithm.ES256, PasskeyKeys.generate(PasskeyAlgorithm.ES384).privateKey)) // wrong curve
+        refused(passkey(PasskeyAlgorithm.ML_DSA_65, ByteArray(32), prfKey = ByteArray(16)))
+        for (alg in PasskeyAlgorithm.entries) {
+            val back = BackupCodec.decrypt(BackupCodec.encrypt(listOf(passkey(alg, PasskeyKeys.generate(alg).privateKey)), pw), pw)
+            assertEquals(alg, back.single().alg)
+        }
+    }
+
     @Test fun backupKeepsWhetherAPasskeyWasUsedForEncryption() {
         fun passkey(prfUsed: Boolean) = BackupPasskey(byteArrayOf(if (prfUsed) 1 else 2), "webauthn.io", null, byteArrayOf(3), "alice", null,
-            PasskeyAlgorithm.ES256, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 }, prfUsed = prfUsed)
+            PasskeyAlgorithm.ML_DSA_44, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 }, prfUsed = prfUsed)
         val pw = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
         val back = BackupCodec.decrypt(BackupCodec.encrypt(listOf(passkey(true), passkey(false)), pw), pw)
         assertEquals(listOf(true, false), back.map { it.prfUsed })
