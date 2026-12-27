@@ -15,24 +15,29 @@
     <plurals name="main_exported">
         <item quantity="one">%1$d passkey esportata</item>
         <item quantity="other">%1$d passkey esportate</item>
+        <item quantity="many">%1$d passkey esportate</item>
     </plurals>
     <plurals name="main_exported_skipped">
         <item quantity="one">, saltata %1$d conservata nel chip di sicurezza</item>
         <item quantity="other">, saltate %1$d conservate nel chip di sicurezza</item>
+        <item quantity="many">, saltate %1$d conservate nel chip di sicurezza</item>
     </plurals>
     <string name="main_export_coverage_title">Cosa contiene questo backup</string>
     <plurals name="main_export_coverage_included">
         <item quantity="one">Il backup conterrà %1$d passkey.</item>
         <item quantity="other">Il backup conterrà %1$d passkey.</item>
+        <item quantity="many">Il backup conterrà %1$d passkey.</item>
     </plurals>
     <plurals name="main_export_coverage_skipped">
         <item quantity="one">%1$d passkey conservata nel chip di sicurezza non può essere inclusa: la sua chiave non può uscire dal chip, quindi nessun backup la ripristina. Tieni un altro modo per accedere a quell\'account.</item>
         <item quantity="other">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Tieni un altro modo per accedere a quegli account.</item>
+        <item quantity="many">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Tieni un altro modo per accedere a quegli account.</item>
     </plurals>
     <string name="main_export_nothing_title">Niente da esportare</string>
     <plurals name="main_export_nothing_all_hardware">
         <item quantity="one">La tua unica passkey è conservata nel chip di sicurezza. La sua chiave non può uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quell\'account.</item>
         <item quantity="other">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quegli account.</item>
+        <item quantity="many">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quegli account.</item>
     </plurals>
     <string name="main_export_nothing_empty">Non ci sono ancora passkey di cui fare il backup.</string>
     <string name="main_export_continue">Continua</string>
@@ -77,14 +82,17 @@
     <plurals name="main_import_prompt_subtitle">
         <item quantity="one">%1$d passkey nel backup</item>
         <item quantity="other">%1$d passkey nel backup</item>
+        <item quantity="many">%1$d passkey nel backup</item>
     </plurals>
     <plurals name="main_imported">
         <item quantity="one">%1$d passkey importata</item>
         <item quantity="other">%1$d passkey importate</item>
+        <item quantity="many">%1$d passkey importate</item>
     </plurals>
     <plurals name="main_imported_skipped">
         <item quantity="one">, saltata %1$d già presente</item>
         <item quantity="other">, saltate %1$d già presenti</item>
+        <item quantity="many">, saltate %1$d già presenti</item>
     </plurals>
     <string name="main_import">Importa</string>
 
@@ -127,15 +135,18 @@
     <plurals name="main_minutes_ago">
         <item quantity="one">%1$d min fa</item>
         <item quantity="other">%1$d min fa</item>
+        <item quantity="many">%1$d min fa</item>
     </plurals>
     <plurals name="main_hours_ago">
         <item quantity="one">%1$d h fa</item>
         <item quantity="other">%1$d h fa</item>
+        <item quantity="many">%1$d h fa</item>
     </plurals>
     <string name="main_yesterday">ieri</string>
     <plurals name="main_days_ago">
         <item quantity="one">%1$d giorno fa</item>
         <item quantity="other">%1$d giorni fa</item>
+        <item quantity="many">%1$d giorni fa</item>
     </plurals>
     <string name="main_on_date">il %1$s</string>
     <string name="main_no_name">(senza nome)</string>

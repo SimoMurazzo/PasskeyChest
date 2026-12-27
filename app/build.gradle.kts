@@ -49,6 +49,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The app's language can be chosen in Android's per-app language setting, so every language
+    // must be installed: an app bundle split by language would only carry the phone's own.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildFeatures {
         compose = true
     }
