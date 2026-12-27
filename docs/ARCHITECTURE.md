@@ -231,4 +231,6 @@ its words don't survive the exit; after that the phone's own screen timeout appl
   is declared only for the Digital Asset Links and related-origins fetches and the optional site
   icons.
 - The `Build APK` workflow is manual (`workflow_dispatch`), and its actions are pinned to commit
-  SHAs. How to use it, sign and publish releases is in [BUILDING.md](BUILDING.md).
+  SHAs. Building, signing and publishing are separate jobs, so the signing key and the
+  repository write token never meet the code a build runs. How to use it is in
+  [BUILDING.md](BUILDING.md).
