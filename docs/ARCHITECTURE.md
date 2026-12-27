@@ -64,9 +64,9 @@ StrongBox AES-256-GCM "meta" key   unlocked-device-required, no per-use auth
 StrongBox AES-256-GCM "auth" key   unlocked-device-required, biometric/PIN per operation (timeout 0)
   └─ wraps secretDek (software AES-256)
        └─ seals each passkey's private key + PRF key (AAD = credential ID) and the backup passphrase
-StrongBox ECDSA P-256 key, one per secure-element passkey
-                                   unlocked-device-required, biometric/PIN per signature (timeout 0)
-  └─ is the passkey's private key: it signs inside StrongBox and is never exported
+StrongBox ECDSA P-256 key + HMAC-SHA-256 key, one pair per secure-element passkey
+                                   unlocked-device-required, biometric/PIN per operation (timeout 0)
+  └─ are the passkey's private key and PRF key: they sign and compute inside StrongBox, never exported
 ```
 
 Why it is shaped this way:
@@ -120,8 +120,8 @@ builds authenticator data and responses, and returns the JSON the browser or app
   helper (`WellKnown.kt`) and fail closed. Because of these network calls,
   listing runs on a background coroutine, not the binder thread.
 - **Algorithm choice:** among the algorithms the RP offers, the app picks by default ML-DSA
-  (44/65/87, COSE -48/-49/-50) first because it is post-quantum, then ES384 (-35), then ES256 (-7),
-  then Ed25519 (-8 `EdDSA` or -19). ES384 comes
+  first because it is post-quantum (ML-DSA-87, -65, -44: COSE -50, -49, -48), then ES384 (-35),
+  then ES256 (-7), then Ed25519 (-8 `EdDSA` or -19). ES384 comes
   before ES256 for its greater security margin; that choice is less common, so on sites that
   offer both it makes the passkey easier to tell apart from mainstream providers (see
   SECURITY.md). ES256 comes before Ed25519 because it is what mainstream providers pick. The user
@@ -135,8 +135,9 @@ builds authenticator data and responses, and returns the JSON the browser or app
   algorithm IDs -48/-49/-50.
 - **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
   `HMAC-SHA-256(prfKey, SHA-256("WebAuthn PRF" || 0x00 || input))`, the WebAuthn PRF salt
-  derivation on top of CTAP2 `hmac-secret`-style evaluation. Both `eval` and `evalByCredential`
-  are supported, at creation and at sign-in. When a site receives PRF output, the passkey is
+  derivation on top of CTAP2 `hmac-secret`-style evaluation. `eval` is supported at creation and
+  at sign-in, `evalByCredential` at sign-in, both checked against WebAuthn's rules before any
+  prompt. When a site receives PRF output, the passkey is
   marked `prfUsed`, and its details say it's used for encryption.
 - **Response properties:**
 
@@ -183,12 +184,14 @@ builds authenticator data and responses, and returns the JSON the browser or app
 
 ## UI
 
-Jetpack Compose with Material 3, using a fixed brown palette (a chest) instead of dynamic colour.
-It has two screens: a list of passkeys (with a details dialog for renaming and deleting) and a
-settings page behind the cog for backups, the site-icons setting and the system provider settings. `ProviderActivity` is translucent,
-and the user sees only the system biometric prompt from it, preceded in "ask every time" mode by a
-Material dialog asking where to keep the new passkey (Material in both looks, because it appears
-over the browser or app that asked).
+Jetpack Compose with Material 3, in one of two looks: a wooden chest (the default), or Material
+with colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog
+for renaming and deleting), the QR scanner, and the settings behind the cog: backups, appearance,
+site icons, the system provider settings, passkey storage, algorithm priority and credits.
+`ProviderActivity` is translucent, and the user sees only the system biometric prompt from it,
+preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced
+in "secure element only" mode by one saying why none was created. These dialogs are Material in
+both looks, because they appear over the browser or app that asked.
 
 **Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
 translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).

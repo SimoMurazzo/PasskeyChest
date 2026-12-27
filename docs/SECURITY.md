@@ -46,6 +46,12 @@ everywhere.
 page asking isn't exactly the site the passkey belongs to (a subdomain, another port or a
 related origin), the approval prompt shows "Requested by" with that page's address.
 
+**PRF outputs go to whoever asked.** A PRF output is a reusable secret, and the same passkey
+gives the same output to every website or app allowed to use it (the site, its subdomains, its
+related sites, its linked apps). Every approval that releases one says so and, as for signatures,
+names the requester when it isn't the site itself. With a vault passkey that is the sign-in or
+creation prompt; with a secure-element passkey, the second prompt.
+
 **Related origins:** a site that lists another domain in its file lets that domain use its
 passkeys, so the file is trusted as published, like `assetlinks.json` below. The fetch happens
 only for a site that has a matching passkey on this device (when listing) or that the user picked
@@ -93,11 +99,6 @@ a web origin.
 - **Privacy:** the fetch tells the site's server that some app on this device is asking for its
   passkey, along with your IP address. The request carries no identifiers or cookies, and it
   happens only when you are signing in to that site from an app.
-- **PRF outputs go to whoever asked.** A PRF output is a reusable secret, and the same passkey
-  gives the same output to every website or app allowed to use it (the site, its subdomains,
-  its related sites, its linked apps). Every approval that releases one says so and, as for
-  signatures, names the requester when it isn't the site itself. With a vault passkey that is
-  the sign-in or creation prompt; with a secure-element passkey, the second prompt.
 
 ## What network requests reveal
 
@@ -164,7 +165,7 @@ What that costs:
   allow that. Data a site encrypted with these outputs is lost with the passkey, as it is in no
   backup.
 - **Honest flags, which stand out.** They report BE=0 and BS=0 (not backup-eligible, not backed
-  up), unlike the app's other passkeys, so a site can tell the two kinds apart.
+  up), while vault passkeys report BE=1, so a site can tell the two kinds apart.
 - **Metadata is unchanged.** The site, account name and dates are in the vault like any other
   passkey's.
 
@@ -230,8 +231,10 @@ Remaining risks:
   they report BS=0, so a site may suggest adding another sign-in method, which is right for a
   passkey that exists only on this phone. Registration always reports BS=0, and some sites only
   look at that. The app can't know whether a backup file still exists, so BS is never cleared.
-- **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs, the BE/BS flags and an ES256
-  preference keep ordinary registrations looking like mainstream providers. Some signals remain:
+- **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs and an ES256 preference keep
+  ordinary registrations looking like mainstream providers. Some signals remain:
+  - At registration a vault passkey reports BE=1, BS=0. Synced providers usually report BS=1
+    there, though BS=0 is also what they report before their first sync.
   - Choosing ML-DSA is rare, so it is identifying on the few sites that offer it.
   - By default ES384 is preferred over ES256. Mainstream providers pick ES256, so on sites that
     offer both, choosing ES384 stands out. Moving P-256 above P-384 in settings avoids this.

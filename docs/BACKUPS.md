@@ -13,12 +13,16 @@ How backups behave, and the backup file format. The design reasons are in
 - Passkeys kept in the secure element are not in any export: their keys can't leave it. Before
   writing anything, Export says how many passkeys the backup will hold and how many it can't
   include. With nothing it can include, it writes no file.
+- Each passkey the export includes counts as backed up from then on: its sign-ins report the
+  WebAuthn BS flag, and its details say "in a backup". This is recorded only once the file has
+  been written.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
   files keep their old passphrase.
 - **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already
   present and never deletes or replaces one. If it adds a passkey to an account that already has
   one on this device, the most recently created stays as it is and the others get "(old)" added
-  to their names.
+  to their names ("(vecchia)" when the app is in Italian). Imported passkeys count as backed up.
+  A file whose keys have the wrong size or form is refused.
 - Creating a second passkey for an account never deletes the first: it is kept with "(old)" added
   to its name, until you delete it yourself.
 
