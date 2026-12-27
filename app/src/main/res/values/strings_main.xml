@@ -102,7 +102,8 @@
     <string name="main_last_used">Last used</string>
     <string name="main_kept_in">Kept in</string>
     <string name="main_kept_in_hardware">Secure element, can\'t be exported</string>
-    <string name="main_kept_in_vault">Encrypted vault, exportable</string>
+    <string name="main_kept_in_vault">Encrypted vault, not in a backup yet</string>
+    <string name="main_kept_in_vault_backed_up">Encrypted vault, in a backup</string>
     <string name="main_prf_used">Used for encryption</string>
     <string name="main_prf_used_yes">Yes: the site has derived keys from it (PRF)</string>
     <string name="main_prf_used_no">No recorded use</string>

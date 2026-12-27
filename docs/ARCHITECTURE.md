@@ -143,7 +143,8 @@ builds authenticator data and responses, and returns the JSON the browser or app
   | Property | Value | Why |
   |---|---|---|
   | UP, UV flags | always set | every operation requires biometric/PIN |
-  | BE, BS flags | both set on new passkeys | match synced providers so responses don't stand out (see SECURITY.md) |
+  | BE flag | set on new vault passkeys | they can be exported (secure-element passkeys: off) |
+  | BS flag | set once the passkey is in a backup file | never at registration; see SECURITY.md |
   | AAGUID | all zeros | spec value for "not identified", shared by many authenticators |
   | Credential ID | 16 random bytes | the length Google Password Manager and Bitwarden use |
   | Attestation | `none` | there is no attestation key; claiming one would be meaningless |
@@ -152,9 +153,10 @@ builds authenticator data and responses, and returns the JSON the browser or app
   | Attachment | `platform` | the passkey lives on this phone |
   | `credProps` | `rk: true` when asked | every passkey is discoverable, so it can be offered without the site sending its ID |
 
-  Each passkey stores the BE/BS value it was created with and always reports that value, because
+  Each passkey stores the BE value it was created with and always reports that value, because
   relying parties may reject a passkey whose BE flag changes. Passkeys from builds without
-  backups report both off.
+  backups report it off. BS may change: it is set from the first sign-in after an export that
+  included the passkey has been written, or after the passkey was restored from a backup.
 
 ## Backups
 

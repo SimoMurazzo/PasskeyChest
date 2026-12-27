@@ -49,7 +49,8 @@ fun Vault.importAll(session: SecretSession, items: List<BackupPasskey>): ImportR
             if (id in existing) continue
             existing += id
             add(session, secret, p.credentialId, p.rpId, p.rpName, p.userId, p.userName, p.userDisplayName, p.alg, p.createdAt, p.label, p.backupEligible,
-                prfUsed = p.prfUsed, markExistingOld = false)
+                // It came from a backup file, so it is in one.
+                prfUsed = p.prfUsed, backedUp = true, markExistingOld = false)
             imported++
             val account = p.rpId to B64.encode(p.userId)
             if (account in accountsBefore) joined[account] = p.rpId to p.userId

@@ -54,8 +54,8 @@ object WebAuthn {
     private const val FLAG_UV = 0x04
     // Backup Eligible: the key can leave the device (manual encrypted export).
     private const val FLAG_BE = 0x08
-    // Backup State: set together with BE, as synced passkey providers do, so responses don't stand
-    // out. (Backups are manual exports; BE without BS would be a rare, identifying combination.)
+    // Backup State: set once the passkey is in a backup file (see PasskeyEntry.backedUp). Never at
+    // registration: a new passkey can't be in a backup yet.
     private const val FLAG_BS = 0x10
     private const val FLAG_AT = 0x40
 
@@ -170,7 +170,7 @@ object WebAuthn {
     fun registrationAuthData(rpId: String, credentialId: ByteArray, coseKey: ByteArray, backupEligible: Boolean): ByteArray =
         ByteBuffer.allocate(32 + 1 + 4 + 16 + 2 + credentialId.size + coseKey.size)
             .put(sha256(rpId.toByteArray()))
-            .put((FLAG_UP or FLAG_UV or FLAG_AT or be(backupEligible)).toByte())
+            .put((FLAG_UP or FLAG_UV or FLAG_AT or (if (backupEligible) FLAG_BE else 0)).toByte())
             .putInt(0) // signature counter: not used by multi-device-style passkeys
             .put(AAGUID)
             .putShort(credentialId.size.toShort())
@@ -178,14 +178,12 @@ object WebAuthn {
             .put(coseKey)
             .array()
 
-    fun assertionAuthData(rpId: String, backupEligible: Boolean): ByteArray =
+    fun assertionAuthData(rpId: String, backupEligible: Boolean, backedUp: Boolean): ByteArray =
         ByteBuffer.allocate(37)
             .put(sha256(rpId.toByteArray()))
-            .put((FLAG_UP or FLAG_UV or be(backupEligible)).toByte())
+            .put((FLAG_UP or FLAG_UV or (if (backupEligible) FLAG_BE else 0) or (if (backupEligible && backedUp) FLAG_BS else 0)).toByte())
             .putInt(0)
             .array()
-
-    private fun be(eligible: Boolean) = if (eligible) FLAG_BE or FLAG_BS else 0
 
     fun attestationObjectNone(authData: ByteArray): ByteArray = Cbor.encode(
         CBORObject.NewMap()

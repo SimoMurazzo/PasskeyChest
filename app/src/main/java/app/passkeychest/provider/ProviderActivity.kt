@@ -241,7 +241,7 @@ class ProviderActivity : ComponentActivity() {
 
         val title = getString(R.string.provider_sign_in_title, rpId)
         val subtitle = subtitleFor(entry.userName, caller)
-        val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible)
+        val authData = WebAuthn.assertionAuthData(rpId, entry.backupEligible, entry.backedUp)
         var prfGiven = false
         val json = if (entry.hardware) {
             // The secure element signs: the private key never enters this process, and the vault

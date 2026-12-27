@@ -49,12 +49,12 @@ class SecureElementPasskeyTest {
 
     @Test fun flagsSayNotBackedUp() {
         val be = 0x08; val bs = 0x10; val upUv = 0x05
-        val assertion = WebAuthn.assertionAuthData("example.com", backupEligible = false)
+        val assertion = WebAuthn.assertionAuthData("example.com", backupEligible = false, backedUp = false)
         assertEquals(upUv, assertion[32].toInt() and 0xff)
         val registration = WebAuthn.registrationAuthData("example.com", ByteArray(16), ByteArray(77), backupEligible = false)
         assertEquals(0, registration[32].toInt() and (be or bs))
-        // A vault passkey still reports both.
-        assertEquals(be or bs, WebAuthn.assertionAuthData("example.com", backupEligible = true)[32].toInt() and (be or bs))
+        // A vault passkey reports BE, and BS once it is in a backup.
+        assertEquals(be or bs, WebAuthn.assertionAuthData("example.com", backupEligible = true, backedUp = true)[32].toInt() and (be or bs))
     }
 
     /** PRF is enabled at creation, with outputs when the site gave inputs; the outputs come from the secure element. */

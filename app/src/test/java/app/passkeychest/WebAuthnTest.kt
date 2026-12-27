@@ -114,8 +114,8 @@ class WebAuthnTest {
         val key = PasskeyKeys.generate(PasskeyAlgorithm.ES256)
         val credId = ByteArray(32) { 7 }
         val authData = WebAuthn.registrationAuthData("webauthn.io", credId, key.coseKey, backupEligible = true)
-        // Flags: UP | UV | BE | BS | AT.
-        assertEquals(0x5d, authData[32].toInt() and 0xff)
+        // Flags: UP | UV | BE | AT. Never BS at registration: a new passkey is in no backup yet.
+        assertEquals(0x4d, authData[32].toInt() and 0xff)
         assertArrayEquals(ByteArray(16), authData.copyOfRange(37, 53))
         assertEquals(0x45, WebAuthn.registrationAuthData("webauthn.io", credId, key.coseKey, false)[32].toInt() and 0xff)
         val att = CBORObject.DecodeFromBytes(WebAuthn.attestationObjectNone(authData))
@@ -124,9 +124,11 @@ class WebAuthnTest {
         val cose = CBORObject.DecodeFromBytes(authData.copyOfRange(37 + 16 + 2 + 32, authData.size))
         assertEquals(-7, cose[CBORObject.FromObject(3)].AsInt32())
 
-        val assertion = WebAuthn.assertionAuthData("webauthn.io", backupEligible = true)
+        val assertion = WebAuthn.assertionAuthData("webauthn.io", backupEligible = true, backedUp = true)
         assertEquals(0x1d, assertion[32].toInt() and 0xff)
-        assertEquals(0x05, WebAuthn.assertionAuthData("webauthn.io", false)[32].toInt() and 0xff)
+        // BS only once the passkey is in a backup file.
+        assertEquals(0x0d, WebAuthn.assertionAuthData("webauthn.io", true, backedUp = false)[32].toInt() and 0xff)
+        assertEquals(0x05, WebAuthn.assertionAuthData("webauthn.io", false, backedUp = false)[32].toInt() and 0xff)
         val cdh = WebAuthn.sha256("cd".toByteArray())
         val sig = PasskeyKeys.sign(PasskeyAlgorithm.ES256, key.privateKey, assertion + cdh)
         val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key.spki))

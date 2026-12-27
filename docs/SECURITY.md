@@ -225,10 +225,11 @@ Remaining risks:
 
 ## Deliberate trade-offs
 
-- **BS (backed up) is claimed but not guaranteed.** New passkeys in the vault report BE=1, BS=1 like synced
-  providers, so responses don't stand out. Nothing is synced; a passkey is backed up only if the
-  user exported after creating it. A site that relies on BS to decide whether to suggest a
-  second sign-in method may stop doing so.
+- **BS (backed up) means "in a backup file".** Vault passkeys report BE=1, and BS=1 once an export
+  that included them has been written, or once they were restored from a backup. Until then
+  they report BS=0, so a site may suggest adding another sign-in method, which is right for a
+  passkey that exists only on this phone. Registration always reports BS=0, and some sites only
+  look at that. The app can't know whether a backup file still exists, so BS is never cleared.
 - **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs, the BE/BS flags and an ES256
   preference keep ordinary registrations looking like mainstream providers. Some signals remain:
   - Choosing ML-DSA is rare, so it is identifying on the few sites that offer it.

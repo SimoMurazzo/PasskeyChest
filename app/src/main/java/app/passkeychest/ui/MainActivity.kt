@@ -144,6 +144,7 @@ import app.passkeychest.crypto.confirmUser
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
 import app.passkeychest.provider.SiteIcons
+import app.passkeychest.util.B64
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.SecretSession
 import app.passkeychest.vault.Vault
@@ -376,14 +377,14 @@ private fun App(activity: MainActivity) {
         pendingPassphrase = null
         if (uri == null) return@rememberLauncherForActivityResult
         run(context.getString(R.string.main_exporting)) {
-            val (count, data) = activity.withSecrets(
+            val (ids, data) = activity.withSecrets(
                 context.getString(R.string.main_export_prompt_title), context.getString(R.string.main_export_prompt_subtitle),
             ) { vault, session ->
                 newPassphrase?.let { vault.setBackupPassword(session, it) }
                 val passphrase = checkNotNull(vault.backupPassword(session)) { context.getString(R.string.main_no_backup_passphrase) }
                 val items = vault.exportAll(session)
                 try {
-                    items.size to BackupCodec.encrypt(items, passphrase)
+                    items.map { B64.encode(it.credentialId) } to BackupCodec.encrypt(items, passphrase)
                 } finally {
                     items.forEach { it.privateKey.fill(0); it.prfKey.fill(0) }
                 }
@@ -392,7 +393,10 @@ private fun App(activity: MainActivity) {
             check(data.size <= BackupCodec.MAX_FILE_BYTES) { context.getString(R.string.main_backup_too_large) }
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
+                // Only once the file is written: from now on sign-ins report these as backed up (BS).
+                Vault.get(context).markBackedUp(ids)
             }
+            val count = ids.size
             // Their keys can't leave the secure element, so they are in no backup.
             val skipped = passkeys.count { it.hardware }
             context.resources.getQuantityString(R.plurals.main_exported, count, count) +
@@ -817,7 +821,11 @@ private fun App(activity: MainActivity) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             DetailLine(stringResource(R.string.main_account), listOf(p.userName, p.userDisplayName).filter { !it.isNullOrBlank() }.distinct().joinToString(" · "))
                             DetailLine(stringResource(R.string.main_algorithm), p.alg.label)
-                            DetailLine(stringResource(R.string.main_kept_in), stringResource(if (p.hardware) R.string.main_kept_in_hardware else R.string.main_kept_in_vault))
+                            DetailLine(stringResource(R.string.main_kept_in), stringResource(when {
+                                p.hardware -> R.string.main_kept_in_hardware
+                                p.backedUp -> R.string.main_kept_in_vault_backed_up
+                                else -> R.string.main_kept_in_vault
+                            }))
                             DetailLine(stringResource(R.string.main_prf_used), stringResource(if (p.prfUsed) R.string.main_prf_used_yes else R.string.main_prf_used_no))
                             DetailLine(stringResource(R.string.main_created), date.format(Date(p.createdAt)))
                             val lastUsedLabel = stringResource(R.string.main_last_used)

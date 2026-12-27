@@ -95,7 +95,8 @@
     <string name="main_last_used">Ultimo uso</string>
     <string name="main_kept_in">Conservata in</string>
     <string name="main_kept_in_hardware">Chip di sicurezza, non esportabile</string>
-    <string name="main_kept_in_vault">Cassaforte cifrata, esportabile</string>
+    <string name="main_kept_in_vault">Cassaforte cifrata, non ancora in un backup</string>
+    <string name="main_kept_in_vault_backed_up">Cassaforte cifrata, in un backup</string>
     <string name="main_prf_used">Usata per la crittografia</string>
     <string name="main_prf_used_yes">Sì: il sito ne ha derivato chiavi (PRF)</string>
     <string name="main_prf_used_no">Nessun uso registrato</string>

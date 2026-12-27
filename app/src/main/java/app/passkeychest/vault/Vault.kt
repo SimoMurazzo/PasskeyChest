@@ -32,8 +32,8 @@ class PasskeyEntry(
     /** Optional user-chosen name for this entry, independent of the account's user name. */
     val label: String? = null,
     /**
-     * Reported as the WebAuthn BE and BS flags. Fixed at creation (relying parties may reject a
-     * change): true for passkeys created since manual export existed, false for older ones.
+     * Reported as the WebAuthn BE flag. Fixed at creation (relying parties may reject a change):
+     * true for vault passkeys created since manual export existed, false for older ones.
      */
     val backupEligible: Boolean = false,
     /**
@@ -47,10 +47,17 @@ class PasskeyEntry(
      * derived from it. Only known from when PasskeyChest started recording it.
      */
     val prfUsed: Boolean = false,
+    /**
+     * Reported as the WebAuthn BS flag: the passkey is in a backup file, because an export that
+     * included it was written, or because it was restored from one. Never cleared: the app can't
+     * know whether that file still exists.
+     */
+    val backedUp: Boolean = false,
 ) {
     val idB64: String get() = B64.encode(credentialId)
-    fun withLastUsed(t: Long, prf: Boolean = false) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware, prfUsed || prf)
-    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware, prfUsed)
+    fun withLastUsed(t: Long, prf: Boolean = false) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware, prfUsed || prf, backedUp)
+    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware, prfUsed, backedUp)
+    fun withBackedUp() = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, label, backupEligible, hardware, prfUsed, true)
 
     /** The account as the relying party named it. */
     val accountName: String get() = userDisplayName?.takeIf { it.isNotBlank() } ?: userName
@@ -150,6 +157,13 @@ class Vault private constructor(context: Context) {
         save(s.copy(passkeys = markOlder(s.passkeys, rpId, userId, oldWord())))
     }
 
+    /** Records that the passkeys with these [credentialIds] are now in a written backup file. */
+    @Synchronized
+    fun markBackedUp(credentialIds: Collection<String>) {
+        val s = load()
+        save(s.copy(passkeys = s.passkeys.map { if (it.idB64 in credentialIds) it.withBackedUp() else it }))
+    }
+
     /** Records a sign-in; [prf] when the site received PRF output with it. */
     @Synchronized
     fun markUsed(credentialId: ByteArray, prf: Boolean = false) {
@@ -233,6 +247,7 @@ class Vault private constructor(context: Context) {
         label: String? = null,
         backupEligible: Boolean = true,
         prfUsed: Boolean = false,
+        backedUp: Boolean = false,
         markExistingOld: Boolean = true,
     ): PasskeyEntry {
         val encoded = secret.encode()
@@ -241,7 +256,7 @@ class Vault private constructor(context: Context) {
             PasskeyEntry(
                 credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
                 sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
-                backupEligible, prfUsed = prfUsed,
+                backupEligible, prfUsed = prfUsed, backedUp = backedUp,
             ),
             markExistingOld,
         )
@@ -369,6 +384,7 @@ class Vault private constructor(context: Context) {
         .put("backupEligible", e.backupEligible)
         .apply { if (e.hardware) put("hardware", true) }
         .apply { if (e.prfUsed) put("prfUsed", true) }
+        .apply { if (e.backedUp) put("backedUp", true) }
 
     private fun entryFromJson(o: JSONObject) = PasskeyEntry(
         credentialId = B64.decode(o.getString("credentialId")),
@@ -385,6 +401,7 @@ class Vault private constructor(context: Context) {
         backupEligible = o.optBoolean("backupEligible", false),
         hardware = o.optBoolean("hardware", false),
         prfUsed = o.optBoolean("prfUsed", false),
+        backedUp = o.optBoolean("backedUp", false),
     )
 
     companion object {
