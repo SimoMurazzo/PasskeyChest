@@ -52,7 +52,7 @@
     <string name="settings_storage_vault">Cassaforte cifrata</string>
     <string name="settings_storage_vault_summary">Usa la tua priorità degli algoritmi. Inclusa quando esporti un backup.</string>
     <string name="settings_storage_secure_element">Solo chip di sicurezza</string>
-    <string name="settings_storage_secure_element_summary">Chiavi P-256 che non lasciano mai il chip di sicurezza di questo telefono. Non esportabili.</string>
+    <string name="settings_storage_secure_element_summary">Chiavi P-256 che non lasciano mai il chip di sicurezza di questo telefono. Non esportabili. Non disponibile per i siti che non accettano P-256.</string>
     <string name="settings_storage_ask">Chiedi ogni volta</string>
     <string name="settings_storage_ask_summary">Scegli quando viene creata una passkey.</string>
     <string name="settings_storage_intro">Dove viene conservata la chiave privata di una nuova passkey. Le passkey che hai già restano dove sono.</string>
@@ -63,6 +63,10 @@
     <string name="settings_storage_choice_title">Dove vuoi conservare questa passkey?</string>
     <string name="settings_storage_choice_for">Per %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Inclusa quando esporti un backup.</string>
+    <string name="settings_storage_choice_no_p256">%1$s non accetta chiavi P-256, quindi per questo sito il chip di sicurezza non può essere usato.</string>
+    <string name="settings_storage_refused_title">Nessuna passkey creata</string>
+    <string name="settings_storage_refused_text">%1$s non accetta chiavi P-256, necessarie per il chip di sicurezza, e l\'archiviazione passkey è impostata su Solo chip di sicurezza. Per creare una passkey per questo sito, scegli un\'altra opzione nelle impostazioni di PasskeyChest.</string>
+    <string name="settings_ok">OK</string>
     <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Non lascia mai il chip di sicurezza di questo telefono e non può essere esportata.</string>
     <string name="settings_cancel">Annulla</string>
 

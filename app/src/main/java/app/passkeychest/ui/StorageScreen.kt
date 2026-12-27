@@ -101,12 +101,15 @@ private val StorageMode.icon: Int
 /**
  * Asked while a passkey is being created, when the user chose to be asked: the vault, with
  * [vaultAlgorithm], exportable, or the secure element. [onChoose] gets true for the secure
- * element. Always a Material dialog: it appears over the browser or app that asked, not in the chest.
+ * element. Without [secureElementAvailable] (the site doesn't accept P-256) only the vault is
+ * offered, and the dialog says why. Always a Material dialog: it appears over the browser or app
+ * that asked, not in the chest.
  */
 @Composable
 fun StorageChoiceDialog(
     rpId: String,
     vaultAlgorithm: PasskeyAlgorithm,
+    secureElementAvailable: Boolean,
     onChoose: (secureElement: Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -117,10 +120,23 @@ fun StorageChoiceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.settings_storage_choice_for, rpId))
                 Choice(StorageMode.Vault.label, stringResource(R.string.settings_storage_choice_vault_summary, vaultAlgorithm.label)) { onChoose(false) }
-                Choice(StorageMode.SecureElement.label, stringResource(R.string.settings_storage_choice_secure_element_summary)) { onChoose(true) }
+                if (secureElementAvailable) {
+                    Choice(StorageMode.SecureElement.label, stringResource(R.string.settings_storage_choice_secure_element_summary)) { onChoose(true) }
+                } else Text(stringResource(R.string.settings_storage_choice_no_p256, rpId))
             }
         },
         confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+/** Shown when "Secure element only" stops a registration, so the user knows why nothing was created. */
+@Composable
+fun StorageRefusedDialog(rpId: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_storage_refused_title)) },
+        text = { Text(stringResource(R.string.settings_storage_refused_text, rpId)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_ok)) } },
     )
 }
 

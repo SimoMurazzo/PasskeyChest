@@ -144,8 +144,9 @@ What that costs:
 - **No backup.** Export skips them and says how many. Losing or resetting the phone, removing the
   app or its data, or removing the screen lock destroys them for good. Keep another way into
   those accounts.
-- **P-256 only.** A site must accept ES256. Where it doesn't, the passkey is kept in the vault
-  instead, and the approval prompt says so. ES256 is not post-quantum.
+- **P-256 only.** A site must accept ES256. Where it doesn't, nothing is substituted silently:
+  "Secure element only" creates no passkey and tells the user why, and "Ask every time" offers
+  the vault or cancelling. ES256 is not post-quantum.
 - **PRF takes a second confirmation.** The passkey's PRF key is a second key in the secure
   element (HMAC-SHA-256), equally non-exportable, so PRF outputs are computed there and the key
   is never in the app's memory. The secure element authorizes one operation for each

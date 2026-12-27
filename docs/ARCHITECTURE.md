@@ -87,7 +87,8 @@ Why it is shaped this way:
   `BiometricPrompt` and the chip signs; the vault's secret key is not unwrapped. At registration
   the approval is bound to a first signature with the new key, which is discarded; a cancelled or
   failed registration deletes the key. StrongBox signs only with P-256 here, so the site must
-  accept ES256; where it doesn't, the passkey goes to the vault and the prompt says so. These
+  accept ES256; where it doesn't, `StoragePlan` refuses and says why, or in "ask every time"
+  mode offers the vault or cancelling. These
   passkeys report BE=0 and BS=0, are skipped by export, and their keys are deleted with the
   passkey. Their PRF key is an HMAC-SHA-256 key in StrongBox with the same per-use
   authentication: when a sign-in asks for PRF output, `ProviderActivity` shows one more prompt

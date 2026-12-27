@@ -43,6 +43,7 @@ import app.passkeychest.crypto.authorize
 import app.passkeychest.ui.followAppLanguage
 import app.passkeychest.ui.OverOtherAppsTheme
 import app.passkeychest.ui.StorageChoiceDialog
+import app.passkeychest.ui.StorageRefusedDialog
 import app.passkeychest.util.B64
 import app.passkeychest.vault.PasskeySecret
 import app.passkeychest.vault.Vault
@@ -127,14 +128,20 @@ class ProviderActivity : ComponentActivity() {
         val plan = StoragePlan.of(StorageMode.load(this), options.algorithms)
         val inSecureElement = when (plan) {
             StoragePlan.SecureElement -> true
-            StoragePlan.Ask -> askStorage(rpId, alg)
-            StoragePlan.Vault, StoragePlan.VaultBecauseNoP256 -> false
+            StoragePlan.Ask -> askStorage(rpId, alg, secureElementAvailable = true)
+            StoragePlan.AskVaultOnly -> askStorage(rpId, alg, secureElementAvailable = false)
+            StoragePlan.Vault -> false
+            StoragePlan.Refuse -> {
+                // "Secure element only" means only: never an exportable passkey instead. Say why, then fail.
+                tellStorageRefused(rpId)
+                throw CreateFailure(CreatePublicKeyCredentialDomException(NotSupportedError(),
+                    "The site doesn't accept P-256 keys, which the secure element requires"))
+            }
         }
         val notices = listOfNotNull(
             caller.requesterNotice(this, rpId),
             getString(R.string.provider_existing_marked_old).takeIf { hasExisting },
             getString(R.string.provider_kept_in_secure_element).takeIf { inSecureElement },
-            getString(R.string.provider_no_p256, rpId).takeIf { plan == StoragePlan.VaultBecauseNoP256 },
         ).joinToString(" ").ifEmpty { null }
         // 16 random bytes, the length Google Password Manager and Bitwarden use.
         val credentialId = Aead.randomBytes(16)
@@ -290,24 +297,42 @@ class ProviderActivity : ComponentActivity() {
 
     // ---------------- Helpers ----------------
 
-    private class StorageQuestion(val rpId: String, val vaultAlgorithm: PasskeyAlgorithm, val answer: CompletableDeferred<Boolean>)
+    /**
+     * A dialog about where the new passkey is kept: the choice ([vaultAlgorithm] set; answers true
+     * for the secure element) or, with [vaultAlgorithm] null, the notice that none was created.
+     */
+    private class StorageQuestion(
+        val rpId: String, val vaultAlgorithm: PasskeyAlgorithm?, val secureElementAvailable: Boolean,
+        val answer: CompletableDeferred<Boolean>,
+    )
 
-    /** The question on screen in "ask every time" mode, if any. */
+    /** The storage dialog on screen, if any. */
     private var storageQuestion by mutableStateOf<StorageQuestion?>(null)
 
     /**
-     * Asks where to keep the new passkey; true means the secure element. Cancelling cancels the
-     * request. The screen only gets content for this question, so other requests stay as light as before.
+     * Asks where to keep the new passkey; true means the secure element. Without
+     * [secureElementAvailable] the only choices are the vault and cancelling. Cancelling cancels
+     * the request.
      */
-    private suspend fun askStorage(rpId: String, vaultAlgorithm: PasskeyAlgorithm): Boolean {
-        val question = StorageQuestion(rpId, vaultAlgorithm, CompletableDeferred())
+    private suspend fun askStorage(rpId: String, vaultAlgorithm: PasskeyAlgorithm, secureElementAvailable: Boolean): Boolean =
+        showStorageDialog(StorageQuestion(rpId, vaultAlgorithm, secureElementAvailable, CompletableDeferred()))
+
+    /** Tells the user that "Secure element only" stopped this registration; returns when dismissed. */
+    private suspend fun tellStorageRefused(rpId: String) {
+        showStorageDialog(StorageQuestion(rpId, null, false, CompletableDeferred()))
+    }
+
+    /** The screen only gets content for these dialogs, so other requests stay as light as before. */
+    private suspend fun showStorageDialog(question: StorageQuestion): Boolean {
         storageQuestion = question
         setContent {
             OverOtherAppsTheme {
                 storageQuestion?.let { q ->
-                    StorageChoiceDialog(
+                    if (q.vaultAlgorithm == null) StorageRefusedDialog(q.rpId) { q.answer.complete(false) }
+                    else StorageChoiceDialog(
                         rpId = q.rpId,
                         vaultAlgorithm = q.vaultAlgorithm,
+                        secureElementAvailable = q.secureElementAvailable,
                         onChoose = { q.answer.complete(it) },
                         onCancel = { q.answer.completeExceptionally(AuthFailedException(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, "Cancelled")) },
                     )

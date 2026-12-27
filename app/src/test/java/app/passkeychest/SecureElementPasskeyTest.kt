@@ -40,10 +40,11 @@ class SecureElementPasskeyTest {
         assertEquals(StoragePlan.SecureElement, StoragePlan.of(StorageMode.SecureElement, emptyList()))
     }
 
-    @Test fun withoutP256ThePasskeyGoesToTheVaultAndNothingIsAsked() {
+    @Test fun withoutP256TheStrictModeRefusesAndTheOthersSayWhatHappens() {
         assertEquals(StoragePlan.Vault, StoragePlan.of(StorageMode.Vault, noP256))
-        assertEquals(StoragePlan.VaultBecauseNoP256, StoragePlan.of(StorageMode.SecureElement, noP256))
-        assertEquals(StoragePlan.Vault, StoragePlan.of(StorageMode.Ask, noP256))
+        // "Only" means only: never the vault instead. "Ask" still asks, with the vault as the one choice.
+        assertEquals(StoragePlan.Refuse, StoragePlan.of(StorageMode.SecureElement, noP256))
+        assertEquals(StoragePlan.AskVaultOnly, StoragePlan.of(StorageMode.Ask, noP256))
     }
 
     @Test fun flagsSayNotBackedUp() {
