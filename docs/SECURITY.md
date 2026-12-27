@@ -243,6 +243,10 @@ Remaining risks:
 - **Removing the screen lock** permanently invalidates every StrongBox key, and every passkey on
   the device is lost. The app offers to erase the vault, and recovery is from a backup, except
   for passkeys kept in the secure element, which are in none.
+- **A vault that can't be opened** is not always lost. The app first offers to try again, and
+  advises erasing only when the Keystore reports the keys as permanently invalid. Erasing says
+  what can't be restored and needs the fingerprint or PIN, because it also destroys the
+  secure-element passkeys.
 - **Backup security** rests on the passphrase (~129 bits) and Argon2id. Where the backup file is
   stored is the user's choice. Anyone who has both the file and the passphrase has every passkey
   in it.

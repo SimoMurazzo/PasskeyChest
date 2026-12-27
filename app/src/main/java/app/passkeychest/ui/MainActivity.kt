@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Intent
 import android.os.Bundle
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +21,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -149,6 +151,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.UnrecoverableKeyException
 import java.text.DateFormat
 import java.util.Date
 import javax.crypto.AEADBadTagException
@@ -274,6 +277,8 @@ private fun App(activity: MainActivity) {
     val wood = woodPalette()
     var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    // The Keystore says the vault's keys are gone for good, as opposed to a failure that may pass.
+    var loadErrorPermanent by remember { mutableStateOf(false) }
     var providerEnabled by remember { mutableStateOf(true) }
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -292,9 +297,12 @@ private fun App(activity: MainActivity) {
         runCatching {
             withContext(Dispatchers.IO) {
                 val v = Vault.get(context)
-                val icons = v.icons().mapNotNull { (rp, png) ->
-                    BitmapFactory.decodeByteArray(png, 0, png.size)?.let { rp to it.asImageBitmap() }
-                }.toMap()
+                // Icons are decoration: a failure with them must not look like a vault that can't be opened.
+                val icons = runCatching {
+                    v.icons().mapNotNull { (rp, png) ->
+                        BitmapFactory.decodeByteArray(png, 0, png.size)?.let { rp to it.asImageBitmap() }
+                    }.toMap()
+                }.getOrDefault(emptyMap())
                 Loaded(
                     v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })),
                     v.hasBackupPassword(), v.fetchIconsEnabled(), icons,
@@ -303,7 +311,11 @@ private fun App(activity: MainActivity) {
         }.onSuccess {
             passkeys = it.passkeys; hasBackupPassword = it.hasBackupPassword
             fetchIcons = it.fetchIcons; siteIcons = it.icons; loadError = null
-        }.onFailure { loadError = it.message ?: it.toString() }
+        }.onFailure {
+            loadError = it.message ?: it.toString()
+            loadErrorPermanent = generateSequence(it) { e -> e.cause }
+                .any { e -> e is KeyPermanentlyInvalidatedException || e is UnrecoverableKeyException }
+        }
     }
 
     fun run(label: String, action: suspend () -> String?) {
@@ -569,7 +581,8 @@ private fun App(activity: MainActivity) {
             loadError?.let { err ->
                 Box(Modifier.padding(16.dp)) {
                     ErrorCard(
-                        stringResource(R.string.main_vault_error, err),
+                        stringResource(if (loadErrorPermanent) R.string.main_vault_keys_gone else R.string.main_vault_error, err),
+                        onRetry = { scope.launch { refresh() } },
                     ) { dialog = Dialog.ConfirmErase }
                 }
             }
@@ -593,8 +606,9 @@ private fun App(activity: MainActivity) {
                     }
                 }
             }
-            if (passkeys.isEmpty() && loadError == null) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            if (passkeys.isEmpty()) {
+                // With a vault that couldn't be opened, the card above says so: there is no list to describe.
+                if (loadError == null) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.main_no_passkeys),
                         style = if (woodScreen) wood.style(MaterialTheme.typography.bodyLarge, secondary = true)
@@ -848,6 +862,8 @@ private fun App(activity: MainActivity) {
                 TextButton(onClick = {
                     dialog = Dialog.None
                     run(context.getString(R.string.main_erasing)) {
+                        // Erasing can't be undone, least of all for secure-element passkeys: only the phone's owner may do it.
+                        activity.confirmUser(context.getString(R.string.main_erase_vault))
                         withContext(Dispatchers.IO) { Vault.get(context).wipeEverything() }
                         context.getString(R.string.main_vault_erased)
                     }
@@ -1097,11 +1113,14 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ErrorCard(message: String, onErase: () -> Unit) {
+private fun ErrorCard(message: String, onRetry: () -> Unit, onErase: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message)
-            OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRetry) { Text(stringResource(R.string.main_try_again)) }
+                OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
+            }
         }
     }
 }

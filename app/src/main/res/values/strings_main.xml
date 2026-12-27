@@ -33,7 +33,9 @@
     <string name="main_search_passkeys">Search passkeys</string>
     <string name="main_settings">Settings</string>
     <string name="main_debug_warning">Debug build without StrongBox: keys are in the ordinary Keystore. For testing only, never store real passkeys here.</string>
-    <string name="main_vault_error">The vault cannot be opened (%1$s). This happens if the screen lock was removed, which permanently destroys the hardware keys. Erase the vault and restore a backup.</string>
+    <string name="main_vault_error">The vault couldn\'t be opened (%1$s). Try again; if it keeps failing, restart the phone. Don\'t erase the vault unless nothing else helps: erasing also destroys the passkeys kept in the secure element, which are in no backup.</string>
+    <string name="main_vault_keys_gone">The vault\'s keys are no longer usable (%1$s). This happens when the screen lock was removed, which destroys them for good. Erase the vault, then restore a backup. Passkeys kept in the secure element can\'t be restored.</string>
+    <string name="main_try_again">Try again</string>
     <string name="main_credential_provider">Credential provider</string>
     <string name="main_credential_provider_text">Choose PasskeyChest as a passkey provider in system settings so apps and browsers can use it.</string>
     <string name="main_open_settings">Open settings</string>
@@ -100,7 +102,7 @@
 
     <!-- Erase -->
     <string name="main_erase_title">Erase vault?</string>
-    <string name="main_erase_text">All passkeys and the saved backup passphrase on this device will be permanently deleted.</string>
+    <string name="main_erase_text">All passkeys and the saved backup passphrase on this device will be permanently deleted. Passkeys kept in the secure element are in no backup: they can\'t be restored, and data that sites encrypted with them may be lost.</string>
     <string name="main_erasing">Erasing…</string>
     <string name="main_vault_erased">Vault erased</string>
     <string name="main_erase">Erase</string>

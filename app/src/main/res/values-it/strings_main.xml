@@ -29,7 +29,9 @@
     <string name="main_search_passkeys">Cerca passkey</string>
     <string name="main_settings">Impostazioni</string>
     <string name="main_debug_warning">Build di debug senza StrongBox: le chiavi sono nel normale Keystore. Solo per i test, non salvare mai qui passkey reali.</string>
-    <string name="main_vault_error">Impossibile aprire la cassaforte (%1$s). Succede se il blocco schermo è stato rimosso, cosa che distrugge per sempre le chiavi hardware. Cancella la cassaforte e ripristina un backup.</string>
+    <string name="main_vault_error">Impossibile aprire la cassaforte (%1$s). Riprova; se continua a non funzionare, riavvia il telefono. Non cancellare la cassaforte se non come ultima risorsa: la cancellazione distrugge anche le passkey conservate nel chip di sicurezza, che non sono in nessun backup.</string>
+    <string name="main_vault_keys_gone">Le chiavi della cassaforte non sono più utilizzabili (%1$s). Succede quando il blocco schermo è stato rimosso, cosa che le distrugge per sempre. Cancella la cassaforte, poi ripristina un backup. Le passkey conservate nel chip di sicurezza non possono essere ripristinate.</string>
+    <string name="main_try_again">Riprova</string>
     <string name="main_credential_provider">Provider di credenziali</string>
     <string name="main_credential_provider_text">Scegli PasskeyChest come provider di passkey nelle impostazioni di sistema, così app e browser possono usarlo.</string>
     <string name="main_open_settings">Apri impostazioni</string>
@@ -91,7 +93,7 @@
     <string name="main_passkey_deleted">Passkey eliminata</string>
 
     <string name="main_erase_title">Cancellare la cassaforte?</string>
-    <string name="main_erase_text">Tutte le passkey e la passphrase di backup salvata su questo dispositivo verranno eliminate per sempre.</string>
+    <string name="main_erase_text">Tutte le passkey e la passphrase di backup salvata su questo dispositivo verranno eliminate per sempre. Le passkey conservate nel chip di sicurezza non sono in nessun backup: non possono essere ripristinate e i dati che i siti hanno cifrato con esse potrebbero andare persi.</string>
     <string name="main_erasing">Cancellazione…</string>
     <string name="main_vault_erased">Cassaforte cancellata</string>
     <string name="main_erase">Cancella</string>
