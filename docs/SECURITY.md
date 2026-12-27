@@ -156,12 +156,13 @@ What that costs:
   element (HMAC-SHA-256), equally non-exportable, so PRF outputs are computed there and the key
   is never in the app's memory. The secure element authorizes one operation for each
   authentication, and a sign-in that asks for PRF output needs two: the signature, then the
-  output. The app therefore prompts again, and that prompt says why and who asked. A request with two PRF
-  inputs takes a prompt for each. One authentication could cover both operations only with a
-  key that stays usable for some seconds after any authentication, including unlocking the
-  phone, without a prompt; these keys don't allow that. At creation PRF is reported as enabled
-  but no output is given, which keeps creating a passkey to one prompt; sites then ask at
-  sign-in. Data a site encrypted with these outputs is lost with the passkey, as it is in no backup.
+  output. The app therefore prompts again, and that prompt says why and who asked. A request
+  with two PRF inputs takes a prompt for each. The same holds at creation when the site gives
+  PRF inputs there, so it has its key at once instead of asking for a sign-in right after. One
+  authentication could cover both operations only with a key that stays usable for some seconds
+  after any authentication, including unlocking the phone, without a prompt; these keys don't
+  allow that. Data a site encrypted with these outputs is lost with the passkey, as it is in no
+  backup.
 - **Honest flags, which stand out.** They report BE=0 and BS=0 (not backup-eligible, not backed
   up), unlike the app's other passkeys, so a site can tell the two kinds apart.
 - **Metadata is unchanged.** The site, account name and dates are in the vault like any other

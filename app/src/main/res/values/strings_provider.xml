@@ -11,7 +11,7 @@
     <string name="provider_kept_in_secure_element">Kept in the secure element: it can\'t be exported.</string>
     <string name="provider_prf_notice">This approval also gives the requester an encryption key derived from this passkey.</string>
     <string name="provider_prf_title">Encryption key for %1$s</string>
-    <string name="provider_prf_explanation">%1$s asked this passkey for an encryption key. The secure element approves one operation at a time, so this needs its own confirmation after the sign-in.</string>
+    <string name="provider_prf_explanation">%1$s asked this passkey for an encryption key. The secure element approves one operation at a time, so this needs its own confirmation.</string>
     <string name="provider_prf_key_of">Key %1$d of %2$d.</string>
 
     <!-- Entry in the system passkey sheet when a passkey is created -->

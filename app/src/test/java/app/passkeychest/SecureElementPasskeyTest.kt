@@ -57,17 +57,22 @@ class SecureElementPasskeyTest {
         assertEquals(be or bs, WebAuthn.assertionAuthData("example.com", backupEligible = true)[32].toInt() and (be or bs))
     }
 
-    /** At creation PRF is enabled without outputs; at sign-in the outputs come from the secure element. */
-    @Test fun prfIsEnabledAtCreationAndAnsweredAtSignIn() {
+    /** PRF is enabled at creation, with outputs when the site gave inputs; the outputs come from the secure element. */
+    @Test fun prfIsEnabledAtCreationAndAnsweredWithSecureElementOutputs() {
         val create = WebAuthn.parseCreate("""{"rp":{"id":"example.com","name":"Example"},"user":{"id":"dQ","name":"u","displayName":"U"},
             "challenge":"Y2g","pubKeyCredParams":[{"type":"public-key","alg":-7}],
             "extensions":{"prf":{"eval":{"first":"AQ"}}}}""")
         assertTrue(create.prfRequested)
         val registration = JSONObject(WebAuthn.registrationResponse(create, ByteArray(16), "{}".toByteArray(), ByteArray(37),
-            ByteArray(91), PasskeyAlgorithm.ES256, prfKey = null))
+            ByteArray(91), PasskeyAlgorithm.ES256, prf = null))
         val prf = registration.getJSONObject("clientExtensionResults").getJSONObject("prf")
         assertTrue(prf.getBoolean("enabled"))
         assertFalse(prf.has("results"))
+        // With an output for the input given at creation, the site has its key at once.
+        val atCreation = JSONObject(WebAuthn.registrationResponse(create, ByteArray(16), "{}".toByteArray(), ByteArray(37),
+            ByteArray(91), PasskeyAlgorithm.ES256, PrfOutputs(ByteArray(32) { 3 }, null)))
+        assertEquals(B64.encode(ByteArray(32) { 3 }),
+            atCreation.getJSONObject("clientExtensionResults").getJSONObject("prf").getJSONObject("results").getString("first"))
 
         val get = WebAuthn.parseGet("""{"rpId":"example.com","challenge":"Y2g","extensions":{"prf":{"eval":{"first":"AQ"}}}}""")
         // The secure element computes HMAC-SHA-256 over the salt: the same output as a vault passkey's PRF.

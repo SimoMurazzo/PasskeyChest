@@ -91,7 +91,7 @@ Why it is shaped this way:
   mode offers the vault or cancelling. These
   passkeys report BE=0 and BS=0, are skipped by export, and their keys are deleted with the
   passkey. Their PRF key is an HMAC-SHA-256 key in StrongBox with the same per-use
-  authentication: when a sign-in asks for PRF output, `ProviderActivity` shows one more prompt
+  authentication: when a creation or sign-in asks for PRF output, `ProviderActivity` shows one more prompt
   for each output, bound to that `Mac` operation, and the chip computes it over the PRF salt.
   The reasons are in [SECURITY.md](SECURITY.md#passkeys-kept-in-the-secure-element).
 - **Why timeout 0 + CryptoObject:** the Keystore authorizes exactly the cipher passed to
@@ -136,7 +136,7 @@ builds authenticator data and responses, and returns the JSON the browser or app
 - **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
   `HMAC-SHA-256(prfKey, SHA-256("WebAuthn PRF" || 0x00 || input))`, the WebAuthn PRF salt
   derivation on top of CTAP2 `hmac-secret`-style evaluation. Both `eval` and `evalByCredential`
-  are supported, at creation and at sign-in (secure-element passkeys: at sign-in only). When a site receives PRF output, the passkey is
+  are supported, at creation and at sign-in. When a site receives PRF output, the passkey is
   marked `prfUsed`, and its details say it's used for encryption.
 - **Response properties:**
 

@@ -241,17 +241,14 @@ object WebAuthn {
         authData: ByteArray,
         spki: ByteArray,
         alg: PasskeyAlgorithm,
-        /**
-         * Null for a passkey kept in the secure element: PRF is enabled, but outputs are only
-         * given at sign-in, where each takes its own authentication.
-         */
-        prfKey: ByteArray?,
+        /** The PRF outputs for the inputs the site gave at creation, if it gave any. */
+        prf: PrfOutputs?,
     ): String {
         val ext = JSONObject()
         if (options.credPropsRequested) ext.put("credProps", JSONObject().put("rk", true))
         if (options.prfRequested) {
             ext.put("prf", JSONObject().put("enabled", true).apply {
-                if (prfKey != null) options.prfEval?.let { put("results", prfResults(prfOutputs(prfKey, it))) }
+                if (prf != null) put("results", prfResults(prf))
             })
         }
         val id = B64.encode(credentialId)

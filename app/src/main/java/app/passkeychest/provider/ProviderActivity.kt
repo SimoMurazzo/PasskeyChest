@@ -152,16 +152,22 @@ class ProviderActivity : ComponentActivity() {
         val title = getString(R.string.provider_create_title, rpId)
         val subtitle = subtitleFor(options.userName, caller)
 
+        // PRF inputs given at creation are answered at creation, so the site has its key at once.
+        val prfInputs = options.prfEval.takeIf { options.prfRequested }
         val json = if (inSecureElement) {
             val public = withContext(Dispatchers.IO) { PasskeyKeys.es256Public(HardwareKeys.generatePasskey(credentialId)) }
+            val prf: PrfOutputs?
             try {
                 // Approval is bound to the new key's first signature, which also proves the key
                 // answers to this authentication. The signature itself isn't sent (no attestation).
                 val signature = withContext(Dispatchers.IO) { HardwareKeys.passkeySignature(credentialId) }
                 authorize(signature, title, subtitle, notices)
                 withContext(Dispatchers.Default) { signature.update(clientData); signature.sign() }
+                // As at sign-in, each output takes a prompt of its own; cancelling one cancels the creation.
+                prf = prfInputs?.let { secureElementPrf(credentialId, rpId, subtitle, caller.requesterNotice(this, rpId), it) }
                 withContext(Dispatchers.IO) {
-                    vault.addHardware(credentialId, rpId, options.rpName, options.userId, options.userName, options.userDisplayName)
+                    vault.addHardware(credentialId, rpId, options.rpName, options.userId, options.userName, options.userDisplayName,
+                        prfUsed = prf != null)
                 }
             } catch (e: Throwable) {
                 // Cancelled or failed: no passkey was created, so its key must not stay behind.
@@ -171,7 +177,7 @@ class ProviderActivity : ComponentActivity() {
             WebAuthn.registrationResponse(
                 options, credentialId, clientData,
                 WebAuthn.registrationAuthData(rpId, credentialId, public.coseKey, backupEligible = false),
-                public.spki, PasskeyAlgorithm.ES256, prfKey = null,
+                public.spki, PasskeyAlgorithm.ES256, prf,
             )
         } else {
             val auth = withContext(Dispatchers.IO) { vault.authRequest() }
@@ -183,12 +189,11 @@ class ProviderActivity : ComponentActivity() {
                     try {
                         // PRF output given at creation counts as use, like at sign-in.
                         vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
-                            options.userName, options.userDisplayName, alg,
-                            prfUsed = options.prfRequested && options.prfEval != null)
+                            options.userName, options.userDisplayName, alg, prfUsed = prfInputs != null)
                         WebAuthn.registrationResponse(
                             options, credentialId, clientData,
                             WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
-                            key.spki, alg, secret.prfKey,
+                            key.spki, alg, prfInputs?.let { WebAuthn.prfOutputs(secret.prfKey, it) },
                         )
                     } finally {
                         secret.wipe()

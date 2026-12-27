@@ -59,7 +59,7 @@
     <string name="settings_storage_section_new">Nuove passkey</string>
     <string name="settings_storage_default">%1$s (predefinita)</string>
     <string name="settings_storage_selected">Selezionata</string>
-    <string name="settings_storage_note">Una passkey nel chip di sicurezza non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi tieni un altro modo per accedere a quegli account. Queste passkey usano P-256, che il sito deve accettare. Quando un sito chiede a una di queste passkey una chiave di crittografia (PRF), l\'accesso richiede una seconda conferma: il chip di sicurezza approva un\'operazione alla volta.</string>
+    <string name="settings_storage_note">Una passkey nel chip di sicurezza non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi tieni un altro modo per accedere a quegli account. Queste passkey usano P-256, che il sito deve accettare. Quando un sito chiede a una di queste passkey una chiave di crittografia (PRF), la creazione o l\'accesso richiedono una seconda conferma: il chip di sicurezza approva un\'operazione alla volta.</string>
     <string name="settings_storage_choice_title">Dove vuoi conservare questa passkey?</string>
     <string name="settings_storage_choice_for">Per %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Inclusa quando esporti un backup.</string>

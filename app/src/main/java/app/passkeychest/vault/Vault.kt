@@ -255,11 +255,11 @@ class Vault private constructor(context: Context) {
     @Synchronized
     fun addHardware(
         credentialId: ByteArray, rpId: String, rpName: String?, userId: ByteArray,
-        userName: String, userDisplayName: String?,
+        userName: String, userDisplayName: String?, prfUsed: Boolean = false,
     ): PasskeyEntry = store(
         PasskeyEntry(
             credentialId, rpId, rpName, userId, userName, userDisplayName, PasskeyAlgorithm.ES256,
-            System.currentTimeMillis(), null, ByteArray(0), backupEligible = false, hardware = true,
+            System.currentTimeMillis(), null, ByteArray(0), backupEligible = false, hardware = true, prfUsed = prfUsed,
         ),
         markExistingOld = true,
     )
