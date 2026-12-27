@@ -29,13 +29,13 @@
         <item quantity="other">The backup will hold %1$d passkeys.</item>
     </plurals>
     <plurals name="main_export_coverage_skipped">
-        <item quantity="one">%1$d passkey kept in the secure element can\'t be included: its key can\'t leave the chip, so no backup restores it. Keep another way into that account.</item>
-        <item quantity="other">%1$d passkeys kept in the secure element can\'t be included: their keys can\'t leave the chip, so no backup restores them. Keep another way into those accounts.</item>
+        <item quantity="one">%1$d passkey kept in the secure element can\'t be included: its key can\'t leave the chip, so no backup restores it. Make sure you have another way into that account.</item>
+        <item quantity="other">%1$d passkeys kept in the secure element can\'t be included: their keys can\'t leave the chip, so no backup restores them. Make sure you have another way into those accounts.</item>
     </plurals>
     <string name="main_export_nothing_title">Nothing to export</string>
     <plurals name="main_export_nothing_all_hardware">
-        <item quantity="one">Your only passkey is kept in the secure element. Its key can\'t leave the chip, so there is nothing to put in a backup. Keep another way into that account.</item>
-        <item quantity="other">All %1$d passkeys are kept in the secure element. Their keys can\'t leave the chip, so there is nothing to put in a backup. Keep another way into those accounts.</item>
+        <item quantity="one">Your only passkey is kept in the secure element. Its key can\'t leave the chip, so there is nothing to put in a backup. Make sure you have another way into that account.</item>
+        <item quantity="other">All %1$d passkeys are kept in the secure element. Their keys can\'t leave the chip, so there is nothing to put in a backup. Make sure you have another way into those accounts.</item>
     </plurals>
     <string name="main_export_nothing_empty">There are no passkeys to back up yet.</string>
     <string name="main_export_continue">Continue</string>

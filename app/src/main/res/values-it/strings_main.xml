@@ -29,15 +29,15 @@
         <item quantity="many">Il backup conterrà %1$d passkey.</item>
     </plurals>
     <plurals name="main_export_coverage_skipped">
-        <item quantity="one">%1$d passkey conservata nel chip di sicurezza non può essere inclusa: la sua chiave non può uscire dal chip, quindi nessun backup la ripristina. Tieni un altro modo per accedere a quell\'account.</item>
-        <item quantity="other">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Tieni un altro modo per accedere a quegli account.</item>
-        <item quantity="many">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Tieni un altro modo per accedere a quegli account.</item>
+        <item quantity="one">%1$d passkey conservata nel chip di sicurezza non può essere inclusa: la sua chiave non può uscire dal chip, quindi nessun backup la ripristina. Assicurati di avere un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Assicurati di avere un altro modo per accedere a quegli account.</item>
+        <item quantity="many">%1$d passkey conservate nel chip di sicurezza non possono essere incluse: le loro chiavi non possono uscire dal chip, quindi nessun backup le ripristina. Assicurati di avere un altro modo per accedere a quegli account.</item>
     </plurals>
     <string name="main_export_nothing_title">Niente da esportare</string>
     <plurals name="main_export_nothing_all_hardware">
-        <item quantity="one">La tua unica passkey è conservata nel chip di sicurezza. La sua chiave non può uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quell\'account.</item>
-        <item quantity="other">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quegli account.</item>
-        <item quantity="many">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Tieni un altro modo per accedere a quegli account.</item>
+        <item quantity="one">La tua unica passkey è conservata nel chip di sicurezza. La sua chiave non può uscire dal chip, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quegli account.</item>
+        <item quantity="many">Tutte le %1$d passkey sono conservate nel chip di sicurezza. Le loro chiavi non possono uscire dal chip, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quegli account.</item>
     </plurals>
     <string name="main_export_nothing_empty">Non ci sono ancora passkey di cui fare il backup.</string>
     <string name="main_export_continue">Continua</string>

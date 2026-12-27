@@ -148,8 +148,8 @@ app's memory during a sign-in, so the previous section doesn't apply to these pa
 What that costs:
 
 - **No backup.** Export skips them and says how many. Losing or resetting the phone, removing the
-  app or its data, or removing the screen lock destroys them for good. Keep another way into
-  those accounts.
+  app or its data, or removing the screen lock destroys them for good. Make sure you have another
+  way into those accounts.
 - **P-256 only.** A site must accept ES256. Where it doesn't, nothing is substituted silently:
   "Secure element only" creates no passkey and tells the user why, and "Ask every time" offers
   the vault or cancelling. ES256 is not post-quantum.

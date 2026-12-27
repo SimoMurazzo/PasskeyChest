@@ -60,7 +60,7 @@
     <string name="settings_storage_section_new">New passkeys</string>
     <string name="settings_storage_default">%1$s (default)</string>
     <string name="settings_storage_selected">Selected</string>
-    <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so keep another way into those accounts. These passkeys use P-256, which a site must accept. When a site asks one for an encryption key (PRF), creating it or signing in takes a second confirmation: the secure element approves one operation at a time.</string>
+    <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so make sure you have another way into those accounts. These passkeys use P-256, which a site must accept. When a site asks one for an encryption key (PRF), creating it or signing in takes a second confirmation: the secure element approves one operation at a time.</string>
     <string name="settings_storage_choice_title">Where to keep this passkey?</string>
     <string name="settings_storage_choice_for">For %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Included when you export a backup.</string>
@@ -117,7 +117,7 @@
     <string name="settings_disclaimer_title">Before you start</string>
     <string name="settings_disclaimer_paragraph_1">PasskeyChest is an independent project. It was written with the help of AI coding tools, and it has not been reviewed or audited by professional security engineers or cryptographers.</string>
     <string name="settings_disclaimer_paragraph_2">It may contain mistakes that make your passkeys less secure than they appear, or that cause them to be lost. Use it with that in mind.</string>
-    <string name="settings_disclaimer_paragraph_3">To stay safe, keep another way to sign in to your important accounts, and avoid using it for critical services until a thorough validation is performed.</string>
+    <string name="settings_disclaimer_paragraph_3">To stay safe, make sure you have another way to sign in to your important accounts, and avoid using it for critical services until a thorough validation is performed.</string>
     <string name="settings_disclaimer_accept">I understand</string>
 
     <!-- QR scanner -->
