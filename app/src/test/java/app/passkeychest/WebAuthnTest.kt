@@ -19,6 +19,8 @@ import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.KeyFactory
@@ -215,7 +217,7 @@ class WebAuthnTest {
     }
 
     @Test fun assertionResponseCarriesPrfForCredential() {
-        val get = WebAuthn.parseGet("""{"rpId":"webauthn.io","challenge":"Y2g","allowCredentials":[],
+        val get = WebAuthn.parseGet("""{"rpId":"webauthn.io","challenge":"Y2g","allowCredentials":[{"type":"public-key","id":"BwcH"}],
             "extensions":{"prf":{"eval":{"first":"AQ"},"evalByCredential":{"BwcH":{"first":"Ag","second":"Aw"}}}}}""")
         val prfKey = ByteArray(32) { 1 }
         val json = JSONObject(WebAuthn.assertionResponse(byteArrayOf(7, 7, 7), "{}".toByteArray(), ByteArray(37), ByteArray(8),
@@ -224,6 +226,30 @@ class WebAuthnTest {
         assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(2))), results.getString("first"))
         assertEquals(B64.encode(WebAuthn.prf(prfKey, byteArrayOf(3))), results.getString("second"))
         assertArrayEquals(byteArrayOf(1), get.prfFor("other")!!.first)
+    }
+
+    /** WebAuthn's rules for PRF inputs are enforced here too, before the user is asked anything. */
+    @Test fun prfInputsAreValidated() {
+        fun get(allow: String, byCredential: String) = WebAuthn.parseGet(
+            """{"rpId":"webauthn.io","challenge":"Y2g","allowCredentials":[$allow],"extensions":{"prf":{"evalByCredential":{$byCredential}}}}""")
+        val listed = """{"type":"public-key","id":"BwcH"}"""
+        val inputs = """{"first":"Ag"}"""
+        fun refused(block: () -> Unit) = assertTrue(runCatching(block).exceptionOrNull() is IllegalArgumentException)
+        refused { get("", """"BwcH":$inputs""") }                       // no allow list
+        refused { get(listed, """"CAgI":$inputs""") }                   // not in the allow list
+        refused { get(listed, """"":$inputs""") }                       // empty id
+        refused { get(listed, """"BwcH":$inputs,"BwcH=":$inputs""") }   // the same credential twice
+        assertEquals(1, get(listed, """"BwcH":$inputs""").prfEvalByCredential.size)
+        refused {
+            WebAuthn.parseCreate("""{"rp":{"id":"example.com"},"user":{"id":"dQ","name":"u"},"challenge":"Y2g",
+                "pubKeyCredParams":[{"type":"public-key","alg":-7}],"extensions":{"prf":{"evalByCredential":{"BwcH":$inputs}}}}""")
+        }
+        // A second input that is present but empty still gets an output; an absent one doesn't.
+        val both = WebAuthn.parseGet("""{"rpId":"webauthn.io","challenge":"Y2g","extensions":{"prf":{"eval":{"first":"AQ","second":""}}}}""")
+        assertEquals(0, both.prfEval!!.second!!.size)
+        assertNotNull(WebAuthn.prfOutputs(ByteArray(32) { 1 }, both.prfEval!!).second)
+        val one = WebAuthn.parseGet("""{"rpId":"webauthn.io","challenge":"Y2g","extensions":{"prf":{"eval":{"first":"AQ"}}}}""")
+        assertNull(one.prfEval!!.second)
     }
 
     @Test fun backupRoundTripAndTamperDetection() {

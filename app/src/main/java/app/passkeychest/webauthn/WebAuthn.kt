@@ -75,6 +75,8 @@ object WebAuthn {
         val user = o.getJSONObject("user")
         val ext = o.optJSONObject("extensions")
         val prf = ext?.optJSONObject("prf")
+        // WebAuthn's rules for PRF inputs, applied here too: not every caller is a browser that did.
+        require(prf?.has("evalByCredential") != true) { "evalByCredential is not allowed when creating a passkey" }
         return CreateOptions(
             rpId = rp.optNonEmpty("id"),
             rpName = rp.optNonEmpty("name"),
@@ -96,13 +98,21 @@ object WebAuthn {
         val o = JSONObject(json)
         val prf = o.optJSONObject("extensions")?.optJSONObject("prf")
         val byCred = prf?.optJSONObject("evalByCredential")
+        val allowCredentials = credentialIds(o.optJSONArray("allowCredentials"))
+        // WebAuthn's rules: inputs for a credential need that credential in a non-empty allow list,
+        // under a valid, non-empty id given once. Checked before the user is asked anything.
+        val byCredential = LinkedHashMap<String, PrfInputs>()
+        for (key in byCred?.keys()?.asSequence().orEmpty()) {
+            val id = B64.decode(key)
+            require(id.isNotEmpty() && allowCredentials.any { it.contentEquals(id) }) { "evalByCredential names a credential that isn't in allowCredentials" }
+            require(byCredential.put(B64.encode(id), prfInputs(byCred!!.getJSONObject(key))) == null) { "evalByCredential names a credential twice" }
+        }
         return GetOptions(
             rpId = o.optNonEmpty("rpId"),
             challenge = normalizeB64(o.getString("challenge")),
-            allowCredentials = credentialIds(o.optJSONArray("allowCredentials")),
+            allowCredentials = allowCredentials,
             prfEval = prf?.optJSONObject("eval")?.let(::prfInputs),
-            prfEvalByCredential = byCred?.keys()?.asSequence()
-                ?.associate { normalizeB64(it) to prfInputs(byCred.getJSONObject(it)) } ?: emptyMap(),
+            prfEvalByCredential = byCredential,
         )
     }
 
@@ -295,7 +305,8 @@ object WebAuthn {
 
     private fun prfInputs(o: JSONObject) = PrfInputs(
         B64.decode(o.getString("first")),
-        o.optNonEmpty("second")?.let(B64::decode),
+        // A second input that is present but empty is still an input: it gets an output.
+        if (o.has("second") && !o.isNull("second")) B64.decode(o.getString("second")) else null,
     )
 
     private fun credentialIds(a: JSONArray?) = a.objects()
