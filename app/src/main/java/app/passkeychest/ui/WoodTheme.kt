@@ -28,6 +28,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.alpha
@@ -817,22 +821,72 @@ private fun Color.brighter(f: Float) =
     Color((red * f).coerceAtMost(1f), (green * f).coerceAtMost(1f), (blue * f).coerceAtMost(1f), alpha)
 
 /**
- * The app's snackbars: with the wooden look ([p] set) a short plank with burnt-in text, like the
- * passkey rows; otherwise the standard Material snackbar.
+ * The app's snackbars: with the wooden look ([wooden]) a brushed-silver plate with engraved text,
+ * which stands out from the planks it covers; otherwise the standard Material snackbar.
  */
 @Composable
-fun ChestSnackbarHost(state: SnackbarHostState, p: WoodPalette?) {
+fun ChestSnackbarHost(state: SnackbarHostState, wooden: Boolean) {
     SnackbarHost(state) { data ->
-        if (p == null) Snackbar(data)
-        // Pale wood (birch), so the message stands out from the planks it covers.
-        else Plank(seed = 61.3f, p.copy(plankFaceLight = Color(0xFFF3E3C3), plankFaceDark = Color(0xFFCFAE7C), plankGrain = 0.45f),
-            Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            val t = p.onPlank()
+        if (!wooden) Snackbar(data)
+        else Box(Modifier.padding(12.dp).fillMaxWidth().brushedSteelPlate()) {
             Text(
                 data.visuals.message,
-                style = t.style(MaterialTheme.typography.bodyMedium),
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp).woodTextRelief(t),
+                // Engraved: dark letters with a light rim below, where the cut catches the light.
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = Color(0xFF23282E),
+                    shadow = Shadow(Color.White.copy(alpha = 0.55f), Offset(0f, 1.2f), 0.5f),
+                ),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 17.dp),
             )
         }
+    }
+}
+
+/**
+ * A raised plate of brushed silver, the metal of the atom and chip marks: the same depth and cast
+ * shadow as a plank, fine horizontal brush lines and a soft sheen, a bevelled rim and four screws.
+ */
+private fun Modifier.brushedSteelPlate() = drawBehind {
+    val px = 1.dp.toPx()
+    val corner = 5.dp.toPx()
+    val depth = PLANK_DEPTH_DP.dp.toPx()
+    raised(Offset.Zero, size, corner, depth, SilverWallTop, SilverWallFoot, unit = 1.5.dp.toPx(), lift = 0f) {
+        val face = RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner))
+        clipPath(Path().apply { addRoundRect(face) }) {
+            drawRect(Brush.verticalGradient(listOf(SilverHighlight, SilverLight, SilverMid)))
+            // Brush lines: thin horizontal streaks of varying shade and length, from a fixed seed
+            // so the plate looks the same every time.
+            val rnd = java.util.Random(7)
+            var y = 0f
+            while (y < size.height) {
+                val light = rnd.nextBoolean()
+                val a = 0.05f + rnd.nextFloat() * 0.10f
+                val x0 = -size.width * 0.2f + rnd.nextFloat() * size.width * 0.4f
+                drawLine(if (light) Color.White.copy(alpha = a) else Color.Black.copy(alpha = a * 0.7f),
+                    Offset(x0, y), Offset(x0 + size.width * (0.6f + rnd.nextFloat()), y), strokeWidth = px * 0.6f)
+                y += px * (0.6f + rnd.nextFloat() * 0.9f)
+            }
+            // A broad, soft sheen across the brushing.
+            drawRect(Brush.horizontalGradient(
+                0f to Color.Transparent, 0.35f to Color.White.copy(alpha = 0.22f), 0.5f to Color.White.copy(alpha = 0.32f),
+                0.65f to Color.White.copy(alpha = 0.18f), 1f to Color.Transparent,
+            ))
+        }
+        // Bevelled rim: lit along the top, darker along the bottom.
+        drawRoundRect(Brush.verticalGradient(listOf(SilverHighlight.copy(alpha = 0.85f), SilverDark)),
+            cornerRadius = CornerRadius(corner), style = Stroke(px * 1.2f))
+        val inset = 8.dp.toPx()
+        for (x in listOf(inset, size.width - inset)) for (y in listOf(inset, size.height - inset)) screw(Offset(x, y))
+    }
+}
+
+/** A small countersunk silver screw head with its slot, lit from the upper left. */
+private fun DrawScope.screw(c: Offset) {
+    val r = 2.6.dp.toPx()
+    drawCircle(Color.Black.copy(alpha = 0.25f), r * 1.15f, c + Offset(0f, r * 0.25f))
+    drawCircle(Brush.radialGradient(listOf(SilverHighlight, SilverMid, SilverDark),
+        center = c - Offset(r * 0.35f, r * 0.35f), radius = r * 1.5f), r, c)
+    rotate(-35f, c) {
+        drawLine(Color(0xFF3E444B), c - Offset(r * 0.7f, 0f), c + Offset(r * 0.7f, 0f), strokeWidth = r * 0.32f)
     }
 }

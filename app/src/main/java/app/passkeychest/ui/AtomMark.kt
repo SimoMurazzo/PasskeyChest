@@ -79,12 +79,12 @@ private fun DrawScope.burntDot(c: Offset, r: Float, ink: Color, halo: Color) {
     drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = 0.8f), ink), center = c, radius = r), r, c)
 }
 
-private val SilverHighlight = Color(0xFFFFFFFF)
-private val SilverLight = Color(0xFFE2E6EA)
-private val SilverMid = Color(0xFFA3AAB2)
-private val SilverDark = Color(0xFF6A7179)
-private val SilverWallTop = Color(0xFF646C75)
-private val SilverWallFoot = Color(0xFF373D44)
+internal val SilverHighlight = Color(0xFFFFFFFF)
+internal val SilverLight = Color(0xFFE2E6EA)
+internal val SilverMid = Color(0xFFA3AAB2)
+internal val SilverDark = Color(0xFF6A7179)
+internal val SilverWallTop = Color(0xFF646C75)
+internal val SilverWallFoot = Color(0xFF373D44)
 
 /** The atom's outline (orbits and balls) in one solid colour. */
 private fun DrawScope.atomSilhouette(color: Color) {

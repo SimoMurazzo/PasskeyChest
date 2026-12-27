@@ -563,7 +563,7 @@ private fun App(activity: MainActivity) {
                 },
             )
         },
-        snackbarHost = { ChestSnackbarHost(snackbar, if (woodScreen) wood else null) },
+        snackbarHost = { ChestSnackbarHost(snackbar, wooden = woodScreen) },
         floatingActionButton = {
             // The standard slot is 16 dp above the navigation bar. With gesture navigation that bar is
             // a mostly empty strip, so the gap reads as too high: there the button sits 8 dp lower.

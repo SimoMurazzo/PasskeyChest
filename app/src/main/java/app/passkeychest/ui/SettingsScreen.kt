@@ -81,7 +81,7 @@ internal fun SettingsScreen(
                     },
                 )
             },
-            snackbarHost = { ChestSnackbarHost(snackbar, wood) },
+            snackbarHost = { ChestSnackbarHost(snackbar, wooden = wood != null) },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
