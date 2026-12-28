@@ -21,6 +21,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
@@ -37,7 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -136,8 +137,14 @@ internal fun QrScannerScreen(wood: WoodPalette?, onBack: () -> Unit, onLink: (St
                         }
                         val allow = stringResource(R.string.settings_qr_allow_camera)
                         val openSettings = stringResource(R.string.settings_qr_open_app_settings)
-                        if (wood != null) { WoodButton(allow, wood, again); WoodButton(openSettings, wood, settings) }
-                        else { Button(onClick = again) { Text(allow) }; Button(onClick = settings) { Text(openSettings) } }
+                        // Side by side, onto a second line only when they don't fit.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (wood != null) { WoodButton(allow, wood, again); WoodButton(openSettings, wood, settings) }
+                            else {
+                                FilledTonalButton(onClick = again, colors = deeperTonalColors()) { Text(allow) }
+                                FilledTonalButton(onClick = settings, colors = deeperTonalColors()) { Text(openSettings) }
+                            }
+                        }
                     }
                 }
             }

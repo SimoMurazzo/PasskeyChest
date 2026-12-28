@@ -1,5 +1,7 @@
 package app.passkeychest.ui
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonColors
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -114,4 +116,19 @@ object AppTheme {
         material = on
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY, on) }
     }
+}
+
+/**
+ * The Material look's buttons for opening something or going ahead (Open settings, Unlock, I
+ * understand, Allow camera), so the same meaning gets the same colour. Tonal, a step deeper than
+ * Material's default, which is pale against the cards and page:
+ * the container with 10% of its content colour over it (Material's pressed tint), so it follows
+ * the wallpaper's colours.
+ */
+@Composable
+internal fun deeperTonalColors(): ButtonColors {
+    val scheme = MaterialTheme.colorScheme
+    return ButtonDefaults.filledTonalButtonColors(
+        containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f).compositeOver(scheme.secondaryContainer),
+    )
 }

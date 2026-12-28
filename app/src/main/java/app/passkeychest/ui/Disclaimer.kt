@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,7 +69,7 @@ fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                 val accept = stringResource(R.string.settings_disclaimer_accept)
                 if (wood != null) WoodButton(accept, wood, onAccept)
-                else Button(onClick = onAccept, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { Text(accept) }
+                else FilledTonalButton(onClick = onAccept, colors = deeperTonalColors()) { Text(accept) }
             }
         }
     }

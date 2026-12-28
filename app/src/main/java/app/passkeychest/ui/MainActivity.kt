@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.ButtonColors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -245,6 +248,17 @@ class MainActivity : ComponentActivity() {
         runCatching { CredentialManager.create(this).createSettingsPendingIntent().send() }
             .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
+
+    /**
+     * Opens the screen for choosing a PIN, pattern or password; where a phone doesn't offer it
+     * directly, its security settings, or else the Settings app.
+     */
+    fun openScreenLockSettings() {
+        leavingOnPurpose()
+        for (action in listOf(DevicePolicyManager.ACTION_SET_NEW_PASSWORD, Settings.ACTION_SECURITY_SETTINGS, Settings.ACTION_SETTINGS)) {
+            if (runCatching { startActivity(Intent(action)) }.isSuccess) return
+        }
+    }
 }
 
 /** How long the new backup passphrase keeps the screen on, after which the phone's own timeout applies. */
@@ -443,7 +457,9 @@ private fun App(activity: MainActivity) {
     val hybridAvailable = remember { Hybrid.available(context) }
     val ready = readiness == HardwareKeys.Readiness.Ready
 
-    val woodScreen = woodTheme && ready
+    // A missing screen lock is setup still to do, not an error: it gets the app's normal look.
+    val needsScreenLock = readiness == HardwareKeys.Readiness.NoSecureLockScreen
+    val woodScreen = woodTheme && (ready || needsScreenLock)
 
     val gate = when {
         !disclaimerAccepted -> Gate.Disclaimer
@@ -594,7 +610,11 @@ private fun App(activity: MainActivity) {
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (busy != null) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!ready) {
-                Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
+                if (needsScreenLock) SetupCard(
+                    stringResource(R.string.main_screen_lock), stringResource(R.string.main_no_screen_lock),
+                    if (woodScreen) wood else null, activity::openScreenLockSettings,
+                )
+                else Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
                 return@Column
             }
             if (HardwareKeys.isInsecureDebugMode(context)) {
@@ -622,26 +642,10 @@ private fun App(activity: MainActivity) {
                     )
                 }
             }
-            if (!providerEnabled) {
-                if (woodScreen) {
-                    // On a plank, like the passkeys: same 10 dp sides and 8 dp under the bar.
-                    val onPlank = wood.onPlank()
-                    Plank(seed = 23.7f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(stringResource(R.string.main_credential_provider), style = onPlank.style(MaterialTheme.typography.titleMedium),
-                                modifier = Modifier.woodTextRelief(onPlank))
-                            Text(stringResource(R.string.main_credential_provider_text),
-                                style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
-                            WoodButton(stringResource(R.string.main_open_settings), wood, activity::openProviderSettings)
-                        }
-                    }
-                } else Box(Modifier.padding(16.dp)) {
-                    SectionCard(stringResource(R.string.main_credential_provider)) {
-                        Text(stringResource(R.string.main_credential_provider_text))
-                        FilledTonalButton(onClick = activity::openProviderSettings) { Text(stringResource(R.string.main_open_settings)) }
-                    }
-                }
-            }
+            if (!providerEnabled) SetupCard(
+                stringResource(R.string.main_credential_provider), stringResource(R.string.main_credential_provider_text),
+                if (woodScreen) wood else null, activity::openProviderSettings,
+            )
             if (passkeys.isEmpty()) {
                 // With a vault that couldn't be opened, the card above says so: there is no list to describe.
                 if (loadError == null) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -1016,7 +1020,7 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart
                 modifier = others.woodTextRelief(wood))
             Box(others) {
                 if (wood != null) WoodButton(stringResource(R.string.main_unlock), wood, onUnlock)
-                else FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.main_unlock)) }
+                else FilledTonalButton(onClick = onUnlock, colors = deeperTonalColors()) { Text(stringResource(R.string.main_unlock)) }
             }
         }
     }
@@ -1206,6 +1210,30 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Text(text, modifier = Modifier.padding(16.dp))
+    }
+}
+
+/**
+ * A step of setup still to do (the provider setting, a screen lock): a plank with a brass button
+ * in the wooden look ([wood] set), a card with a tonal button otherwise. Not an error, so not red.
+ */
+@Composable
+private fun SetupCard(title: String, text: String, wood: WoodPalette?, onOpen: () -> Unit) {
+    if (wood != null) {
+        // On a plank, like the passkeys: same 10 dp sides and 8 dp under the bar.
+        val onPlank = wood.onPlank()
+        Plank(seed = 23.7f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, style = onPlank.style(MaterialTheme.typography.titleMedium), modifier = Modifier.woodTextRelief(onPlank))
+                Text(text, style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
+                WoodButton(stringResource(R.string.main_open_settings), wood, onOpen)
+            }
+        }
+    } else Box(Modifier.padding(16.dp)) {
+        SectionCard(title) {
+            Text(text)
+            FilledTonalButton(onClick = onOpen, colors = deeperTonalColors()) { Text(stringResource(R.string.main_open_settings)) }
+        }
     }
 }
 

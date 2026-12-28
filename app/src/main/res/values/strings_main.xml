@@ -153,6 +153,7 @@
 
     <!-- Requirements -->
     <string name="main_no_strongbox">This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here.</string>
+    <string name="main_screen_lock">Screen lock</string>
     <string name="main_no_screen_lock">Set a screen lock PIN, pattern or password in system settings. It protects your passkeys.</string>
     <string name="main_no_authenticator">No usable biometric or device credential is available (code %1$d).</string>
 

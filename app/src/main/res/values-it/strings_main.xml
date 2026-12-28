@@ -152,6 +152,7 @@
     <string name="main_no_name">(senza nome)</string>
 
     <string name="main_no_strongbox">Questo dispositivo non ha il chip di sicurezza StrongBox. PasskeyChest richiede StrongBox e non può funzionare qui.</string>
+    <string name="main_screen_lock">Blocco schermo</string>
     <string name="main_no_screen_lock">Imposta un PIN, una sequenza o una password di blocco schermo nelle impostazioni di sistema. Protegge le tue passkey.</string>
     <string name="main_no_authenticator">Nessuna biometria o credenziale del dispositivo utilizzabile (codice %1$d).</string>
 

@@ -426,7 +426,8 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
                 )
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 32.dp, vertical = 13.dp),
+            // The face is 40 dp tall with 24 dp beside the label, like Material's buttons.
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Engraved: dark letters with a light edge below.
