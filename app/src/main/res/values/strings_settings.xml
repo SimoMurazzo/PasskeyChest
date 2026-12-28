@@ -33,6 +33,7 @@
     <string name="settings_section_about">About</string>
     <string name="settings_credits">Credits</string>
     <string name="settings_credits_summary">Open source libraries and data PasskeyChest uses</string>
+    <string name="settings_version">Version %1$s</string>
 
     <!-- Algorithm priority screen -->
     <string name="settings_algorithms_intro">New passkeys use the highest algorithm in this list that the site accepts. Passkeys you already have keep their algorithm. This only applies when you choose Encrypted vault: secure element passkeys always use P-256.</string>

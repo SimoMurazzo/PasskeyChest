@@ -32,6 +32,7 @@
     <string name="settings_section_about">Informazioni</string>
     <string name="settings_credits">Riconoscimenti</string>
     <string name="settings_credits_summary">Librerie open source e dati usati da PasskeyChest</string>
+    <string name="settings_version">Versione %1$s</string>
 
     <!-- Algorithm priority screen -->
     <string name="settings_algorithms_intro">Le nuove passkey usano l\'algoritmo più in alto in questo elenco tra quelli accettati dal sito. Le passkey che hai già mantengono il loro algoritmo. Vale solo se scegli Cassaforte cifrata: le passkey nel chip di sicurezza usano sempre P-256.</string>

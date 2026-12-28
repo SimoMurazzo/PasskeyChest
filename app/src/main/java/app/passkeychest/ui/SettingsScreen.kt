@@ -29,9 +29,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -135,6 +138,12 @@ internal fun SettingsScreen(
                 }
 
                 Section(stringResource(R.string.settings_section_about), wood, seed = 33.1f) {
+                    val context = LocalContext.current
+                    val uriHandler = LocalUriHandler.current
+                    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+                    // runCatching: a phone without a browser has nothing to open the link with.
+                    Item(wood, R.drawable.ic_code, stringResource(R.string.settings_version, version),
+                        SOURCE_URL.removePrefix("https://"), enabled = true, onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } })
                     Item(wood, R.drawable.ic_info, stringResource(R.string.settings_credits),
                         stringResource(R.string.settings_credits_summary), enabled = true, onClick = onCredits)
                 }
@@ -143,6 +152,9 @@ internal fun SettingsScreen(
         }
     }
 }
+
+/** Where PasskeyChest's source code and releases are published. */
+private const val SOURCE_URL = "https://github.com/SimoMurazzo/PasskeyChest"
 
 /** A titled group of settings; with the wooden look, the group sits on its own plank. */
 @Composable
