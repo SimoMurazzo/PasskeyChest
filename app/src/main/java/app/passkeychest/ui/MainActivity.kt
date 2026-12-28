@@ -1,6 +1,7 @@
 package app.passkeychest.ui
 
 import android.content.ComponentName
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import android.content.Context
@@ -74,7 +75,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -1176,8 +1176,17 @@ private fun ErrorCard(message: String, onRetry: () -> Unit, onErase: (() -> Unit
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onRetry) { Text(stringResource(R.string.main_try_again)) }
-                if (onErase != null) OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
+                // The same in both looks: yellow to try again, red for the destructive erase.
+                Button(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF2C230), contentColor = Color(0xFF2B2100)),
+                ) { Text(stringResource(R.string.main_try_again)) }
+                // A brighter red than the wood look's card, with a light edge so it stands out on it.
+                if (onErase != null) Button(
+                    onClick = onErase,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+                ) { Text(stringResource(R.string.main_erase_vault)) }
             }
         }
     }
