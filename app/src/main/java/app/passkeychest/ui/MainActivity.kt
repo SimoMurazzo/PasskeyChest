@@ -78,6 +78,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -345,7 +346,7 @@ private fun App(activity: MainActivity) {
                 IdleExit.release()
             }
             refresh()
-            message?.let { snackbar.showSnackbar(it) }
+            message?.let { snackbar.showMessage(it) }
         }
     }
 
@@ -417,7 +418,7 @@ private fun App(activity: MainActivity) {
                     context.contentResolver.openInputStream(uri)!!.use { it.readNBytes(BackupCodec.MAX_FILE_BYTES + 1) }
                 }
             }.getOrNull()
-            if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showSnackbar(context.getString(R.string.main_cannot_read_file))
+            if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showMessage(context.getString(R.string.main_cannot_read_file))
             else dialog = Dialog.ImportPassphrase(bytes)
         }
     }
@@ -495,7 +496,7 @@ private fun App(activity: MainActivity) {
             // Hand the code to Play Services (explicit package); it connects to the computer and
             // then offers PasskeyChest. The app relocks when it goes to the background.
             runCatching { activity.startActivity(Hybrid.handOffIntent(link)) }
-                .onFailure { scope.launch { snackbar.showSnackbar(context.getString(R.string.main_hybrid_failed, it.message)) } }
+                .onFailure { scope.launch { snackbar.showMessage(context.getString(R.string.main_hybrid_failed, it.message)) } }
         },
         onLeaveApp = activity::leavingOnPurpose,
     ) else if (shown == Screen.Credits) CreditsScreen(
@@ -518,7 +519,7 @@ private fun App(activity: MainActivity) {
             // With a vault that can't be opened there is no list to describe: say why instead.
             loadError?.let { err ->
                 scope.launch {
-                    snackbar.showSnackbar(if (loadErrorNotReleased) context.getString(R.string.main_keys_not_released_short)
+                    snackbar.showMessage(if (loadErrorNotReleased) context.getString(R.string.main_keys_not_released_short)
                         else context.getString(R.string.main_error, err))
                 }
                 return@export
@@ -535,7 +536,7 @@ private fun App(activity: MainActivity) {
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Vault.get(context).setFetchIcons(!fetchIcons) } }
                     .onFailure {
-                        snackbar.showSnackbar(if (it.isKeysNotReleased()) context.getString(R.string.main_keys_not_released_short)
+                        snackbar.showMessage(if (it.isKeysNotReleased()) context.getString(R.string.main_keys_not_released_short)
                             else context.getString(R.string.main_setting_failed, it.message))
                     }
                 refresh()
@@ -1403,4 +1404,18 @@ private fun SortButton(wood: WoodPalette?) {
             }
         }
     }
+}
+
+/** Time to notice a snackbar appeared, then read it at about 3.5 words a second. */
+private const val NOTICE_MS = 1_500L
+private const val PER_WORD_MS = 290L
+
+/**
+ * Shows [message] with the shorter of Compose's two durations that leaves time to notice and read
+ * it: 4 s for up to 8 words, such as "Passkey deleted", 10 s for anything longer, such as advice or
+ * an error. Android lengthens both when its accessibility setting for time to read asks for it.
+ */
+private suspend fun SnackbarHostState.showMessage(message: String) {
+    val readingMs = NOTICE_MS + message.trim().split(Regex("\\s+")).size * PER_WORD_MS
+    showSnackbar(message, duration = if (readingMs <= 4_000L) SnackbarDuration.Short else SnackbarDuration.Long)
 }
