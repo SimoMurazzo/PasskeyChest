@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -113,7 +112,9 @@ fun StorageChoiceDialog(
     onChoose: (secureElement: Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
-    AlertDialog(
+    // The shared dialog in its Material form (no wood palette): it appears over the browser or app that asked.
+    ChestDialog(
+        wood = null,
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.settings_storage_choice_title)) },
         text = {
@@ -132,7 +133,8 @@ fun StorageChoiceDialog(
 /** A short explanation over the browser or app that asked, with a single button to close it. */
 @Composable
 fun NoticeDialog(title: String, text: String, onDismiss: () -> Unit) {
-    AlertDialog(
+    ChestDialog(
+        wood = null,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -143,7 +145,8 @@ fun NoticeDialog(title: String, text: String, onDismiss: () -> Unit) {
 /** Shown when "Secure element only" stops a registration, so the user knows why nothing was created. */
 @Composable
 fun StorageRefusedDialog(rpId: String, onDismiss: () -> Unit) {
-    AlertDialog(
+    ChestDialog(
+        wood = null,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_storage_refused_title)) },
         text = { Text(stringResource(R.string.settings_storage_refused_text, rpId)) },

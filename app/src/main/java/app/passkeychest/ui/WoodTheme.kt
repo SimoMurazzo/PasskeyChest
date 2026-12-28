@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +56,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -773,7 +774,36 @@ fun ChestDialog(
     text: (@Composable () -> Unit)? = null,
 ) {
     if (wood == null) {
-        AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, title = title, text = text)
+        // Material's surface, colours and shape, with the wooden dialog's spacing: Material's own
+        // layout leaves about 32 dp under the buttons against 24 dp above the title. A button is
+        // 48 dp tall around a 20 dp label, so 16 dp above and below the row leaves about 30 dp
+        // of visible space on each side of the label.
+        BasicAlertDialog(onDismissRequest = onDismissRequest) {
+            Surface(
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+            ) {
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)) {
+                    if (title != null) {
+                        ProvideTextStyle(MaterialTheme.typography.headlineSmall.copy(color = AlertDialogDefaults.titleContentColor)) { title() }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    if (text != null) {
+                        CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                Box(Modifier.weight(1f, fill = false)) { text() }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
+            }
+        }
         return
     }
     val base = MaterialTheme.colorScheme
@@ -805,7 +835,7 @@ fun ChestDialog(
                                 Box(Modifier.weight(1f, fill = false)) { text() }
                             }
                         }
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(16.dp))
                     }
                     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         dismissButton?.invoke()
