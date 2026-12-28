@@ -3,6 +3,7 @@ package app.passkeychest
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.crypto.PasskeyKeys
 import app.passkeychest.crypto.StorageMode
+import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.crypto.StoragePlan
 import app.passkeychest.util.B64
 import app.passkeychest.webauthn.PrfOutputs
@@ -85,6 +86,16 @@ class SecureElementPasskeyTest {
         // Not asked for PRF: the answer carries none.
         val plain = JSONObject(WebAuthn.assertionResponse(ByteArray(16), "{}".toByteArray(), ByteArray(37), ByteArray(70), byteArrayOf(9), null))
         assertFalse(plain.getJSONObject("clientExtensionResults").has("prf"))
+    }
+
+    /** Only the key system's own errors count as "keys not released", never text a caller can choose. */
+    @Test fun keysNotReleasedIsNotTriggeredByCallerText() {
+        val name = "KEY_USER_NOT_AUTHENTICATED"
+        assertTrue(java.security.ProviderException("Keystore operation failed: $name").isKeysNotReleased())
+        assertTrue(RuntimeException("wrapped", java.security.InvalidKeyException(name)).isKeysNotReleased())
+        // As in the refusal for an unlinked app, which quotes the requested site and the package name.
+        assertFalse(Exception("com.evil.$name is not linked to $name.example (Digital Asset Links)").isKeysNotReleased())
+        assertFalse(IllegalArgumentException(name).isKeysNotReleased())
     }
 
     /** A public key that comes from elsewhere (the Keystore) is encoded like a generated ES256 key. */

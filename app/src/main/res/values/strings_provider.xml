@@ -28,4 +28,7 @@
 
     <!-- Written into the name of an older passkey of an account, as "name (old)". -->
     <string name="vault_old_word">old</string>
+    <string name="provider_keys_not_released_title">Unlock with your PIN</string>
+    <string name="provider_keys_not_released_text">The phone hasn\'t released PasskeyChest\'s keys since it was last unlocked. This can happen on some phones after unlocking with a fingerprint. Lock the phone, unlock it with your PIN, pattern or password, then try again.</string>
+    <string name="provider_keys_not_released_entry">Unlock the phone with your PIN</string>
 </resources>

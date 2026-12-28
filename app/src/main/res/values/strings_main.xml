@@ -159,4 +159,6 @@
     <string name="main_use_on_computer">Use on a computer</string>
     <string name="main_search">Search</string>
     <string name="main_sort_passkeys">Sort passkeys</string>
+    <string name="main_keys_not_released">The phone hasn\'t released PasskeyChest\'s keys since it was last unlocked. This can happen on some phones after unlocking with a fingerprint. Nothing is lost: lock the phone, unlock it with your PIN, pattern or password, then tap Try again.</string>
+    <string name="main_keys_not_released_short">The phone hasn\'t released the keys: lock it, unlock it with your PIN, pattern or password, then try again.</string>
 </resources>

@@ -31,6 +31,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
 import app.passkeychest.IdleExit
 import app.passkeychest.R
+import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.crypto.Aead
 import app.passkeychest.crypto.AuthFailedException
@@ -42,6 +43,7 @@ import app.passkeychest.crypto.StoragePlan
 import app.passkeychest.crypto.authorize
 import app.passkeychest.ui.followAppLanguage
 import app.passkeychest.ui.OverOtherAppsTheme
+import app.passkeychest.ui.NoticeDialog
 import app.passkeychest.ui.StorageChoiceDialog
 import app.passkeychest.ui.StorageRefusedDialog
 import app.passkeychest.util.B64
@@ -83,10 +85,18 @@ class ProviderActivity : ComponentActivity() {
                 when (intent.action) {
                     ACTION_CREATE -> create()
                     ACTION_GET -> get()
+                    ACTION_KEYS_NOT_RELEASED -> {
+                        // The entry Android's passkey sheet shows instead of the passkeys (see ChestProviderService).
+                        tellKeysNotReleased()
+                        setResult(RESULT_CANCELED)
+                        finish()
+                    }
                     else -> finish()
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Request failed", e)
+                // Say what helps before the request fails; the browser would only report a generic error.
+                if (e.isKeysNotReleased()) runCatching { tellKeysNotReleased() }
                 fail(e)
             }
         }
@@ -344,6 +354,19 @@ class ProviderActivity : ComponentActivity() {
         showStorageDialog(StorageQuestion(rpId, null, false, CompletableDeferred()))
     }
 
+    /** Explains that the phone hasn't released the keys since its last unlock; returns when closed. */
+    private suspend fun tellKeysNotReleased() {
+        val closed = CompletableDeferred<Unit>()
+        setContent {
+            OverOtherAppsTheme {
+                NoticeDialog(getString(R.string.provider_keys_not_released_title), getString(R.string.provider_keys_not_released_text)) {
+                    closed.complete(Unit)
+                }
+            }
+        }
+        closed.await()
+    }
+
     /** The screen only gets content for these dialogs, so other requests stay as light as before. */
     private suspend fun showStorageDialog(question: StorageQuestion): Boolean {
         storageQuestion = question
@@ -400,6 +423,7 @@ class ProviderActivity : ComponentActivity() {
         private const val TAG = "ProviderActivity"
         const val ACTION_CREATE = "app.passkeychest.action.CREATE"
         const val ACTION_GET = "app.passkeychest.action.GET"
+        const val ACTION_KEYS_NOT_RELEASED = "app.passkeychest.action.KEYS_NOT_RELEASED"
         const val EXTRA_CREDENTIAL_ID = "credential_id"
     }
 }

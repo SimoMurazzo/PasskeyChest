@@ -258,6 +258,13 @@ Remaining risks:
   advises erasing only when the Keystore reports the keys as permanently invalid. Erasing says
   what can't be restored and needs the fingerprint or PIN, because it also destroys the
   secure-element passkeys.
+- **Keys not released after a fingerprint unlock.** On some phones, Keystore keeps refusing the
+  keys that need an unlocked device (`KEY_USER_NOT_AUTHENTICATED`) after the phone was unlocked
+  with a fingerprint, until it is unlocked with the PIN, pattern or password. Nothing is lost.
+  The app recognises this error only when Android's key system raises it, not from text a
+  website or app could choose, and says what helps: on the vault card (with no erase button),
+  in snackbars, in a dialog before a sign-in or registration fails, and as an entry in Android's
+  passkey sheet in place of the passkeys.
 - **Backup security** rests on the passphrase (~129 bits) and Argon2id. Where the backup file is
   stored is the user's choice. Anyone who has both the file and the passphrase has every passkey
   in it.

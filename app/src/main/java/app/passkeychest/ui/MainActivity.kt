@@ -140,6 +140,7 @@ import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.crypto.StorageMode
 import app.passkeychest.crypto.authorize
 import app.passkeychest.crypto.confirmUser
+import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
 import app.passkeychest.provider.SiteIcons
@@ -281,6 +282,8 @@ private fun App(activity: MainActivity) {
     var loadError by remember { mutableStateOf<String?>(null) }
     // The Keystore says the vault's keys are gone for good, as opposed to a failure that may pass.
     var loadErrorPermanent by remember { mutableStateOf(false) }
+    // The phone hasn't released the keys since its last unlock: nothing is lost (see isKeysNotReleased).
+    var loadErrorNotReleased by remember { mutableStateOf(false) }
     var providerEnabled by remember { mutableStateOf(true) }
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -317,6 +320,7 @@ private fun App(activity: MainActivity) {
             loadError = it.message ?: it.toString()
             loadErrorPermanent = generateSequence(it) { e -> e.cause }
                 .any { e -> e is KeyPermanentlyInvalidatedException || e is UnrecoverableKeyException }
+            loadErrorNotReleased = it.isKeysNotReleased()
         }
     }
 
@@ -334,7 +338,8 @@ private fun App(activity: MainActivity) {
             } catch (e: BackupFormatException) {
                 context.getString(R.string.main_error, context.getString(e.messageRes))
             } catch (e: Exception) {
-                context.getString(R.string.main_error, e.message ?: e.javaClass.simpleName)
+                if (e.isKeysNotReleased()) context.getString(R.string.main_keys_not_released_short)
+                else context.getString(R.string.main_error, e.message ?: e.javaClass.simpleName)
             } finally {
                 busy = null
                 IdleExit.release()
@@ -509,7 +514,15 @@ private fun App(activity: MainActivity) {
         fetchIcons = fetchIcons,
         providerEnabled = providerEnabled,
         onBack = { showSettings = false },
-        onExport = {
+        onExport = export@{
+            // With a vault that can't be opened there is no list to describe: say why instead.
+            loadError?.let { err ->
+                scope.launch {
+                    snackbar.showSnackbar(if (loadErrorNotReleased) context.getString(R.string.main_keys_not_released_short)
+                        else context.getString(R.string.main_error, err))
+                }
+                return@export
+            }
             // Secure-element passkeys can't be exported: say what the backup will and won't hold
             // before anything is written, and write nothing when it would hold nothing.
             val skipped = passkeys.count { it.hardware }
@@ -521,7 +534,10 @@ private fun App(activity: MainActivity) {
         onToggleIcons = {
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Vault.get(context).setFetchIcons(!fetchIcons) } }
-                    .onFailure { snackbar.showSnackbar(context.getString(R.string.main_setting_failed, it.message)) }
+                    .onFailure {
+                        snackbar.showSnackbar(if (it.isKeysNotReleased()) context.getString(R.string.main_keys_not_released_short)
+                            else context.getString(R.string.main_setting_failed, it.message))
+                    }
                 refresh()
             }
         },
@@ -594,9 +610,15 @@ private fun App(activity: MainActivity) {
             loadError?.let { err ->
                 Box(Modifier.padding(16.dp)) {
                     ErrorCard(
-                        stringResource(if (loadErrorPermanent) R.string.main_vault_keys_gone else R.string.main_vault_error, err),
+                        stringResource(when {
+                            loadErrorNotReleased -> R.string.main_keys_not_released
+                            loadErrorPermanent -> R.string.main_vault_keys_gone
+                            else -> R.string.main_vault_error
+                        }, err),
                         onRetry = { scope.launch { refresh() } },
-                    ) { dialog = Dialog.ConfirmErase }
+                        // Erasing would destroy what is only temporarily out of reach.
+                        onErase = if (loadErrorNotReleased) null else ({ dialog = Dialog.ConfirmErase }),
+                    )
                 }
             }
             if (!providerEnabled) {
@@ -1149,13 +1171,13 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ErrorCard(message: String, onRetry: () -> Unit, onErase: () -> Unit) {
+private fun ErrorCard(message: String, onRetry: () -> Unit, onErase: (() -> Unit)?) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onRetry) { Text(stringResource(R.string.main_try_again)) }
-                OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
+                if (onErase != null) OutlinedButton(onClick = onErase) { Text(stringResource(R.string.main_erase_vault)) }
             }
         }
     }

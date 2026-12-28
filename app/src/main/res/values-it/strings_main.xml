@@ -158,4 +158,6 @@
     <string name="main_use_on_computer">Usa su un computer</string>
     <string name="main_search">Cerca</string>
     <string name="main_sort_passkeys">Ordina passkey</string>
+    <string name="main_keys_not_released">Il telefono non ha rilasciato le chiavi di PasskeyChest dall\'ultimo sblocco. Su alcuni telefoni può succedere dopo lo sblocco con l\'impronta. Non hai perso nulla: blocca il telefono, sbloccalo con il PIN, la sequenza o la password, poi tocca Riprova.</string>
+    <string name="main_keys_not_released_short">Il telefono non ha rilasciato le chiavi: bloccalo, sbloccalo con il PIN, la sequenza o la password, poi riprova.</string>
 </resources>

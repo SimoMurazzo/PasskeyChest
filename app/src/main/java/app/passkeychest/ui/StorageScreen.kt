@@ -129,6 +129,17 @@ fun StorageChoiceDialog(
     )
 }
 
+/** A short explanation over the browser or app that asked, with a single button to close it. */
+@Composable
+fun NoticeDialog(title: String, text: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_ok)) } },
+    )
+}
+
 /** Shown when "Secure element only" stops a registration, so the user knows why nothing was created. */
 @Composable
 fun StorageRefusedDialog(rpId: String, onDismiss: () -> Unit) {

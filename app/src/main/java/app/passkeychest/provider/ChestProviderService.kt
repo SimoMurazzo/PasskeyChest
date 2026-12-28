@@ -13,6 +13,7 @@ import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
 import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialRequest
+import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.CreateEntry
@@ -24,6 +25,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import app.passkeychest.IdleExit
 import app.passkeychest.R
+import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.vault.Vault
 import app.passkeychest.webauthn.WebAuthn
@@ -95,10 +97,17 @@ class ChestProviderService : CredentialProviderService() {
 
     private fun listEntries(request: BeginGetCredentialRequest): BeginGetCredentialResponse {
         val entries = mutableListOf<CredentialEntry>()
-        // Metadata is unreadable while the device is locked; then we simply offer nothing.
-        val all = runCatching { Vault.get(this).passkeys() }
-            .onFailure { Log.w(TAG, "Vault unavailable", it) }
-            .getOrDefault(emptyList())
+        // Metadata is unreadable while the device is locked; then we simply offer nothing. If the phone
+        // is unlocked but hasn't released the keys (see isKeysNotReleased), the sheet shows one entry
+        // saying what helps, instead of silently showing no passkeys.
+        val all = runCatching { Vault.get(this).passkeys() }.getOrElse {
+            Log.w(TAG, "Vault unavailable", it)
+            if (it.isKeysNotReleased()) return BeginGetCredentialResponse.Builder()
+                .addAuthenticationAction(AuthenticationAction(getString(R.string.provider_keys_not_released_entry),
+                    pendingIntent(ProviderActivity.ACTION_KEYS_NOT_RELEASED, null)))
+                .build()
+            emptyList()
+        }
         // Site icons (only if the user turned them on), decoded lazily per listed site.
         val stored = runCatching { Vault.get(this).icons() }.getOrDefault(emptyMap())
         val icons = HashMap<String, Icon?>()
