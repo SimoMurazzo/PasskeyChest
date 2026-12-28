@@ -19,6 +19,11 @@ android {
         versionName = "1.5.2"
     }
 
+    // Only the app's own languages: libraries otherwise bring strings in dozens more.
+    androidResources {
+        localeFilters += listOf("en", "it")
+    }
+
     // Optional release signing, driven by environment variables (used by CI when secrets exist).
     val ksFile = System.getenv("SIGNING_KEYSTORE_FILE")
     signingConfigs {
@@ -37,6 +42,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // ARM phones only; the debug build keeps x86 for the emulator.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             if (ksFile != null) signingConfig = signingConfigs.getByName("release")
         }
         debug {
@@ -62,7 +69,12 @@ android {
     }
 
     packaging {
-        resources.excludes += setOf("META-INF/versions/**", "META-INF/*.kotlin_module", "META-INF/LICENSE*", "META-INF/NOTICE*")
+        // Library metadata the app never reads; the licences are shown on the Credits screen.
+        resources.excludes += setOf(
+            "META-INF/versions/**", "META-INF/*.kotlin_module", "META-INF/LICENSE*", "META-INF/NOTICE*",
+            "META-INF/androidx/**", "META-INF/*.version", "kotlin/**", "DebugProbesKt.bin",
+            "org/bouncycastle/**/*.properties",
+        )
     }
 
     dependenciesInfo {
