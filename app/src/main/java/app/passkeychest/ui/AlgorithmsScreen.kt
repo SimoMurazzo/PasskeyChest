@@ -161,8 +161,9 @@ private val AlgorithmTier.metal: Metal
         AlgorithmTier.Legacy -> Bronze
     }
 
-private val Bronze = Metal(Color(0xFFF7D4B4), Color(0xFFDBA26E), Color(0xFFB0703E), Color(0xFF7E4A24),
-    Color(0xFF73441F), Color(0xFF3E220E), Color(0xFF3A1F0C))
+// As light as the planks' tan but redder, toward copper, so the plate stands apart from the wood.
+private val Bronze = Metal(Color(0xFFFACEB1), Color(0xFFDF986A), Color(0xFFB4653A), Color(0xFF814121),
+    Color(0xFF763C1C), Color(0xFF401D0C), Color(0xFF3C1B0A))
 
 /**
  * A pill of polished [metal] raised off the plank, drawn like the silver atom and chip: a cast
