@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -122,34 +123,25 @@ private fun Tile(wood: WoodPalette?, content: @Composable () -> Unit) {
 }
 
 /**
- * The tier an algorithm belongs to, as a small pill after its name. Material: filled with the
- * primary and tertiary containers for post-quantum and classical, outlined for legacy. Wood: a
- * raised metal plate like the atom and chip on the passkey planks, gold, silver or bronze.
+ * The tier an algorithm belongs to, as a small pill after its name, in gold, silver or bronze.
+ * Wood: a raised metal plate like the atom and chip on the passkey planks. Material: the same
+ * metals, flat.
  */
 @Composable
 private fun TierBadge(wood: WoodPalette?, tier: AlgorithmTier) {
     val label = stringResource(tier.labelRes)
     if (wood != null) {
-        MetalPlate(label, when (tier) {
-            AlgorithmTier.PostQuantum -> Gold
-            AlgorithmTier.Classical -> Silver
-            AlgorithmTier.Legacy -> Bronze
-        })
+        MetalPlate(label, tier.metal)
         return
     }
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(50)
-    val (fill, ink) = when (tier) {
-        AlgorithmTier.PostQuantum -> scheme.primaryContainer to scheme.onPrimaryContainer
-        AlgorithmTier.Classical -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        AlgorithmTier.Legacy -> Color.Transparent to scheme.onSurfaceVariant
-    }
+    val metal = tier.metal
     Box(
-        Modifier.background(fill, shape)
-            .then(if (tier == AlgorithmTier.Legacy) Modifier.border(1.dp, ink, shape) else Modifier)
+        // A quarter of the way down the polished face, and halfway for silver, whose lightest
+        // tone is about the grey of the tile.
+        Modifier.background(lerp(metal.light, metal.mid, if (metal == Silver) 0.5f else 0.25f), RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
-        Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(color = ink))
+        Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(color = metal.ink))
     }
 }
 
@@ -162,6 +154,13 @@ private class Metal(
 private val Gold = Metal(Color(0xFFFFF4C8), Color(0xFFF6D56C), Color(0xFFD5A62E), Color(0xFF9C7416),
     Color(0xFF8A6512), Color(0xFF4E3808), Color(0xFF4A3505))
 private val Silver = Metal(SilverHighlight, SilverLight, SilverMid, SilverDark, SilverWallTop, SilverWallFoot, SilverWallFoot)
+private val AlgorithmTier.metal: Metal
+    get() = when (this) {
+        AlgorithmTier.PostQuantum -> Gold
+        AlgorithmTier.Classical -> Silver
+        AlgorithmTier.Legacy -> Bronze
+    }
+
 private val Bronze = Metal(Color(0xFFF7D4B4), Color(0xFFDBA26E), Color(0xFFB0703E), Color(0xFF7E4A24),
     Color(0xFF73441F), Color(0xFF3E220E), Color(0xFF3A1F0C))
 
