@@ -66,7 +66,7 @@
     <string name="settings_storage_default">%1$s (predefinita)</string>
     <string name="settings_storage_selected">Selezionata</string>
     <string name="settings_storage_note">Una passkey nel chip di sicurezza non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi assicurati di avere un altro modo per accedere a quegli account.</string>
-    <string name="settings_storage_note_p256">Queste passkey usano P-256, che il sito deve accettare e che nel 2026 è stato indicato come da sostituire. In cambio, le loro chiavi sono molto più difficili da rubare dal tuo telefono rispetto a quelle nella cassaforte.</string>
+    <string name="settings_storage_note_p256">Queste passkey usano P-256, che il sito deve accettare e che a dicembre 2026 è stato indicato come da sostituire. In cambio, le loro chiavi sono molto più difficili da rubare dal tuo telefono rispetto a quelle nella cassaforte.</string>
     <string name="settings_storage_choice_title">Dove vuoi conservare questa passkey?</string>
     <string name="settings_storage_choice_for">Per %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Inclusa quando esporti un backup.</string>

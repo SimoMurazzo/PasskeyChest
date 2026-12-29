@@ -67,7 +67,7 @@
     <string name="settings_storage_default">%1$s (default)</string>
     <string name="settings_storage_selected">Selected</string>
     <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so make sure you have another way into those accounts.</string>
-    <string name="settings_storage_note_p256">These passkeys use P-256, which a site must accept and which was flagged for replacement in 2026. In exchange, their keys are much harder to steal from your phone than those in the vault.</string>
+    <string name="settings_storage_note_p256">These passkeys use P-256, which a site must accept and which was flagged for replacement in December 2026. In exchange, their keys are much harder to steal from your phone than those in the vault.</string>
     <string name="settings_storage_choice_title">Where to keep this passkey?</string>
     <string name="settings_storage_choice_for">For %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Included when you export a backup.</string>
