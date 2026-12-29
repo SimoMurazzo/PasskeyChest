@@ -62,7 +62,7 @@ object HardwareKeys {
     sealed interface Readiness {
         data object Ready : Readiness
         data object NoStrongBox : Readiness
-        /** The TEE edition on a device that has StrongBox, which the standard edition is for. */
+        /** The TEE edition on a device that has StrongBox, which the StrongBox edition is for. */
         data object HasStrongBox : Readiness
         data object NoSecureLockScreen : Readiness
         data class NoAuthenticator(val code: Int) : Readiness

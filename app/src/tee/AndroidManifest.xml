@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The TEE edition is for phones without StrongBox, which the standard edition requires.
+    <!-- The TEE edition is for phones without StrongBox, which the StrongBox edition requires.
          It refuses to run on a phone that has it (HardwareKeys.readiness). -->
     <uses-feature android:name="android.hardware.strongbox_keystore" android:required="false" tools:replace="android:required" />
 </manifest>

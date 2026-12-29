@@ -152,7 +152,7 @@
     <string name="main_no_name">(no name)</string>
 
     <!-- Requirements -->
-    <string name="main_has_strongbox">This device has a StrongBox secure element. This edition of PasskeyChest is for devices without one and cannot run here: install the standard PasskeyChest instead.</string>
+    <string name="main_has_strongbox">This device has a StrongBox secure element. This edition of PasskeyChest is for devices without one and cannot run here: install the StrongBox edition of PasskeyChest instead.</string>
     <string name="main_no_strongbox">This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here.</string>
     <string name="main_screen_lock">Screen lock</string>
     <string name="main_no_screen_lock">Set a screen lock PIN, pattern or password in system settings. It protects your passkeys.</string>

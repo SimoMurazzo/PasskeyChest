@@ -151,7 +151,7 @@
     <string name="main_on_date">il %1$s</string>
     <string name="main_no_name">(senza nome)</string>
 
-    <string name="main_has_strongbox">Questo dispositivo ha il chip di sicurezza StrongBox. Questa edizione di PasskeyChest è per i dispositivi che non ce l\'hanno e non può funzionare qui: installa PasskeyChest standard.</string>
+    <string name="main_has_strongbox">Questo dispositivo ha il chip di sicurezza StrongBox. Questa edizione di PasskeyChest è per i dispositivi che non ce l\'hanno e non può funzionare qui: installa l\'edizione StrongBox di PasskeyChest.</string>
     <string name="main_no_strongbox">Questo dispositivo non ha il chip di sicurezza StrongBox. PasskeyChest richiede StrongBox e non può funzionare qui.</string>
     <string name="main_screen_lock">Blocco schermo</string>
     <string name="main_no_screen_lock">Imposta un PIN, una sequenza o una password di blocco schermo nelle impostazioni di sistema. Protegge le tue passkey.</string>

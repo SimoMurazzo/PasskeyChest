@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The TEE edition's wording: see values/strings_tee.xml. -->
 <resources>
+    <string name="settings_version">Versione %1$s, edizione TEE</string>
     <plurals name="main_exported_skipped">
         <item quantity="one">, saltata %1$d conservata nell\'hardware sicuro</item>
         <item quantity="other">, saltate %1$d conservate nell\'hardware sicuro</item>

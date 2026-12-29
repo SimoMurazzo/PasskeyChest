@@ -63,6 +63,27 @@ jobs:
           name: passkeychest-apks-${{ github.run_number }}
           path: apks
 
+      # Before the key is used: each file must be the edition its name will say, at this version,
+      # and not debuggable. Read with aapt2 from the runner's Android SDK.
+      - name: Check the release APKs
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          aapt2="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt2"
+          strongbox="$("$aapt2" dump badging apks/strongbox/release/app-strongbox-release-unsigned.apk)"
+          tee="$("$aapt2" dump badging apks/tee/release/app-tee-release-unsigned.apk)"
+
+          # Each grep prints the line it found, and fails the step if there is none.
+          echo "$strongbox" | grep -F "package: name='app.passkeychest' versionCode"
+          echo "$strongbox" | grep -F "versionName='$VERSION'"
+          echo "$strongbox" | grep -F "uses-feature: name='android.hardware.strongbox_keystore'"
+
+          echo "$tee" | grep -F "package: name='app.passkeychest.tee' versionCode"
+          echo "$tee" | grep -F "versionName='$VERSION'"
+          echo "$tee" | grep -F "uses-feature-not-required: name='android.hardware.strongbox_keystore'"
+
+          if echo "$strongbox$tee" | grep -F "application-debuggable"; then exit 1; fi
+
       # Signs only if these repository secrets exist:
       #   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
       - name: Sign

@@ -20,7 +20,7 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 
 The app is built in two editions from the same code. They are separate apps with separate data.
 
-| | Standard (`app.passkeychest`) | TEE (`app.passkeychest.tee`) |
+| | StrongBox edition (`app.passkeychest`) | TEE edition (`app.passkeychest.tee`) |
 |---|---|---|
 | Phone with StrongBox | Keys in StrongBox | Refuses to run |
 | Phone without StrongBox | Refuses to run | Keys in the TEE |
@@ -28,7 +28,7 @@ The app is built in two editions from the same code. They are separate apps with
 Each edition keeps its keys in one place only, and says which other edition to install on a
 phone it refuses. Everything in this document holds for both, with "StrongBox" and "secure
 element" read as "the TEE" for the TEE edition. That edition's screens say "secure hardware"
-where the standard edition says "secure element", and its first-launch notice says that the
+where the StrongBox edition says "secure element", and its first-launch notice says that the
 keys are in the TEE.
 
 **What the TEE edition gives up.** StrongBox is a separate tamper-resistant chip with its own
@@ -40,12 +40,12 @@ TEE software and side channels on the main processor have been used to extract T
 is not built to resist someone opening the phone. Against a well-equipped attacker who holds the
 phone, a TEE key is weaker than a StrongBox key.
 
-**What keeps the standard edition as it is:**
+**What keeps the StrongBox edition as it is:**
 
 - Where an edition's keys must be is one compile-time constant, and a test fails the build if
-  it changes (see [ARCHITECTURE.md](ARCHITECTURE.md#build-and-ci)). The standard edition's says
+  it changes (see [ARCHITECTURE.md](ARCHITECTURE.md#build-and-ci)). The StrongBox edition's says
   StrongBox, so nothing in it accepts a key anywhere else.
-- The standard edition asks StrongBox for every key, and checks where each key is when it is
+- The StrongBox edition asks StrongBox for every key, and checks where each key is when it is
   created and again the first time it is loaded each time the app starts.
 - The TEE edition can't stand in for it. On a phone that has StrongBox it refuses to run, opens
   no vault, creates no key and offers nothing in Android's passkey sheet. On a phone without

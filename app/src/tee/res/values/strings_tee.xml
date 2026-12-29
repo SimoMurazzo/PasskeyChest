@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The TEE edition's wording. Its keys are in the TEE, which is secure hardware but not a
-     secure element, so these replace every string of the standard edition that names the
-     secure element. Keep the two in step. -->
+     secure element, so these replace every string of the StrongBox edition that names the
+     secure element, and the one that names the edition. Keep the two in step. -->
 <resources>
+    <string name="settings_version">Version %1$s, TEE edition</string>
     <plurals name="main_exported_skipped">
         <item quantity="one">, skipped %1$d kept in the secure hardware</item>
         <item quantity="other">, skipped %1$d kept in the secure hardware</item>

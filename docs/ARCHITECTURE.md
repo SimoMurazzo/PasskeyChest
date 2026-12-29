@@ -204,7 +204,7 @@ Jetpack Compose with Material 3, in one of two looks: a wooden chest (the defaul
 with colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog
 for renaming and deleting), the QR scanner, and the settings behind the cog: backups, appearance,
 site icons, the system provider settings, passkey storage, algorithm priority, and an About
-section with the version (linking to the source code on GitHub) and credits.
+section with the version and edition (linking to the source code on GitHub) and credits.
 `ProviderActivity` is translucent, and the user sees only the system biometric prompt from it,
 preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced
 in "secure element only" mode by one saying why none was created. These dialogs are Material in
