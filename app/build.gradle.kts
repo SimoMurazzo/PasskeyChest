@@ -15,8 +15,8 @@ android {
         // framework (no Google Play Services needed on the provider side).
         minSdk = 34
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.6.1"
+        versionCode = 15
+        versionName = "1.6.2"
     }
 
     // Only the app's own languages: libraries otherwise bring strings in dozens more.
