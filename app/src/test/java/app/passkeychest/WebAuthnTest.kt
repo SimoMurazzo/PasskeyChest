@@ -52,9 +52,18 @@ class WebAuthnTest {
         // Ed25519's two identifiers count as one option: the relying party's order decides.
         val edFirst = listOf(AlgorithmOption.ED25519, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44)
         assertEquals(PasskeyAlgorithm.ED25519, WebAuthn.chooseAlgorithm(listOf(-7, -19, -8), edFirst))
-        // An empty list means ES256 or RS256: the ranking chooses between them.
-        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(emptyList(), listOf(O.ED25519, O.ES256, O.RS256, O.ES384, O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44)))
-        assertEquals(PasskeyAlgorithm.RS256, WebAuthn.chooseAlgorithm(emptyList(), listOf(O.ED25519, O.RS256, O.ES256, O.ES384, O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44)))
+        // A site that lists nothing means ES256 or RS256: the ranking chooses between them.
+        val unlisted = WebAuthn.parseCreate(createJson.replace(Regex(""""pubKeyCredParams":\[.*?],"""), """"pubKeyCredParams":[],""")).algorithms
+        assertEquals(listOf(-7, -257), unlisted)
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(unlisted, listOf(O.ED25519, O.ES256, O.RS256, O.ES384, O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44)))
+        assertEquals(PasskeyAlgorithm.RS256, WebAuthn.chooseAlgorithm(unlisted, listOf(O.ED25519, O.RS256, O.ES256, O.ES384, O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44)))
+        assertEquals(unlisted, WebAuthn.parseCreate(createJson.replace(Regex(""""pubKeyCredParams":\[.*?],"""), "")).algorithms)
+        // A site that lists only credential types unknown here offers nothing usable: no passkey,
+        // not the default meant for an empty list.
+        val unknownType = WebAuthn.parseCreate(createJson.replace(Regex(""""pubKeyCredParams":\[.*?],"""),
+            """"pubKeyCredParams":[{"type":"something-new","alg":-7}],""")).algorithms
+        assertEquals(emptyList<Int>(), unknownType)
+        assertEquals(null, WebAuthn.chooseAlgorithm(unknownType))
     }
 
     @Test fun readsStoredPriority() {
@@ -78,7 +87,7 @@ class WebAuthnTest {
         assertEquals("webauthn.io", o.rpId)
         assertArrayEquals("user1".toByteArray(), o.userId)
         assertEquals(PasskeyAlgorithm.ML_DSA_65, WebAuthn.chooseAlgorithm(o.algorithms))
-        assertEquals(PasskeyAlgorithm.RS256, WebAuthn.chooseAlgorithm(emptyList()))
+        assertEquals(null, WebAuthn.chooseAlgorithm(emptyList()))
         // ML-DSA wins even when listed last; then the classical tier (RSA-3072, P-384); then ES256
         // over Ed25519, which is only a fallback. The relying party's order never decides.
         assertEquals(PasskeyAlgorithm.ML_DSA_87, WebAuthn.chooseAlgorithm(listOf(-8, -7, -50, -48)))

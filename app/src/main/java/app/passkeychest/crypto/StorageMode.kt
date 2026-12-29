@@ -49,9 +49,9 @@ enum class StoragePlan {
     Refuse;
 
     companion object {
-        /** [requestedAlgorithms] are the COSE identifiers the site listed; none listed means ES256 or RS256. */
+        /** [requestedAlgorithms] are the COSE identifiers the site offers, as WebAuthn.parseCreate gives them. */
         fun of(mode: StorageMode, requestedAlgorithms: List<Int>): StoragePlan {
-            val p256 = requestedAlgorithms.isEmpty() || PasskeyAlgorithm.ES256.cose in requestedAlgorithms
+            val p256 = PasskeyAlgorithm.ES256.cose in requestedAlgorithms
             return when (mode) {
                 StorageMode.Vault -> Vault
                 StorageMode.SecureElement -> if (p256) SecureElement else Refuse

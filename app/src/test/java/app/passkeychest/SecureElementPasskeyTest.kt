@@ -37,8 +37,8 @@ class SecureElementPasskeyTest {
         assertEquals(StoragePlan.Vault, StoragePlan.of(StorageMode.Vault, anyAndP256))
         assertEquals(StoragePlan.SecureElement, StoragePlan.of(StorageMode.SecureElement, anyAndP256))
         assertEquals(StoragePlan.Ask, StoragePlan.of(StorageMode.Ask, anyAndP256))
-        // No algorithms listed means ES256, as in WebAuthn.chooseAlgorithm.
-        assertEquals(StoragePlan.SecureElement, StoragePlan.of(StorageMode.SecureElement, emptyList()))
+        // A site that lists no algorithms reaches here as ES256 or RS256 (see WebAuthn.parseCreate).
+        assertEquals(StoragePlan.SecureElement, StoragePlan.of(StorageMode.SecureElement, listOf(-7, -257)))
     }
 
     @Test fun withoutP256TheStrictModeRefusesAndTheOthersSayWhatHappens() {

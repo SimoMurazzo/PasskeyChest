@@ -77,6 +77,12 @@ object WebAuthn {
         val prf = ext?.optJSONObject("prf")
         // WebAuthn's rules for PRF inputs, applied here too: not every caller is a browser that did.
         require(prf?.has("evalByCredential") != true) { "evalByCredential is not allowed when creating a passkey" }
+        // WebAuthn: a site that lists nothing means ES256 or RS256. One that lists only credential
+        // types unknown here offers nothing usable, and gets no passkey (an empty list below).
+        val params = o.optJSONArray("pubKeyCredParams").objects()
+        val algorithms =
+            if (params.isEmpty()) listOf(PasskeyAlgorithm.ES256.cose, PasskeyAlgorithm.RS256.cose)
+            else params.filter { it.optString("type") == "public-key" }.map { it.getInt("alg") }
         return CreateOptions(
             rpId = rp.optNonEmpty("id"),
             rpName = rp.optNonEmpty("name"),
@@ -84,9 +90,7 @@ object WebAuthn {
             userName = user.optNonEmpty("name") ?: "",
             userDisplayName = user.optNonEmpty("displayName"),
             challenge = normalizeB64(o.getString("challenge")),
-            algorithms = o.optJSONArray("pubKeyCredParams").objects()
-                .filter { it.optString("type") == "public-key" }
-                .map { it.getInt("alg") },
+            algorithms = algorithms,
             excludeCredentials = credentialIds(o.optJSONArray("excludeCredentials")),
             prfRequested = prf != null,
             prfEval = prf?.optJSONObject("eval")?.let(::prfInputs),
@@ -122,11 +126,11 @@ object WebAuthn {
      * option (Ed25519 has two identifiers), the relying party's order decides.
      * The default ranking puts ML-DSA (post-quantum) first, then ES384 and RS256, then ES256
      * (what mainstream passkey providers use) and Ed25519.
-     * An empty list means "ES256 or RS256" per the spec, and the ranking chooses between them.
+     * Null when the relying party offers none of them ([parseCreate] has already turned "nothing
+     * listed" into ES256 or RS256, between which the ranking chooses).
      */
     fun chooseAlgorithm(requested: List<Int>, priority: List<AlgorithmOption> = AlgorithmOption.DEFAULT): PasskeyAlgorithm? {
-        val offered = requested.ifEmpty { listOf(PasskeyAlgorithm.ES256.cose, PasskeyAlgorithm.RS256.cose) }
-        val supported = offered.mapNotNull(PasskeyAlgorithm::fromCose)
+        val supported = requested.mapNotNull(PasskeyAlgorithm::fromCose)
         for (option in priority) supported.firstOrNull { it in option.algorithms }?.let { return it }
         return null
     }
