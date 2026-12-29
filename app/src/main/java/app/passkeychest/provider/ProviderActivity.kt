@@ -193,21 +193,23 @@ class ProviderActivity : ComponentActivity() {
             val auth = withContext(Dispatchers.IO) { vault.authRequest() }
             authorize(auth.cipher, title, subtitle, notices)
             withContext(Dispatchers.Default) {
-                vault.unlock(auth).use { session ->
-                    val key = PasskeyKeys.generate(alg)
-                    val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
-                    try {
+                // Generated before the vault is unlocked: an RSA key takes a second or more, and
+                // the vault's key should be in memory only while the new one is sealed.
+                val key = PasskeyKeys.generate(alg)
+                val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
+                try {
+                    vault.unlock(auth).use { session ->
                         // PRF output given at creation counts as use, like at sign-in.
                         vault.add(session, secret, credentialId, rpId, options.rpName, options.userId,
                             options.userName, options.userDisplayName, alg, prfUsed = prfInputs != null)
-                        WebAuthn.registrationResponse(
-                            options, credentialId, clientData,
-                            WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
-                            key.spki, alg, prfInputs?.let { WebAuthn.prfOutputs(secret.prfKey, it) },
-                        )
-                    } finally {
-                        secret.wipe()
                     }
+                    WebAuthn.registrationResponse(
+                        options, credentialId, clientData,
+                        WebAuthn.registrationAuthData(rpId, credentialId, key.coseKey, backupEligible = true),
+                        key.spki, alg, prfInputs?.let { WebAuthn.prfOutputs(secret.prfKey, it) },
+                    )
+                } finally {
+                    secret.wipe()
                 }
             }
         }
