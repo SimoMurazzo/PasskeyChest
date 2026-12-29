@@ -1,6 +1,8 @@
 package app.passkeychest.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -37,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.passkeychest.R
 import app.passkeychest.crypto.AlgorithmOption
 import app.passkeychest.crypto.AlgorithmPriority
+import app.passkeychest.crypto.AlgorithmTier
 
 /**
  * Ranks the signature algorithms for new passkeys. Each change is saved at once; the provider
@@ -77,6 +85,13 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
                         color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).woodTextRelief(wood),
                 )
+                // Why the curves rank where they do; 16 dp apart like the disclaimer's paragraphs.
+                Text(
+                    stringResource(R.string.settings_algorithms_findings),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = wood?.textSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).woodTextRelief(wood),
+                )
                 Section(stringResource(R.string.settings_algorithms_section_order), wood, seed = 63.2f) {
                     order.forEachIndexed { i, option ->
                         Tile(wood) {
@@ -104,6 +119,83 @@ internal fun AlgorithmsScreen(wood: WoodPalette?, onBack: () -> Unit) {
 private fun Tile(wood: WoodPalette?, content: @Composable () -> Unit) {
     if (wood != null) content()
     else Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) { content() }
+}
+
+/**
+ * The tier an algorithm belongs to, as a small pill after its name. Material: filled with the
+ * primary and tertiary containers for post-quantum and classical, outlined for legacy. Wood: a
+ * raised metal plate like the atom and chip on the passkey planks, gold, silver or bronze.
+ */
+@Composable
+private fun TierBadge(wood: WoodPalette?, tier: AlgorithmTier) {
+    val label = stringResource(tier.labelRes)
+    if (wood != null) {
+        MetalPlate(label, when (tier) {
+            AlgorithmTier.PostQuantum -> Gold
+            AlgorithmTier.Classical -> Silver
+            AlgorithmTier.Legacy -> Bronze
+        })
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(50)
+    val (fill, ink) = when (tier) {
+        AlgorithmTier.PostQuantum -> scheme.primaryContainer to scheme.onPrimaryContainer
+        AlgorithmTier.Classical -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        AlgorithmTier.Legacy -> Color.Transparent to scheme.onSurfaceVariant
+    }
+    Box(
+        Modifier.background(fill, shape)
+            .then(if (tier == AlgorithmTier.Legacy) Modifier.border(1.dp, ink, shape) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(color = ink))
+    }
+}
+
+/** A polished metal: face gradient from [highlight] to [dark], side wall from [wallTop] to [wallFoot], engraved [ink]. */
+private class Metal(
+    val highlight: Color, val light: Color, val mid: Color, val dark: Color,
+    val wallTop: Color, val wallFoot: Color, val ink: Color,
+)
+
+private val Gold = Metal(Color(0xFFFFF4C8), Color(0xFFF6D56C), Color(0xFFD5A62E), Color(0xFF9C7416),
+    Color(0xFF8A6512), Color(0xFF4E3808), Color(0xFF4A3505))
+private val Silver = Metal(SilverHighlight, SilverLight, SilverMid, SilverDark, SilverWallTop, SilverWallFoot, SilverWallFoot)
+private val Bronze = Metal(Color(0xFFF7D4B4), Color(0xFFDBA26E), Color(0xFFB0703E), Color(0xFF7E4A24),
+    Color(0xFF73441F), Color(0xFF3E220E), Color(0xFF3A1F0C))
+
+/**
+ * A pill of polished [metal] raised off the plank, drawn like the silver atom and chip: a cast
+ * shadow, a side wall in a darker shade, and a diagonal light-to-dark face with a sheen.
+ */
+@Composable
+private fun MetalPlate(label: String, metal: Metal) {
+    val lean = LocalReliefLean.current
+    // The atom's wall, scaled from its 40 dp to the plate's height.
+    val depth = (ICON_DEPTH_DP * 0.5f).dp
+    Box(
+        Modifier
+            .drawBehind {
+                val r = size.height / 2
+                raised(Offset.Zero, size, r, depth.toPx(), metal.wallTop, metal.wallFoot, unit = 0.5.dp.toPx(), lean = lean()) {
+                    drawRoundRect(
+                        Brush.linearGradient(listOf(metal.highlight, metal.light, metal.mid, metal.dark), Offset.Zero, Offset(size.width, size.height * 3)),
+                        cornerRadius = CornerRadius(r),
+                    )
+                    drawRoundRect(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent),
+                        ),
+                        cornerRadius = CornerRadius(r),
+                    )
+                }
+            }
+            .graphicsLayer { translationY = depth.toPx() * (0.5f - lean()) }
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(color = metal.ink))
+    }
 }
 
 @Composable
@@ -150,10 +242,8 @@ private fun AlgorithmRow(
                 style = t?.style(MaterialTheme.typography.bodyLarge)
                     ?: MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 modifier = Modifier.woodTextRelief(t))
-            if (option.postQuantum) {
-                Spacer(Modifier.width(8.dp))
-                if (wood != null) SilverAtom(size = 20.dp) else MaterialAtom(size = 20.dp)
-            }
+            Spacer(Modifier.width(8.dp))
+            TierBadge(wood, option.tier)
         }
     }
 }

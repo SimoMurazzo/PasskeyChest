@@ -5,6 +5,7 @@ import app.passkeychest.backup.BackupPasskey
 import app.passkeychest.backup.normalizePassphrase
 import app.passkeychest.crypto.AlgorithmOption
 import app.passkeychest.crypto.AlgorithmPriority
+import app.passkeychest.crypto.AlgorithmTier
 import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.crypto.PasskeyKeys
 import app.passkeychest.util.B64
@@ -31,6 +32,8 @@ import javax.crypto.AEADBadTagException
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+private typealias O = AlgorithmOption
+
 class WebAuthnTest {
 
     private val createJson = """
@@ -54,17 +57,19 @@ class WebAuthnTest {
     }
 
     @Test fun readsStoredPriority() {
-        assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse(null))
-        assertEquals(AlgorithmOption.DEFAULT, AlgorithmPriority.parse("bogus"))
-        // Repeats dropped; each missing option goes just before the option that follows it in
-        // the default order, or last if none does.
-        assertEquals(listOf(AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44, AlgorithmOption.ED25519),
-            AlgorithmPriority.parse("es256,ml-dsa-44,es256"))
-        // An order saved before P-384 existed: P-384 lands directly above P-256, wherever that is.
-        assertEquals(listOf(AlgorithmOption.ED25519, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44),
-            AlgorithmPriority.parse("ed25519,es256,ml-dsa-87,ml-dsa-65,ml-dsa-44"))
-        assertEquals(listOf(AlgorithmOption.ML_DSA_87, AlgorithmOption.ML_DSA_65, AlgorithmOption.ML_DSA_44, AlgorithmOption.ES384, AlgorithmOption.ES256, AlgorithmOption.ED25519),
-            AlgorithmPriority.parse("ml-dsa-87,ml-dsa-65,ml-dsa-44,es256,ed25519"))
+        assertEquals(listOf(O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44, O.ES384, O.RS256, O.ES256, O.ED25519), O.DEFAULT)
+        assertEquals(O.DEFAULT, AlgorithmPriority.parse(null))
+        assertEquals(O.DEFAULT, AlgorithmPriority.parse("bogus"))
+        // A saved order is kept as it is.
+        val p256First = listOf(O.ES256, O.ML_DSA_87, O.ML_DSA_65, O.ML_DSA_44, O.RS256, O.ES384, O.ED25519)
+        assertEquals(p256First, AlgorithmPriority.parse(p256First.joinToString(",") { it.key }))
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-257, -7, -35), p256First))
+        // Anything that isn't today's options, each once, gives the default: an algorithm
+        // missing (an order saved before RSA-3072 existed) or one repeated.
+        assertEquals(O.DEFAULT, AlgorithmPriority.parse("es256,ml-dsa-87,ml-dsa-65,ml-dsa-44,es384,ed25519"))
+        assertEquals(O.DEFAULT, AlgorithmPriority.parse("es256,es256,ml-dsa-87,ml-dsa-65,ml-dsa-44,es384,ed25519"))
+        // Every algorithm has a tier, in the default order.
+        assertEquals(listOf(AlgorithmTier.PostQuantum, AlgorithmTier.Classical, AlgorithmTier.Legacy), O.DEFAULT.map { it.tier }.distinct())
     }
 
     @Test fun parsesCreateAndChoosesFirstSupportedAlgorithm() {
@@ -73,14 +78,16 @@ class WebAuthnTest {
         assertArrayEquals("user1".toByteArray(), o.userId)
         assertEquals(PasskeyAlgorithm.ML_DSA_65, WebAuthn.chooseAlgorithm(o.algorithms))
         assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(emptyList()))
-        // ML-DSA wins even when listed last; then ES256 over Ed25519; Ed25519 only as a fallback.
+        // ML-DSA wins even when listed last; then the classical tier (RSA-3072, P-384); then ES256
+        // over Ed25519, which is only a fallback. The relying party's order never decides.
         assertEquals(PasskeyAlgorithm.ML_DSA_87, WebAuthn.chooseAlgorithm(listOf(-8, -7, -50, -48)))
-        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-8, -7, -257)))
-        // P-384 above P-256 by default, whatever the relying party's order; ML-DSA still first.
+        assertEquals(PasskeyAlgorithm.RS256, WebAuthn.chooseAlgorithm(listOf(-8, -7, -257)))
+        assertEquals(PasskeyAlgorithm.ES384, WebAuthn.chooseAlgorithm(listOf(-7, -35, -257)))
         assertEquals(PasskeyAlgorithm.ES384, WebAuthn.chooseAlgorithm(listOf(-7, -35, -8)))
+        assertEquals(PasskeyAlgorithm.ES256, WebAuthn.chooseAlgorithm(listOf(-8, -7)))
         assertEquals(PasskeyAlgorithm.ML_DSA_44, WebAuthn.chooseAlgorithm(listOf(-7, -35, -48)))
-        assertEquals(PasskeyAlgorithm.EDDSA, WebAuthn.chooseAlgorithm(listOf(-257, -8)))
-        assertEquals(null, WebAuthn.chooseAlgorithm(listOf(-257)))
+        assertEquals(PasskeyAlgorithm.EDDSA, WebAuthn.chooseAlgorithm(listOf(-8)))
+        assertEquals(null, WebAuthn.chooseAlgorithm(listOf(-65535)))
         assertTrue(o.prfRequested && o.credPropsRequested)
         assertArrayEquals(byteArrayOf(0, 1, 2), o.excludeCredentials.single())
     }
@@ -133,6 +140,26 @@ class WebAuthnTest {
         val sig = PasskeyKeys.sign(PasskeyAlgorithm.ES256, key.privateKey, assertion + cdh)
         val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key.spki))
         assertTrue(Signature.getInstance("SHA256withECDSA").run { initVerify(pub); update(assertion + cdh); verify(sig) })
+    }
+
+    @Test fun rs256RegistrationAndAssertionVerify() {
+        val key = PasskeyKeys.generate(PasskeyAlgorithm.RS256)
+        val cose = CBORObject.DecodeFromBytes(key.coseKey)
+        assertEquals(3, cose[CBORObject.FromObject(1)].AsInt32())      // kty RSA
+        assertEquals(-257, cose[CBORObject.FromObject(3)].AsInt32())   // alg RS256
+        val n = cose[CBORObject.FromObject(-1)].GetByteString(); val e = cose[CBORObject.FromObject(-2)].GetByteString()
+        assertEquals(3072 / 8, n.size)                                  // 3072-bit modulus, no leading zero
+        assertArrayEquals(byteArrayOf(1, 0, 1), e)                      // 65537
+        val pub = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(key.spki)) as java.security.interfaces.RSAPublicKey
+        assertEquals(java.math.BigInteger(1, n), pub.modulus)
+        val msg = "authData||hash".toByteArray()
+        val sig = PasskeyKeys.sign(PasskeyAlgorithm.RS256, key.privateKey, msg)
+        assertEquals(3072 / 8, sig.size)
+        assertTrue(Signature.getInstance("SHA256withRSA").run { initVerify(pub); update(msg); verify(sig) })
+        assertTrue(PasskeyKeys.isWellFormedPrivateKey(PasskeyAlgorithm.RS256, key.privateKey))
+        // A 2048-bit key isn't what this app makes, so a backup can't bring one in.
+        val small = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        assertFalse(PasskeyKeys.isWellFormedPrivateKey(PasskeyAlgorithm.RS256, small.private.encoded))
     }
 
     @Test fun mlDsaSignaturesVerifyAgainstCoseKey() {

@@ -35,32 +35,38 @@
     <string name="settings_version">Versione %1$s</string>
 
     <!-- Algorithm priority screen -->
-    <string name="settings_algorithms_intro">Le nuove passkey usano l\'algoritmo più in alto in questo elenco tra quelli accettati dal sito. Le passkey che hai già mantengono il loro algoritmo. Vale solo se scegli Cassaforte cifrata: le passkey nel chip di sicurezza usano sempre P-256.</string>
+    <string name="settings_algorithms_intro">Le nuove passkey usano l\'algoritmo più in alto in questo elenco tra quelli accettati dal sito. Vale solo per la cassaforte cifrata. Le passkey nel chip di sicurezza usano sempre P-256, ma le loro chiavi sono più difficili da rubare dal tuo telefono.</string>
+    <string name="settings_algorithms_findings">A dicembre 2026, dopo che modelli di IA hanno trovato debolezze in parte della crittografia a curve ellittiche, l\'NSA ha indicato come da sostituire le curve diverse da P-384 e P-521. Nessun attacco è stato pubblicato.</string>
     <string name="settings_algorithms_section_order">Ordine</string>
     <string name="settings_algorithms_section_default">Predefinito</string>
     <string name="settings_algorithms_reset">Ripristina ordine</string>
-    <string name="settings_algorithms_reset_summary">Prima i post-quantistici, poi P-384, P-256 e infine Ed25519</string>
+    <string name="settings_algorithms_reset_summary">Prima i post-quantistici, poi i classici, infine i legacy</string>
     <string name="settings_algorithms_move_up">Sposta in alto %1$s</string>
     <string name="settings_algorithms_move_down">Sposta in basso %1$s</string>
-    <string name="settings_algorithm_ml_dsa_87_summary">Post-quantistico, il più robusto, firme più grandi</string>
-    <string name="settings_algorithm_ml_dsa_65_summary">Post-quantistico, bilanciato</string>
-    <string name="settings_algorithm_ml_dsa_44_summary">Post-quantistico, firme più piccole</string>
-    <string name="settings_algorithm_es384_summary">Più margine di sicurezza di P-256, ma lo usano meno provider</string>
-    <string name="settings_algorithm_es256_summary">Quello usato dalla maggior parte dei provider di passkey</string>
-    <string name="settings_algorithm_ed25519_summary">Curva ellittica moderna, compatta e veloce</string>
+    <string name="settings_algorithm_ml_dsa_87_summary">Il più robusto, firme più grandi</string>
+    <string name="settings_algorithm_ml_dsa_65_summary">Bilanciato</string>
+    <string name="settings_algorithm_ml_dsa_44_summary">Firme più piccole</string>
+    <string name="settings_tier_post_quantum">Post-quantistico</string>
+    <string name="settings_tier_classical">Classico</string>
+    <string name="settings_tier_legacy">Legacy</string>
+    <string name="settings_algorithm_rs256_summary">Non risulta colpito, accettato dalla maggior parte dei siti, più lento da creare</string>
+    <string name="settings_algorithm_es384_summary">Scelta provvisoria, ma lo accettano meno siti</string>
+    <string name="settings_algorithm_es256_summary">Da sostituire, accettato da quasi tutti i siti</string>
+    <string name="settings_algorithm_ed25519_summary">Da sostituire, compatto e veloce</string>
 
     <!-- Passkey storage -->
     <string name="settings_storage_vault">Cassaforte cifrata</string>
     <string name="settings_storage_vault_summary">Usa la tua priorità degli algoritmi. Inclusa quando esporti un backup.</string>
     <string name="settings_storage_secure_element">Solo chip di sicurezza</string>
-    <string name="settings_storage_secure_element_summary">Chiavi P-256 che non lasciano mai il chip di sicurezza di questo telefono. Non esportabili. Non disponibile per i siti che non accettano P-256.</string>
+    <string name="settings_storage_secure_element_summary">Chiavi P-256 che non lasciano mai il chip di sicurezza di questo telefono. Non esportabili.</string>
     <string name="settings_storage_ask">Chiedi ogni volta</string>
     <string name="settings_storage_ask_summary">Scegli quando viene creata una passkey.</string>
     <string name="settings_storage_intro">Dove viene conservata la chiave privata di una nuova passkey. Le passkey che hai già restano dove sono.</string>
     <string name="settings_storage_section_new">Nuove passkey</string>
     <string name="settings_storage_default">%1$s (predefinita)</string>
     <string name="settings_storage_selected">Selezionata</string>
-    <string name="settings_storage_note">Una passkey nel chip di sicurezza non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi assicurati di avere un altro modo per accedere a quegli account. Queste passkey usano P-256, che il sito deve accettare. Quando un sito chiede a una di queste passkey una chiave di crittografia (PRF), la creazione o l\'accesso richiedono una seconda conferma: il chip di sicurezza approva un\'operazione alla volta.</string>
+    <string name="settings_storage_note">Una passkey nel chip di sicurezza non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi assicurati di avere un altro modo per accedere a quegli account.</string>
+    <string name="settings_storage_note_p256">Queste passkey usano P-256, che il sito deve accettare e che nel 2026 è stato indicato come da sostituire. In cambio, le loro chiavi sono molto più difficili da rubare dal tuo telefono rispetto a quelle nella cassaforte.</string>
     <string name="settings_storage_choice_title">Dove vuoi conservare questa passkey?</string>
     <string name="settings_storage_choice_for">Per %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Inclusa quando esporti un backup.</string>
@@ -68,7 +74,7 @@
     <string name="settings_storage_refused_title">Nessuna passkey creata</string>
     <string name="settings_storage_refused_text">%1$s non accetta chiavi P-256, necessarie per il chip di sicurezza, e l\'archiviazione passkey è impostata su Solo chip di sicurezza. Per creare una passkey per questo sito, scegli un\'altra opzione nelle impostazioni di PasskeyChest.</string>
     <string name="settings_ok">OK</string>
-    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Non lascia mai il chip di sicurezza di questo telefono e non può essere esportata.</string>
+    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Non lascia mai il chip di sicurezza di questo telefono.</string>
     <string name="settings_cancel">Annulla</string>
 
     <!-- Sort order of the passkey list -->

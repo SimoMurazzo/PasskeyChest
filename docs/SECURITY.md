@@ -152,7 +152,9 @@ What that costs:
   way into those accounts.
 - **P-256 only.** A site must accept ES256. Where it doesn't, nothing is substituted silently:
   "Secure element only" creates no passkey and tells the user why, and "Ask every time" offers
-  the vault or cancelling. ES256 is not post-quantum.
+  the vault or cancelling. ES256 is not post-quantum, and it is among the curves the NSA flags
+  for replacement (see "Elliptic curves at 128-bit security" below). StrongBox's only curve is
+  P-256, and its RSA stops at 2048 bits.
 - **PRF takes a second confirmation.** The passkey's PRF key is a second key in the secure
   element (HMAC-SHA-256), equally non-exportable, so PRF outputs are computed there and the key
   is never in the app's memory. The secure element authorizes one operation for each
@@ -168,6 +170,28 @@ What that costs:
   up), while vault passkeys report BE=1, so a site can tell the two kinds apart.
 - **Metadata is unchanged.** The site, account name and dates are in the vault like any other
   passkey's.
+
+## Elliptic curves at 128-bit security
+
+On 2 December 2026 the NSA reported that AI companies had found weaknesses affecting some
+cryptography in use, and its advisory (PP-26-4956) flags elliptic curves other than P-384 and
+P-521, EdDSA included, for replacement, while still accepting P-384 and RSA-3072. On 5 December
+Anthropic and OpenAI said their models had found weaknesses in "the underlying mathematics" of
+some internet cryptography, not affecting NIST's post-quantum standards, without naming an
+algorithm. Chrome and Edge stop trusting certificate authorities with P-256 keys on 15 March
+2027. No attack has been published, and the affected algorithm has not been named officially.
+
+For PasskeyChest this means:
+
+- **P-256 (ES256) and Ed25519 are ranked last** by default, behind ML-DSA, P-384 and RSA-3072,
+  and are used only where a site offers nothing else.
+- **Secure-element passkeys are P-256**, StrongBox's only curve. Their key can't
+  be read from the phone, but if the weakness proves practical, someone who has the public
+  key, such as the site, could work toward the private key. Prefer vault passkeys on sites that offer
+  ML-DSA, ES384 or RS256.
+- **Existing passkeys keep their algorithm.** A passkey's algorithm is fixed when it is
+  created; to move an account off P-256 or Ed25519, create a new passkey on the site (it gets
+  the first algorithm the site offers) and delete the old one.
 
 ## Metadata visibility
 
@@ -231,13 +255,15 @@ Remaining risks:
   they report BS=0, so a site may suggest adding another sign-in method, which is right for a
   passkey that exists only on this phone. Registration always reports BS=0, and some sites only
   look at that. The app can't know whether a backup file still exists, so BS is never cleared.
-- **Fingerprinting:** the all-zero AAGUID, 16-byte credential IDs and an ES256 preference keep
-  ordinary registrations looking like mainstream providers. Some signals remain:
+- **Fingerprinting:** the all-zero AAGUID and 16-byte credential IDs are what mainstream
+  providers use. Some signals remain:
   - At registration a vault passkey reports BE=1, BS=0. Synced providers usually report BS=1
     there, though BS=0 is also what they report before their first sync.
   - Choosing ML-DSA is rare, so it is identifying on the few sites that offer it.
-  - By default ES384 is preferred over ES256. Mainstream providers pick ES256, so on sites that
-    offer both, choosing ES384 stands out. Moving P-256 above P-384 in settings avoids this.
+  - By default ES384 and RSA-3072 are preferred over ES256. Mainstream providers pick ES256, so
+    on most sites a vault passkey stands out. Moving P-256 above both in settings avoids this,
+    at the cost of using a curve the NSA flags for replacement (see "Elliptic curves at 128-bit
+    security").
   - A site can probe for supported algorithms by offering only one. Each probe shows a visible
     prompt and needs the user's consent.
   - Transports and extension outputs may differ from other providers.

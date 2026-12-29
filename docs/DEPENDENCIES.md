@@ -30,7 +30,7 @@ To list everything that ships in the APK, including indirect dependencies:
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.9.0 (transitive) | Background work and awaiting the biometric prompt |
 
 Platform APIs (no extra dependency): Android Keystore/StrongBox, `BiometricPrompt`, JCA/Conscrypt
-(AES-GCM, ECDSA P-256 and P-384, SHA-256, SHA-384, HMAC), `org.json`.
+(AES-GCM, ECDSA P-256 and P-384, RSA-3072, SHA-256, SHA-384, HMAC), `org.json`.
 
 **Bundled data**
 

@@ -79,10 +79,16 @@ internal fun StorageScreen(wood: WoodPalette?, onBack: () -> Unit) {
                         }
                     }
                 }
+                // Two paragraphs, 16 dp apart like the disclaimer's.
                 Text(
                     stringResource(R.string.settings_storage_note),
                     style = note,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp).woodTextRelief(wood),
+                )
+                Text(
+                    stringResource(R.string.settings_storage_note_p256),
+                    style = note,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).woodTextRelief(wood),
                 )
                 Spacer(Modifier.height(16.dp))
             }

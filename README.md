@@ -43,8 +43,11 @@ a chip marks one kept in the secure element.
 - **Secure-element passkeys** (optional): a passkey's private key can be created inside StrongBox
   itself, where neither the app nor Android can read it. P-256 only, and such a passkey is in no
   backup. Choose it for all new passkeys, or be asked each time.
-- **Post-quantum and modern algorithms**: ML-DSA-44/65/87, ECDSA P-384 and P-256, Ed25519, in an
-  order you can change. Supports the **PRF** extension for apps that encrypt with passkeys.
+- **Post-quantum and modern algorithms**: ML-DSA first, then ECDSA P-384 and
+  RSA-3072 for sites not yet on post-quantum, then ECDSA P-256 and Ed25519, kept for
+  broad compatibility though the NSA flagged them for replacement in December 2026 (see
+  [SECURITY.md](docs/SECURITY.md)), in an order you can change. Supports the **PRF** extension
+  for apps that encrypt with passkeys.
 - **Phishing-resistant**: only privileged browsers may vouch for a website, the site must match the
   passkey (or list the website as a related origin), and apps must be listed in the site's
   Digital Asset Links file. The app repeats these checks on top of the browser's.

@@ -119,20 +119,35 @@ builds authenticator data and responses, and returns the JSON the browser or app
   `include`, results cached for an hour (failures for a minute). Both fetches share one HTTPS
   helper (`WellKnown.kt`) and fail closed. Because of these network calls,
   listing runs on a background coroutine, not the binder thread.
-- **Algorithm choice:** among the algorithms the RP offers, the app picks by default ML-DSA
-  first because it is post-quantum (ML-DSA-87, -65, -44: COSE -50, -49, -48), then ES384 (-35),
-  then ES256 (-7), then Ed25519 (-8 `EdDSA` or -19). ES384 comes
-  before ES256 for its greater security margin; that choice is less common, so on sites that
-  offer both it makes the passkey easier to tell apart from mainstream providers (see
-  SECURITY.md). ES256 comes before Ed25519 because it is what mainstream providers pick. The user
-  can reorder all of them.
-- **Libraries, not hand-rolled crypto:** platform JCA/Conscrypt for AES-GCM, ECDSA, SHA-256 and
-  HMAC. BouncyCastle's lightweight API for ML-DSA (FIPS 204), Ed25519 and Argon2id. PeterO CBOR
+- **Algorithm choice:** among the algorithms the RP offers, the app picks the first in the
+  user's order. The default has three tiers: post-quantum (ML-DSA, strongest first: COSE -50,
+  -49, -48); then classical, for sites not yet on post-quantum (ES384, -35, then RS256 with a
+  3072-bit key, -257); then legacy, for broad compatibility (ES256, -7, then Ed25519, -8
+  `EdDSA` or -19). The user can reorder all of them freely; the settings screen shows each
+  algorithm's tier as a badge. Secure-element passkeys are always P-256. The order follows the
+  December 2026 disclosures that AI models had found weaknesses in some elliptic-curve
+  cryptography (see SECURITY.md):
+  - ML-DSA first: the disclosures say NIST's post-quantum standards are not affected.
+  - ES384 next: the NSA's advisory keeps P-384 and P-521 and flags other elliptic curves,
+    EdDSA included, for replacement. On a site that offers ES384 and RS256 it is also the lighter
+    choice: a public key and signatures of 96 bytes each against 384, and instant key
+    generation against a second or more.
+  - RS256 with a 3072-bit key next: RSA rests on a different problem from elliptic curves, no
+    weakness in it has been confirmed, and the NSA's advisory still accepts RSA-3072. Far more
+    sites accept it than ES384 (most offer RS256 next to ES256), so most vault passkeys get it
+    today: the key takes a second or more to generate, and the choice sets the passkey apart
+    from mainstream providers.
+  - ES256 and Ed25519 last: they are the 128-bit-security curves the advisory flags for replacement,
+    kept because nearly every site accepts ES256. ES256 comes before Ed25519 because it is
+    what mainstream providers pick.
+- **Libraries, not hand-rolled crypto:** platform JCA/Conscrypt for AES-GCM, ECDSA, RSA, SHA-256
+  and HMAC. BouncyCastle's lightweight API for ML-DSA (FIPS 204), Ed25519 and Argon2id. PeterO CBOR
   in CTAP2 canonical mode for COSE keys and attestation objects. Jetpack's
   `CallingAppInfo.getOrigin` for the privileged-browser check.
-- **Key formats:** ES256 and ES384 private keys are PKCS#8; Ed25519 keys are the 32-byte RFC 8032 key;
+- **Key formats:** ES256, ES384 and RS256 private keys are PKCS#8; Ed25519 keys are the 32-byte RFC 8032 key;
   ML-DSA keys are the 32-byte FIPS 204 seed. ML-DSA public keys use the COSE `AKP` key type with
-  algorithm IDs -48/-49/-50.
+  algorithm IDs -48/-49/-50. RS256 public keys use the COSE `RSA` key type (modulus and
+  exponent 65537), and signatures are RSASSA-PKCS1-v1_5 with SHA-256.
 - **PRF:** each passkey gets a random 32-byte PRF key. Outputs are
   `HMAC-SHA-256(prfKey, SHA-256("WebAuthn PRF" || 0x00 || input))`, the WebAuthn PRF salt
   derivation on top of CTAP2 `hmac-secret`-style evaluation. `eval` is supported at creation and

@@ -36,32 +36,38 @@
     <string name="settings_version">Version %1$s</string>
 
     <!-- Algorithm priority screen -->
-    <string name="settings_algorithms_intro">New passkeys use the highest algorithm in this list that the site accepts. Passkeys you already have keep their algorithm. This only applies when you choose Encrypted vault: secure element passkeys always use P-256.</string>
+    <string name="settings_algorithms_intro">New passkeys use the highest algorithm in this list that the site accepts. This only applies to the encrypted vault. Secure element passkeys always use P-256, but their keys are harder to steal from your phone.</string>
+    <string name="settings_algorithms_findings">In December 2026, after AI models found weaknesses in some elliptic-curve cryptography, the NSA flagged curves other than P-384 and P-521 for replacement. No attack has been published.</string>
     <string name="settings_algorithms_section_order">Order</string>
     <string name="settings_algorithms_section_default">Default</string>
     <string name="settings_algorithms_reset">Reset order</string>
-    <string name="settings_algorithms_reset_summary">Post-quantum first, then P-384, P-256, then Ed25519</string>
+    <string name="settings_algorithms_reset_summary">Post-quantum first, then classical, then legacy</string>
     <string name="settings_algorithms_move_up">Move %1$s up</string>
     <string name="settings_algorithms_move_down">Move %1$s down</string>
-    <string name="settings_algorithm_ml_dsa_87_summary">Post-quantum, strongest, largest signatures</string>
-    <string name="settings_algorithm_ml_dsa_65_summary">Post-quantum, balanced</string>
-    <string name="settings_algorithm_ml_dsa_44_summary">Post-quantum, smallest signatures</string>
-    <string name="settings_algorithm_es384_summary">More security margin than P-256, but fewer providers use it</string>
-    <string name="settings_algorithm_es256_summary">What most passkey providers use</string>
-    <string name="settings_algorithm_ed25519_summary">Modern elliptic curve, small and fast</string>
+    <string name="settings_algorithm_ml_dsa_87_summary">Strongest, largest signatures</string>
+    <string name="settings_algorithm_ml_dsa_65_summary">Balanced</string>
+    <string name="settings_algorithm_ml_dsa_44_summary">Smallest signatures</string>
+    <string name="settings_tier_post_quantum">Post-quantum</string>
+    <string name="settings_tier_classical">Classical</string>
+    <string name="settings_tier_legacy">Legacy</string>
+    <string name="settings_algorithm_rs256_summary">Not known to be affected, accepted by most sites, slower to create</string>
+    <string name="settings_algorithm_es384_summary">Interim choice, but fewer sites accept it</string>
+    <string name="settings_algorithm_es256_summary">Flagged for replacement, accepted by nearly every site</string>
+    <string name="settings_algorithm_ed25519_summary">Flagged for replacement, small and fast</string>
 
     <!-- Passkey storage -->
     <string name="settings_storage_vault">Encrypted vault</string>
     <string name="settings_storage_vault_summary">Uses your algorithm priority. Included when you export a backup.</string>
     <string name="settings_storage_secure_element">Secure element only</string>
-    <string name="settings_storage_secure_element_summary">P-256 keys that never leave this phone\'s secure element. Can\'t be exported. Not available for sites that don\'t accept P-256.</string>
+    <string name="settings_storage_secure_element_summary">P-256 keys that never leave this phone\'s secure element. Can\'t be exported.</string>
     <string name="settings_storage_ask">Ask every time</string>
     <string name="settings_storage_ask_summary">Choose when a passkey is created.</string>
     <string name="settings_storage_intro">Where the private key of a new passkey is kept. Passkeys you already have stay where they are.</string>
     <string name="settings_storage_section_new">New passkeys</string>
     <string name="settings_storage_default">%1$s (default)</string>
     <string name="settings_storage_selected">Selected</string>
-    <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so make sure you have another way into those accounts. These passkeys use P-256, which a site must accept. When a site asks one for an encryption key (PRF), creating it or signing in takes a second confirmation: the secure element approves one operation at a time.</string>
+    <string name="settings_storage_note">A passkey in the secure element can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so make sure you have another way into those accounts.</string>
+    <string name="settings_storage_note_p256">These passkeys use P-256, which a site must accept and which was flagged for replacement in 2026. In exchange, their keys are much harder to steal from your phone than those in the vault.</string>
     <string name="settings_storage_choice_title">Where to keep this passkey?</string>
     <string name="settings_storage_choice_for">For %1$s</string>
     <string name="settings_storage_choice_vault_summary">%1$s. Included when you export a backup.</string>
@@ -69,7 +75,7 @@
     <string name="settings_storage_refused_title">No passkey created</string>
     <string name="settings_storage_refused_text">%1$s doesn\'t accept P-256 keys, which the secure element needs, and Passkey storage is set to Secure element only. To create a passkey for it, choose another option in PasskeyChest\'s settings.</string>
     <string name="settings_ok">OK</string>
-    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Never leaves this phone\'s secure element and can\'t be exported.</string>
+    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Never leaves this phone\'s secure element.</string>
     <string name="settings_cancel">Cancel</string>
 
     <!-- Sort order of the passkey list -->

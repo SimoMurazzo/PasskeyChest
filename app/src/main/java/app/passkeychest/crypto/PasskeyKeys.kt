@@ -14,18 +14,23 @@ import java.security.KeyPairGenerator
 import java.security.PublicKey
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
+import java.security.interfaces.RSAPrivateKey
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.RSAKeyGenParameterSpec
 
 /**
  * Passkey signature algorithms, identified by their COSE algorithm numbers.
- * ES256 and ES384 use the platform JCA provider; Ed25519 (RFC 8032) and ML-DSA (FIPS 204) use
+ * ES256, ES384 and RS256 use the platform JCA provider; Ed25519 (RFC 8032) and ML-DSA (FIPS 204) use
  * BouncyCastle. ML-DSA keys use the COSE "AKP" key type from draft-ietf-cose-dilithium.
  */
 enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa: MLDSAParameters?) {
     ES256(-7, "ECDSA P-256", null),
     /** ECDSA on P-384 with SHA-384 (COSE "ES384"). */
     ES384(-35, "ECDSA P-384", null),
+    /** RSASSA-PKCS1-v1_5 with SHA-256 (COSE "RS256"), always with a 3072-bit key here. */
+    RS256(-257, "RSA-3072", null),
     /** "EdDSA", the identifier most relying parties list for Ed25519. */
     EDDSA(-8, "Ed25519", null),
     /** Fully specified Ed25519 (RFC 9864). Same keys and signatures as [EDDSA]. */
@@ -44,7 +49,7 @@ enum class PasskeyAlgorithm(val cose: Int, val label: String, internal val mldsa
 
 /**
  * A freshly generated passkey key pair.
- * @param privateKey PKCS#8 DER for ES256 and ES384, the 32-byte RFC 8032 private key for Ed25519, the
+ * @param privateKey PKCS#8 DER for ES256, ES384 and RS256, the 32-byte RFC 8032 private key for Ed25519, the
  *   32-byte FIPS 204 seed for ML-DSA.
  * @param coseKey COSE_Key encoding of the public key (for the attested credential data).
  * @param spki X.509 SubjectPublicKeyInfo DER of the public key (for getPublicKey() in browsers).
@@ -71,12 +76,15 @@ object PasskeyKeys {
     private const val COSE_KTY = 1
     private const val COSE_ALG = 3
     private const val COSE_KTY_EC2 = 2
+    private const val COSE_KTY_RSA = 3
+    const val RSA_BITS = 3072
     private const val COSE_KTY_AKP = 7
     private const val COSE_KTY_OKP = 1
     private const val COSE_CRV_ED25519 = 6
 
     fun generate(alg: PasskeyAlgorithm): GeneratedKey {
         alg.ecCurve?.let { return generateEc(alg, it) }
+        if (alg == PasskeyAlgorithm.RS256) return generateRsa()
         val params = alg.mldsa ?: return generateEd25519(alg)
         return run {
             val seed = Aead.randomBytes(32)
@@ -107,6 +115,20 @@ object PasskeyKeys {
         return GeneratedKey(priv.encoded, Cbor.encode(cose), SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(pub).encoded)
     }
 
+    /** RSA-3072 with the usual public exponent 65537. Takes about a second on a phone. */
+    private fun generateRsa(): GeneratedKey {
+        val kp = KeyPairGenerator.getInstance("RSA").apply {
+            initialize(RSAKeyGenParameterSpec(RSA_BITS, RSAKeyGenParameterSpec.F4), Aead.random)
+        }.generateKeyPair()
+        val pub = kp.public as RSAPublicKey
+        val cose = CBORObject.NewMap()
+            .Add(COSE_KTY, COSE_KTY_RSA)
+            .Add(COSE_ALG, PasskeyAlgorithm.RS256.cose)
+            .Add(-1, BigIntegers.asUnsignedByteArray(pub.modulus))        // "n"
+            .Add(-2, BigIntegers.asUnsignedByteArray(pub.publicExponent)) // "e"
+        return GeneratedKey(kp.private.encoded, Cbor.encode(cose), kp.public.encoded)
+    }
+
     private fun generateEc(alg: PasskeyAlgorithm, curve: EcCurve): GeneratedKey {
         val kp = KeyPairGenerator.getInstance("EC").apply {
             initialize(ECGenParameterSpec(curve.jcaName), Aead.random)
@@ -131,12 +153,15 @@ object PasskeyKeys {
 
     /**
      * Whether [privateKey] has the form this app stores for [alg]: PKCS#8 on the right curve for
-     * ECDSA, 32 bytes for Ed25519 and for the ML-DSA seed. For keys that come from a backup file.
+     * ECDSA, PKCS#8 with a 3072-bit modulus for RSA, 32 bytes for Ed25519 and for the ML-DSA seed. For keys that come from a backup file.
      */
     fun isWellFormedPrivateKey(alg: PasskeyAlgorithm, privateKey: ByteArray): Boolean = when (alg) {
         PasskeyAlgorithm.ES256, PasskeyAlgorithm.ES384 -> runCatching {
             val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKey)) as java.security.interfaces.ECPrivateKey
             key.params.curve.field.fieldSize == if (alg == PasskeyAlgorithm.ES256) 256 else 384
+        }.getOrDefault(false)
+        PasskeyAlgorithm.RS256 -> runCatching {
+            (KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(privateKey)) as RSAPrivateKey).modulus.bitLength() == RSA_BITS
         }.getOrDefault(false)
         else -> privateKey.size == 32
     }
@@ -150,6 +175,11 @@ object PasskeyKeys {
                 initSign(KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKey)))
                 update(data)
                 sign() // ASN.1 DER, as required for COSE -7 and -35 in WebAuthn
+            }
+            alg == PasskeyAlgorithm.RS256 -> Signature.getInstance("SHA256withRSA").run {
+                initSign(KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(privateKey)))
+                update(data)
+                sign()
             }
             params == null -> Ed25519Signer().run {
                 init(true, Ed25519PrivateKeyParameters(privateKey, 0)) // PureEdDSA over the data
