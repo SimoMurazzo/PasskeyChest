@@ -51,7 +51,7 @@
     <string name="main_close_search">Chiudi ricerca</string>
     <string name="main_search_passkeys">Cerca passkey</string>
     <string name="main_settings">Impostazioni</string>
-    <string name="main_debug_warning">Build di debug senza StrongBox: le chiavi sono nel normale Keystore. Solo per i test, non salvare mai qui passkey reali.</string>
+    <string name="main_debug_warning">Build di debug: non viene verificato dove sono conservate le chiavi. Solo per i test, non salvare mai qui passkey reali.</string>
     <string name="main_vault_error">Impossibile aprire la cassaforte (%1$s). Riprova; se continua a non funzionare, riavvia il telefono. Non cancellare la cassaforte se non come ultima risorsa: la cancellazione distrugge anche le passkey conservate nel chip di sicurezza, che non sono in nessun backup.</string>
     <string name="main_vault_keys_gone">Le chiavi della cassaforte non sono più utilizzabili (%1$s). Succede quando il blocco schermo è stato rimosso, cosa che le distrugge per sempre. Cancella la cassaforte, poi ripristina un backup. Le passkey conservate nel chip di sicurezza non possono essere ripristinate.</string>
     <string name="main_try_again">Riprova</string>
@@ -151,6 +151,7 @@
     <string name="main_on_date">il %1$s</string>
     <string name="main_no_name">(senza nome)</string>
 
+    <string name="main_has_strongbox">Questo dispositivo ha il chip di sicurezza StrongBox. Questa edizione di PasskeyChest è per i dispositivi che non ce l\'hanno e non può funzionare qui: installa PasskeyChest standard.</string>
     <string name="main_no_strongbox">Questo dispositivo non ha il chip di sicurezza StrongBox. PasskeyChest richiede StrongBox e non può funzionare qui.</string>
     <string name="main_screen_lock">Blocco schermo</string>
     <string name="main_no_screen_lock">Imposta un PIN, una sequenza o una password di blocco schermo nelle impostazioni di sistema. Protegge le tue passkey.</string>

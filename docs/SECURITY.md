@@ -16,6 +16,46 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | Lost phone | Encrypted backup with a high-entropy passphrase (not for passkeys kept in the secure element). |
 | Code running in the app's process, or root | A passkey kept in the secure element can't be copied, only used with a fresh biometric/PIN. Other passkeys: see [Key exposure during use](#key-exposure-during-use). |
 
+## Editions
+
+The app is built in two editions from the same code. They are separate apps with separate data.
+
+| | Standard (`app.passkeychest`) | TEE (`app.passkeychest.tee`) |
+|---|---|---|
+| Phone with StrongBox | Keys in StrongBox | Refuses to run |
+| Phone without StrongBox | Refuses to run | Keys in the TEE |
+
+Each edition keeps its keys in one place only, and says which other edition to install on a
+phone it refuses. Everything in this document holds for both, with "StrongBox" and "secure
+element" read as "the TEE" for the TEE edition. That edition's screens say "secure hardware"
+where the standard edition says "secure element", and its first-launch notice says that the
+keys are in the TEE.
+
+**What the TEE edition gives up.** StrongBox is a separate tamper-resistant chip with its own
+processor and memory. The TEE is an isolated environment on the phone's main processor: keys
+there are still non-exportable, unusable while the phone is locked, bound to a biometric or PIN
+for each operation, and out of reach of Android, of root and of the app itself. But the TEE
+shares hardware with everything else the phone runs, so it has a larger attack surface: flaws in
+TEE software and side channels on the main processor have been used to extract TEE keys, and it
+is not built to resist someone opening the phone. Against a well-equipped attacker who holds the
+phone, a TEE key is weaker than a StrongBox key.
+
+**What keeps the standard edition as it is:**
+
+- Where an edition's keys must be is one compile-time constant, and a test fails the build if
+  it changes (see [ARCHITECTURE.md](ARCHITECTURE.md#build-and-ci)). The standard edition's says
+  StrongBox, so nothing in it accepts a key anywhere else.
+- The standard edition asks StrongBox for every key, and checks where each key is when it is
+  created and again the first time it is loaded each time the app starts.
+- The TEE edition can't stand in for it. On a phone that has StrongBox it refuses to run, opens
+  no vault, creates no key and offers nothing in Android's passkey sheet. On a phone without
+  StrongBox it makes the same checks of where each key is, and accepts only a TEE key, never a
+  software one.
+- The editions share no data or keys: Android gives each application ID its own storage and its
+  own Keystore keys. Passkeys move between them only through an encrypted backup, like between
+  two phones, and never those kept in secure hardware. A passkey restored into the TEE edition
+  is protected by that phone's TEE from then on; the copy on the StrongBox phone is unchanged.
+
 ## Caller and origin verification
 
 Every request arrives with `CallingAppInfo`: the calling package, its signing certificate and,
@@ -296,5 +336,3 @@ Remaining risks:
   in it.
 - **A lost passphrase** cannot be recovered. The app never shows it again after the first
   confirmation; rotating sets a new one for future exports only.
-- **No StrongBox, no app:** devices without StrongBox are refused by design. There is no
-  TEE-only fallback.

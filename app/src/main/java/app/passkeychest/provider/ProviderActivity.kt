@@ -77,8 +77,9 @@ class ProviderActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IdleExit.acquire() // until onDestroy: the process must outlive the request, not the result
-        if (HardwareKeys.readiness(this) != HardwareKeys.Readiness.Ready) {
-            fail(IllegalStateException("StrongBox and a secure lock screen are required"))
+        val readiness = HardwareKeys.readiness(this)
+        if (readiness != HardwareKeys.Readiness.Ready) {
+            fail(IllegalStateException("PasskeyChest can't be used on this device as it is: $readiness"))
             return
         }
         lifecycleScope.launch {

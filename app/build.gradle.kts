@@ -51,6 +51,21 @@ android {
         }
     }
 
+    // Two editions. "strongbox" is the app itself: StrongBox or nothing. "tee" is a separate app
+    // for phones without StrongBox, which keeps its keys in the TEE there. The switch is the
+    // constant in each edition's own Edition.kt (src/strongbox, src/tee).
+    flavorDimensions += "edition"
+    productFlavors {
+        create("strongbox") {
+            dimension = "edition"
+            isDefault = true
+        }
+        create("tee") {
+            dimension = "edition"
+            applicationIdSuffix = ".tee"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

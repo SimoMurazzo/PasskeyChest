@@ -13,7 +13,7 @@
     <string name="provider_prf_key_of">Chiave %1$d di %2$d.</string>
 
     <string name="provider_entry_secure_element">Protetta dal chip di sicurezza di questo dispositivo</string>
-    <string name="provider_entry_debug">Build di debug: nessun chip di sicurezza, solo per test</string>
+    <string name="provider_entry_debug">Build di debug: chiavi non verificate, solo per test</string>
 
     <string name="provider_backup_not_passkeychest">Non è un backup di PasskeyChest</string>
     <string name="provider_backup_unsupported_algorithms">Algoritmi non supportati</string>

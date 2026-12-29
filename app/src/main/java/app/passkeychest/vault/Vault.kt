@@ -410,8 +410,11 @@ class Vault private constructor(context: Context) {
         private val AAD_BACKUP_PASSWORD = "passkeychest-backup-password-v1".toByteArray()
 
         @Volatile private var instance: Vault? = null
-        fun get(context: Context): Vault =
-            instance ?: synchronized(this) { instance ?: Vault(context.applicationContext).also { instance = it } }
+        /** @throws IllegalStateException on a phone this edition isn't for: no vault, and so no key, is ever made there. */
+        fun get(context: Context): Vault {
+            check(HardwareKeys.suitsPhone(context)) { "This edition of PasskeyChest is not for this device" }
+            return instance ?: synchronized(this) { instance ?: Vault(context.applicationContext).also { instance = it } }
+        }
     }
 }
 

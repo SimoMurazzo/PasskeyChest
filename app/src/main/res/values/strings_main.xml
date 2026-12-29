@@ -50,7 +50,7 @@
     <string name="main_close_search">Close search</string>
     <string name="main_search_passkeys">Search passkeys</string>
     <string name="main_settings">Settings</string>
-    <string name="main_debug_warning">Debug build without StrongBox: keys are in the ordinary Keystore. For testing only, never store real passkeys here.</string>
+    <string name="main_debug_warning">Debug build: where its keys are kept is not checked. For testing only, never store real passkeys here.</string>
     <string name="main_vault_error">The vault couldn\'t be opened (%1$s). Try again; if it keeps failing, restart the phone. Don\'t erase the vault unless nothing else helps: erasing also destroys the passkeys kept in the secure element, which are in no backup.</string>
     <string name="main_vault_keys_gone">The vault\'s keys are no longer usable (%1$s). This happens when the screen lock was removed, which destroys them for good. Erase the vault, then restore a backup. Passkeys kept in the secure element can\'t be restored.</string>
     <string name="main_try_again">Try again</string>
@@ -152,6 +152,7 @@
     <string name="main_no_name">(no name)</string>
 
     <!-- Requirements -->
+    <string name="main_has_strongbox">This device has a StrongBox secure element. This edition of PasskeyChest is for devices without one and cannot run here: install the standard PasskeyChest instead.</string>
     <string name="main_no_strongbox">This device has no StrongBox secure element. PasskeyChest requires StrongBox and cannot run here.</string>
     <string name="main_screen_lock">Screen lock</string>
     <string name="main_no_screen_lock">Set a screen lock PIN, pattern or password in system settings. It protects your passkeys.</string>

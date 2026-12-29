@@ -33,9 +33,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      # Without signing secrets, the release APK comes out unsigned (app-release-unsigned.apk).
+      # Both editions (strongbox and tee), each with its own test run: one test differs, the one
+      # that pins the edition's key hardware.
+      # Without signing secrets, the release APKs come out unsigned (app-<edition>-release-unsigned.apk).
       - name: Test and build
-        run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-configuration-cache :app:testStrongboxDebugUnitTest :app:testTeeDebugUnitTest :app:assembleDebug :app:assembleRelease
 
       - id: version
         run: echo "version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
@@ -43,10 +45,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: passkeychest-apks-${{ github.run_number }}
-          path: app/build/outputs/apk/*/*.apk
+          path: app/build/outputs/apk/*/*/*.apk
           retention-days: 30
 
-  # Signs the APK built above with apksigner from the runner's Android SDK. No checkout, no Gradle:
+  # Signs the release APKs built above with apksigner from the runner's Android SDK. No checkout, no Gradle:
   # nothing from the project or its dependencies runs while the key is here. To approve each use of
   # the key, add required reviewers to the "release" environment in the repository settings.
   sign:
@@ -71,15 +73,25 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "No signing secrets: the release APK stays unsigned."; exit 0; fi
-          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          if [ -z "$KEYSTORE_B64" ]; then echo "No signing secrets: the release APKs stay unsigned."; exit 0; fi
+
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          echo "$KEYSTORE_B64" | base64 -d > "$keystore"
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           mkdir signed
-          "$apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:SIGNING_KEYSTORE_PASSWORD \
-            --ks-key-alias "$SIGNING_KEY_ALIAS" --key-pass env:SIGNING_KEY_PASSWORD \
-            --out "signed/PasskeyChest-$VERSION.apk" apks/release/app-release-unsigned.apk
-          "$apksigner" verify --print-certs "signed/PasskeyChest-$VERSION.apk"
+
+          sign() {
+            local unsigned="apks/$1/release/app-$1-release-unsigned.apk"
+            local signed="signed/$2"
+            "$apksigner" sign --ks "$keystore" --ks-pass env:SIGNING_KEYSTORE_PASSWORD \
+              --ks-key-alias "$SIGNING_KEY_ALIAS" --key-pass env:SIGNING_KEY_PASSWORD \
+              --out "$signed" "$unsigned"
+            "$apksigner" verify --print-certs "$signed"
+          }
+
+          sign strongbox "PasskeyChest-$VERSION.apk"
+          sign tee "PasskeyChest-TEE-$VERSION.apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -88,7 +100,7 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # Tagged v<versionName>. Fails if that release already exists, or if the APK wasn't signed.
+  # Tagged v<versionName>. Fails if that release already exists, or if the APKs weren't signed.
   publish:
     if: inputs.release
     needs: [build, sign]
@@ -106,5 +118,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "v$VERSION" "PasskeyChest-$VERSION.apk" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --generate-notes
+          gh release create "v$VERSION" "PasskeyChest-$VERSION.apk" "PasskeyChest-TEE-$VERSION.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes

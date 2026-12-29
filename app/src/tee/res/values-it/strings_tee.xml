@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TEE edition's wording: see values/strings_tee.xml. -->
+<resources>
+    <plurals name="main_exported_skipped">
+        <item quantity="one">, saltata %1$d conservata nell\'hardware sicuro</item>
+        <item quantity="other">, saltate %1$d conservate nell\'hardware sicuro</item>
+        <item quantity="many">, saltate %1$d conservate nell\'hardware sicuro</item>
+    </plurals>
+    <plurals name="main_export_coverage_skipped">
+        <item quantity="one">%1$d passkey conservata nell\'hardware sicuro non può essere inclusa: la sua chiave non può uscirne, quindi nessun backup la ripristina. Assicurati di avere un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">%1$d passkey conservate nell\'hardware sicuro non possono essere incluse: le loro chiavi non possono uscirne, quindi nessun backup le ripristina. Assicurati di avere un altro modo per accedere a quegli account.</item>
+        <item quantity="many">%1$d passkey conservate nell\'hardware sicuro non possono essere incluse: le loro chiavi non possono uscirne, quindi nessun backup le ripristina. Assicurati di avere un altro modo per accedere a quegli account.</item>
+    </plurals>
+    <plurals name="main_export_nothing_all_hardware">
+        <item quantity="one">La tua unica passkey è conservata nell\'hardware sicuro. La sua chiave non può uscirne, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quell\'account.</item>
+        <item quantity="other">Tutte le %1$d passkey sono conservate nell\'hardware sicuro. Le loro chiavi non possono uscirne, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quegli account.</item>
+        <item quantity="many">Tutte le %1$d passkey sono conservate nell\'hardware sicuro. Le loro chiavi non possono uscirne, quindi non c\'è niente da mettere in un backup. Assicurati di avere un altro modo per accedere a quegli account.</item>
+    </plurals>
+    <string name="main_vault_error">Impossibile aprire la cassaforte (%1$s). Riprova; se continua a non funzionare, riavvia il telefono. Non cancellare la cassaforte se non come ultima risorsa: la cancellazione distrugge anche le passkey conservate nell\'hardware sicuro, che non sono in nessun backup.</string>
+    <string name="main_vault_keys_gone">Le chiavi della cassaforte non sono più utilizzabili (%1$s). Succede quando il blocco schermo è stato rimosso, cosa che le distrugge per sempre. Cancella la cassaforte, poi ripristina un backup. Le passkey conservate nell\'hardware sicuro non possono essere ripristinate.</string>
+    <string name="main_kept_in_hardware">Hardware sicuro, non esportabile</string>
+    <string name="main_delete_text_hardware">La passkey per %1$s su %2$s verrà eliminata. È conservata nell\'hardware sicuro e non è in nessun backup, quindi l\'operazione è irreversibile e potresti perdere l\'accesso a quell\'account.</string>
+    <string name="main_erase_text">Tutte le passkey e la passphrase di backup salvata su questo dispositivo verranno eliminate per sempre. Le passkey conservate nell\'hardware sicuro non sono in nessun backup: non possono essere ripristinate e i dati che i siti hanno cifrato con esse potrebbero andare persi.</string>
+    <string name="provider_kept_in_secure_element">Conservata nell\'hardware sicuro: non può essere esportata.</string>
+    <string name="provider_prf_explanation">%1$s ha chiesto una chiave di crittografia a questa passkey. L\'hardware sicuro approva un\'operazione alla volta, quindi serve una conferma a parte.</string>
+    <string name="provider_entry_secure_element">Protetta dall\'hardware sicuro di questo dispositivo</string>
+    <string name="settings_algorithm_priority_summary_secure_element">Le passkey nell\'hardware sicuro usano sempre P-256</string>
+    <string name="settings_algorithms_intro">Le nuove passkey usano l\'algoritmo più in alto in questo elenco tra quelli accettati dal sito. Vale solo per la cassaforte cifrata. Le passkey nell\'hardware sicuro usano sempre P-256, ma le loro chiavi sono più difficili da rubare dal tuo telefono.</string>
+    <string name="settings_storage_secure_element">Solo hardware sicuro</string>
+    <string name="settings_storage_secure_element_summary">Chiavi P-256 che non lasciano mai l\'hardware sicuro di questo telefono. Non esportabili.</string>
+    <string name="settings_storage_note">Una passkey nell\'hardware sicuro non può essere esportata. Se perdi o ripristini questo telefono, o se rimuovi l\'app, quella passkey va persa insieme a tutto ciò che un sito ha cifrato con essa, quindi assicurati di avere un altro modo per accedere a quegli account.</string>
+    <string name="settings_storage_choice_no_p256">%1$s non accetta chiavi P-256, quindi per questo sito l\'hardware sicuro non può essere usato.</string>
+    <string name="settings_storage_refused_text">%1$s non accetta chiavi P-256, necessarie per l\'hardware sicuro, e l\'archiviazione passkey è impostata su Solo hardware sicuro. Per creare una passkey per questo sito, scegli un\'altra opzione nelle impostazioni di PasskeyChest.</string>
+    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Non lascia mai l\'hardware sicuro di questo telefono.</string>
+    <string name="settings_chip_secure_element">Conservata nell\'hardware sicuro</string>
+</resources>

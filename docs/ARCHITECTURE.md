@@ -15,7 +15,8 @@ The goals, in priority order:
    native apps, its related-origins file for websites on another domain) and, if the user opts
    in, to fetch site icons.
 4. Keys protected by **StrongBox**, unusable while the device is locked, and every use gated by
-   **biometric or device PIN**.
+   **biometric or device PIN**. Phones without StrongBox get a separate edition of the app that
+   uses the TEE (see [SECURITY.md](SECURITY.md#editions)).
 5. Work as the system **default credential provider**, so browsers and apps can use it.
 6. Support **PRF** (for apps that derive encryption keys from passkeys) and **ML-DSA**
    (post-quantum signatures).
@@ -251,6 +252,11 @@ its words don't survive the exit; after that the phone's own screen timeout appl
 - `ACCESS_NETWORK_STATE` and `USE_FINGERPRINT` are stripped from the merged manifest. `INTERNET`
   is declared only for the Digital Asset Links and related-origins fetches and the optional site
   icons.
+- Two product flavors, `strongbox` and `tee`, build the two editions (see
+  [BUILDING.md](BUILDING.md)). They differ in three things only: `Edition.kt`, the one constant
+  that says where the edition's keys must be, StrongBox or the TEE, which `HardwareKeys` reads;
+  the `strongbox_keystore` requirement, which the `tee` flavor's manifest turns off; and the
+  strings that name the secure element, which the `tee` flavor replaces (`src/tee/res`).
 - The `Build APK` workflow is manual (`workflow_dispatch`), and its actions are pinned to commit
   SHAs. Building, signing and publishing are separate jobs, so the signing key and the
   repository write token never meet the code a build runs. How to use it is in

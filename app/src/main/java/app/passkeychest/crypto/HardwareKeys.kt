@@ -31,8 +31,9 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The Android Keystore keys of the app, all generated inside StrongBox (a discrete secure
- * element), never exportable, and only usable while the device is unlocked. Two AES-256-GCM keys
- * anchor all on-device encryption:
+ * element), never exportable, and only usable while the device is unlocked. The TEE edition
+ * keeps them in the TEE instead (see [Edition]). Two AES-256-GCM keys anchor all on-device
+ * encryption:
  *
  * - [META_ALIAS] wraps the data key protecting passkey metadata (site, user name). It needs
  *   no per-use authentication, because the system queries passkey lists without UI.
@@ -61,13 +62,32 @@ object HardwareKeys {
     sealed interface Readiness {
         data object Ready : Readiness
         data object NoStrongBox : Readiness
+        /** The TEE edition on a device that has StrongBox, which the standard edition is for. */
+        data object HasStrongBox : Readiness
         data object NoSecureLockScreen : Readiness
         data class NoAuthenticator(val code: Int) : Readiness
     }
 
-    /** Hard requirements: StrongBox hardware, a secure lock screen, and a usable authenticator. */
+    /** True in the TEE edition. */
+    const val KEYS_IN_TEE = Edition.KEY_LEVEL == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+
+    /**
+     * Whether an edition that keeps its keys at [keyLevel] is the one for a phone: the StrongBox
+     * edition for a phone that has StrongBox, the TEE edition for one that doesn't.
+     */
+    internal fun editionSuits(keyLevel: Int, hasStrongBox: Boolean): Boolean = when (keyLevel) {
+        KeyProperties.SECURITY_LEVEL_STRONGBOX -> hasStrongBox
+        KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> !hasStrongBox
+        else -> false
+    }
+
+    /** Whether this edition is the one for this phone. Debug builds run anywhere (see [BuildFlags]). */
+    fun suitsPhone(context: Context): Boolean =
+        BuildFlags.ALLOW_NON_STRONGBOX || editionSuits(Edition.KEY_LEVEL, hasStrongBox(context))
+
+    /** Hard requirements: the phone this edition is for, a secure lock screen, and a usable authenticator. */
     fun readiness(context: Context): Readiness {
-        if (!hasStrongBox(context) && !BuildFlags.ALLOW_NON_STRONGBOX) return Readiness.NoStrongBox
+        if (!suitsPhone(context)) return if (hasStrongBox(context)) Readiness.HasStrongBox else Readiness.NoStrongBox
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         if (!keyguard.isDeviceSecure) return Readiness.NoSecureLockScreen
         val code = context.getSystemService(BiometricManager::class.java).canAuthenticate(AUTHENTICATORS)
@@ -78,36 +98,36 @@ object HardwareKeys {
     fun hasStrongBox(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
 
-    /** True when keys are not in StrongBox: only possible in debug builds (see [BuildFlags]). */
-    fun isInsecureDebugMode(context: Context): Boolean = BuildFlags.ALLOW_NON_STRONGBOX && !hasStrongBox(context)
+    /** True in every debug build: where its keys are is not checked, on any phone (see [BuildFlags]). */
+    fun isInsecureDebugMode(): Boolean = BuildFlags.ALLOW_NON_STRONGBOX
 
-    /** Aliases whose key was confirmed to be in StrongBox during this process (a Keystore call each). */
-    private val verifiedStrongBox = ConcurrentHashMap.newKeySet<String>()
+    /** Aliases whose key was confirmed to be in the edition's hardware during this process (a Keystore call each). */
+    private val verified = ConcurrentHashMap.newKeySet<String>()
 
     private fun getOrCreate(alias: String, userAuth: Boolean): SecretKey {
         (keyStore.getKey(alias, null) as SecretKey?)?.let { existing ->
-            // Checked on every load, not only at creation, so a key that is somehow not in
-            // StrongBox is never used. It is not deleted here: the vault depends on it, and the
-            // app then offers to erase the vault.
-            if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verifiedStrongBox) {
-                check(isStrongBox(existing)) { "Key $alias is not in StrongBox" }
-                verifiedStrongBox += alias
+            // Checked the first time each process loads it, not only at creation, so a key that
+            // is somehow not in the edition's hardware is never used. It is not deleted here: the
+            // vault depends on it, and the app then offers to erase the vault.
+            if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verified) {
+                check(inRequiredHardware(existing)) { "Key $alias is not in the required secure hardware" }
+                verified += alias
             }
             return existing
         }
         val key = try {
-            generate(alias, userAuth, strongBox = true)
+            generate(alias, userAuth, strongBox = !KEYS_IN_TEE)
         } catch (e: StrongBoxUnavailableException) {
             if (!BuildFlags.ALLOW_NON_STRONGBOX) throw e
             Log.w("HardwareKeys", "DEBUG BUILD: no StrongBox, creating $alias in the ordinary Keystore")
             generate(alias, userAuth, strongBox = false)
         }
         if (!BuildFlags.ALLOW_NON_STRONGBOX) {
-            if (!isStrongBox(key)) {
+            if (!inRequiredHardware(key)) {
                 keyStore.deleteEntry(alias) // nothing is encrypted under it yet
-                error("Key was not created in StrongBox")
+                error("Key was not created in the required secure hardware")
             }
-            verifiedStrongBox += alias
+            verified += alias
         }
         return key
     }
@@ -140,10 +160,10 @@ object HardwareKeys {
             .generateKey()
     }
 
-    private fun isStrongBox(key: SecretKey): Boolean {
+    private fun inRequiredHardware(key: SecretKey): Boolean {
         val info = SecretKeyFactory.getInstance(key.algorithm, KEYSTORE)
             .getKeySpec(key, KeyInfo::class.java) as KeyInfo
-        return info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+        return info.securityLevel == Edition.KEY_LEVEL
     }
 
     fun metaKey(): SecretKey = getOrCreate(META_ALIAS, userAuth = false)
@@ -185,8 +205,8 @@ object HardwareKeys {
         val prfAlias = prfAlias(credentialId)
         check(!keyStore.containsAlias(alias) && !keyStore.containsAlias(prfAlias)) { "A key for this passkey already exists" }
         try {
-            val pair = inStrongBox(alias, { generatePasskeyPair(alias, it) }) { isStrongBox(it.private) }
-            inStrongBox(prfAlias, { generatePrfKey(prfAlias, it) }, ::isStrongBox)
+            val pair = generateVerified(alias, { generatePasskeyPair(alias, it) }) { inRequiredHardware(it.private) }
+            generateVerified(prfAlias, { generatePrfKey(prfAlias, it) }, ::inRequiredHardware)
             return pair.public
         } catch (e: Throwable) {
             deletePasskey(credentialId) // never half a passkey
@@ -194,21 +214,21 @@ object HardwareKeys {
         }
     }
 
-    /** Runs [generate] for StrongBox and confirms the key is there; only debug builds may fall back. */
-    private fun <K> inStrongBox(alias: String, generate: (strongBox: Boolean) -> K, isInStrongBox: (K) -> Boolean): K {
+    /** Runs [generate] for the edition's hardware and confirms the key is there; only debug builds may fall back. */
+    private fun <K> generateVerified(alias: String, generate: (strongBox: Boolean) -> K, inRequiredHardware: (K) -> Boolean): K {
         val key = try {
-            generate(true)
+            generate(!KEYS_IN_TEE)
         } catch (e: StrongBoxUnavailableException) {
             if (!BuildFlags.ALLOW_NON_STRONGBOX) throw e
             Log.w("HardwareKeys", "DEBUG BUILD: no StrongBox, creating a passkey key in the ordinary Keystore")
             generate(false)
         }
         if (!BuildFlags.ALLOW_NON_STRONGBOX) {
-            if (!isInStrongBox(key)) {
+            if (!inRequiredHardware(key)) {
                 keyStore.deleteEntry(alias)
-                error("Key was not created in StrongBox")
+                error("Key was not created in the required secure hardware")
             }
-            verifiedStrongBox += alias
+            verified += alias
         }
         return key
     }
@@ -246,9 +266,9 @@ object HardwareKeys {
             .generateKeyPair()
     }
 
-    private fun isStrongBox(key: PrivateKey): Boolean {
+    private fun inRequiredHardware(key: PrivateKey): Boolean {
         val info = KeyFactory.getInstance(key.algorithm, KEYSTORE).getKeySpec(key, KeyInfo::class.java)
-        return info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+        return info.securityLevel == Edition.KEY_LEVEL
     }
 
     /**
@@ -260,9 +280,9 @@ object HardwareKeys {
         val alias = passkeyAlias(credentialId)
         val key = keyStore.getKey(alias, null) as PrivateKey?
             ?: throw UnrecoverableKeyException("The key of this passkey is not in the secure element")
-        if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verifiedStrongBox) {
-            check(isStrongBox(key)) { "Key $alias is not in StrongBox" }
-            verifiedStrongBox += alias
+        if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verified) {
+            check(inRequiredHardware(key)) { "Key $alias is not in the required secure hardware" }
+            verified += alias
         }
         return Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
     }
@@ -274,9 +294,9 @@ object HardwareKeys {
     fun passkeyPrf(credentialId: ByteArray): Mac {
         val alias = prfAlias(credentialId)
         val key = keyStore.getKey(alias, null) as SecretKey
-        if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verifiedStrongBox) {
-            check(isStrongBox(key)) { "Key $alias is not in StrongBox" }
-            verifiedStrongBox += alias
+        if (!BuildFlags.ALLOW_NON_STRONGBOX && alias !in verified) {
+            check(inRequiredHardware(key)) { "Key $alias is not in the required secure hardware" }
+            verified += alias
         }
         return Mac.getInstance("HmacSHA256").apply { init(key) }
     }
@@ -285,7 +305,7 @@ object HardwareKeys {
     fun deletePasskey(credentialId: ByteArray) {
         for (alias in listOf(passkeyAlias(credentialId), prfAlias(credentialId))) {
             keyStore.deleteEntry(alias)
-            verifiedStrongBox -= alias
+            verified -= alias
         }
     }
 
@@ -295,6 +315,6 @@ object HardwareKeys {
         keyStore.deleteEntry(AUTH_ALIAS)
         keyStore.aliases().toList().filter { it.startsWith(PASSKEY_ALIAS_PREFIX) || it.startsWith(PRF_ALIAS_PREFIX) }
             .forEach(keyStore::deleteEntry)
-        verifiedStrongBox.clear()
+        verified.clear()
     }
 }

@@ -54,13 +54,18 @@ class ChestProviderService : CredentialProviderService() {
             callback.onError(CreateCredentialUnknownException("Only passkeys are supported"))
             return
         }
+        // On a phone this edition isn't for, it offers nothing.
+        if (!HardwareKeys.suitsPhone(this)) {
+            callback.onResult(BeginCreateCredentialResponse.Builder().build())
+            return
+        }
         val count = runCatching { Vault.get(this).passkeys().size }.getOrDefault(0)
         val entry = CreateEntry.Builder(getString(R.string.app_name), pendingIntent(ProviderActivity.ACTION_CREATE, null))
             // The passkey is encrypted under a key held in StrongBox; the passkey itself is not in
             // the secure element (it can be backed up), so don't claim it is "stored" there.
             .setDescription(
                 getString(
-                    if (HardwareKeys.isInsecureDebugMode(this)) R.string.provider_entry_debug
+                    if (HardwareKeys.isInsecureDebugMode()) R.string.provider_entry_debug
                     else R.string.provider_entry_secure_element,
                 ),
             )
@@ -96,6 +101,7 @@ class ChestProviderService : CredentialProviderService() {
     }
 
     private fun listEntries(request: BeginGetCredentialRequest): BeginGetCredentialResponse {
+        if (!HardwareKeys.suitsPhone(this)) return BeginGetCredentialResponse.Builder().build()
         val entries = mutableListOf<CredentialEntry>()
         // Metadata is unreadable while the device is locked; then we simply offer nothing. If the phone
         // is unlocked but hasn't released the keys (see isKeysNotReleased), the sheet shows one entry

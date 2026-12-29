@@ -65,7 +65,9 @@ More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURIT
 ## Using it
 
 Needs a phone with **StrongBox** and a **secure lock screen**; the app refuses to run without
-them.
+them. For a phone without StrongBox, and only for such a phone, there is a separate TEE edition
+(`PasskeyChest-TEE-<version>.apk`), which keeps its keys in the phone's TEE instead. That is weaker
+protection against an attacker who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
 
 1. Install the app, open it, tap **Open settings**, and enable PasskeyChest as a passkey provider
    (Settings → Passwords, passkeys & accounts).

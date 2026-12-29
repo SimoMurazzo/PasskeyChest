@@ -617,7 +617,7 @@ private fun App(activity: MainActivity) {
                 else Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
                 return@Column
             }
-            if (HardwareKeys.isInsecureDebugMode(context)) {
+            if (HardwareKeys.isInsecureDebugMode()) {
                 // Starts 8 dp under the bar, where the first plank and the Backup section start.
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -1202,6 +1202,8 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
     val text = when (r) {
         HardwareKeys.Readiness.NoStrongBox ->
             stringResource(R.string.main_no_strongbox)
+        HardwareKeys.Readiness.HasStrongBox ->
+            stringResource(R.string.main_has_strongbox)
         HardwareKeys.Readiness.NoSecureLockScreen ->
             stringResource(R.string.main_no_screen_lock)
         is HardwareKeys.Readiness.NoAuthenticator ->

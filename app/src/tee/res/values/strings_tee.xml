@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TEE edition's wording. Its keys are in the TEE, which is secure hardware but not a
+     secure element, so these replace every string of the standard edition that names the
+     secure element. Keep the two in step. -->
+<resources>
+    <plurals name="main_exported_skipped">
+        <item quantity="one">, skipped %1$d kept in the secure hardware</item>
+        <item quantity="other">, skipped %1$d kept in the secure hardware</item>
+    </plurals>
+    <plurals name="main_export_coverage_skipped">
+        <item quantity="one">%1$d passkey kept in the secure hardware can\'t be included: its key can\'t leave it, so no backup restores it. Make sure you have another way into that account.</item>
+        <item quantity="other">%1$d passkeys kept in the secure hardware can\'t be included: their keys can\'t leave it, so no backup restores them. Make sure you have another way into those accounts.</item>
+    </plurals>
+    <plurals name="main_export_nothing_all_hardware">
+        <item quantity="one">Your only passkey is kept in the secure hardware. Its key can\'t leave it, so there is nothing to put in a backup. Make sure you have another way into that account.</item>
+        <item quantity="other">All %1$d passkeys are kept in the secure hardware. Their keys can\'t leave it, so there is nothing to put in a backup. Make sure you have another way into those accounts.</item>
+    </plurals>
+    <string name="main_vault_error">The vault couldn\'t be opened (%1$s). Try again; if it keeps failing, restart the phone. Don\'t erase the vault unless nothing else helps: erasing also destroys the passkeys kept in the secure hardware, which are in no backup.</string>
+    <string name="main_vault_keys_gone">The vault\'s keys are no longer usable (%1$s). This happens when the screen lock was removed, which destroys them for good. Erase the vault, then restore a backup. Passkeys kept in the secure hardware can\'t be restored.</string>
+    <string name="main_kept_in_hardware">Secure hardware, can\'t be exported</string>
+    <string name="main_delete_text_hardware">The passkey for %1$s on %2$s will be deleted. It is kept in the secure hardware and is in no backup, so this can\'t be undone and you may lose access to that account.</string>
+    <string name="main_erase_text">All passkeys and the saved backup passphrase on this device will be permanently deleted. Passkeys kept in the secure hardware are in no backup: they can\'t be restored, and data that sites encrypted with them may be lost.</string>
+    <string name="provider_kept_in_secure_element">Kept in the secure hardware: it can\'t be exported.</string>
+    <string name="provider_prf_explanation">%1$s asked this passkey for an encryption key. The secure hardware approves one operation at a time, so this needs its own confirmation.</string>
+    <string name="provider_entry_secure_element">Protected by this device\'s secure hardware</string>
+    <string name="settings_algorithm_priority_summary_secure_element">Secure hardware passkeys always use P-256</string>
+    <string name="settings_algorithms_intro">New passkeys use the highest algorithm in this list that the site accepts. This only applies to the encrypted vault. Secure hardware passkeys always use P-256, but their keys are harder to steal from your phone.</string>
+    <string name="settings_storage_secure_element">Secure hardware only</string>
+    <string name="settings_storage_secure_element_summary">P-256 keys that never leave this phone\'s secure hardware. Can\'t be exported.</string>
+    <string name="settings_storage_note">A passkey in the secure hardware can\'t be exported. If this phone is lost or reset, or the app is removed, that passkey is gone, along with anything a site encrypted with it, so make sure you have another way into those accounts.</string>
+    <string name="settings_storage_choice_no_p256">%1$s doesn\'t accept P-256 keys, so the secure hardware can\'t be used for it.</string>
+    <string name="settings_storage_refused_text">%1$s doesn\'t accept P-256 keys, which the secure hardware needs, and Passkey storage is set to Secure hardware only. To create a passkey for it, choose another option in PasskeyChest\'s settings.</string>
+    <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Never leaves this phone\'s secure hardware.</string>
+    <string name="settings_chip_secure_element">Kept in the secure hardware</string>
+</resources>

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import app.passkeychest.R
+import app.passkeychest.crypto.HardwareKeys
 
 /** First-launch notice about the app's origin and lack of professional review. Shown until accepted. */
 object Disclaimer {
@@ -58,7 +59,9 @@ fun DisclaimerScreen(wood: WoodPalette?, onAccept: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp).woodTextRelief(wood),
             )
             // Not clickable, so not on a plank: straight on the background like the other help texts.
-            PARAGRAPHS.forEach {
+            // The TEE edition also says where its keys are.
+            val paragraphs = if (HardwareKeys.KEYS_IN_TEE) PARAGRAPHS + R.string.settings_disclaimer_tee else PARAGRAPHS
+            paragraphs.forEach {
                 Text(
                     stringResource(it),
                     style = MaterialTheme.typography.bodyLarge.copy(

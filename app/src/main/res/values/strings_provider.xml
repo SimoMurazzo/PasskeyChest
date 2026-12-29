@@ -16,7 +16,7 @@
 
     <!-- Entry in the system passkey sheet when a passkey is created -->
     <string name="provider_entry_secure_element">Protected by this device\'s secure element</string>
-    <string name="provider_entry_debug">Debug build: no secure element, for testing only</string>
+    <string name="provider_entry_debug">Debug build: keys not checked, for testing only</string>
 
     <!-- Errors reading a backup file -->
     <string name="provider_backup_not_passkeychest">Not a PasskeyChest backup</string>

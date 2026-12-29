@@ -125,6 +125,7 @@
     <string name="settings_disclaimer_paragraph_1">PasskeyChest is an independent project. It was written with the help of AI coding tools, and it has not been reviewed or audited by professional security engineers or cryptographers.</string>
     <string name="settings_disclaimer_paragraph_2">It may contain mistakes that make your passkeys less secure than they appear, or that cause them to be lost. Use it with that in mind.</string>
     <string name="settings_disclaimer_paragraph_3">To stay safe, make sure you have another way to sign in to your important accounts, and avoid using it for critical services until a thorough validation is performed.</string>
+    <string name="settings_disclaimer_tee">This edition of PasskeyChest is for phones without a StrongBox secure element: it keeps its keys in the phone\'s TEE instead. That is weaker protection against someone who has the phone in their hands.</string>
     <string name="settings_disclaimer_accept">I understand</string>
 
     <!-- QR scanner -->
