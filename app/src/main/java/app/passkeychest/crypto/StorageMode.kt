@@ -49,7 +49,7 @@ enum class StoragePlan {
     Refuse;
 
     companion object {
-        /** [requestedAlgorithms] are the COSE identifiers the site listed; none listed means ES256. */
+        /** [requestedAlgorithms] are the COSE identifiers the site listed; none listed means ES256 or RS256. */
         fun of(mode: StorageMode, requestedAlgorithms: List<Int>): StoragePlan {
             val p256 = requestedAlgorithms.isEmpty() || PasskeyAlgorithm.ES256.cose in requestedAlgorithms
             return when (mode) {

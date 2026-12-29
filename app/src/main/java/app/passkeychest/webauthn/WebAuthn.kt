@@ -120,13 +120,13 @@ object WebAuthn {
      * Algorithm choice, among those the relying party offers: the first option in [priority]
      * (the user's ranking, see [AlgorithmPriority]) that the relying party accepts. Within one
      * option (Ed25519 has two identifiers), the relying party's order decides.
-     * The default ranking puts ML-DSA (post-quantum) first, then ES384, then ES256 (what
-     * mainstream passkey providers use), then Ed25519.
-     * An empty list means "ES256 or RS256" per the spec, and we choose ES256.
+     * The default ranking puts ML-DSA (post-quantum) first, then ES384 and RS256, then ES256
+     * (what mainstream passkey providers use) and Ed25519.
+     * An empty list means "ES256 or RS256" per the spec, and the ranking chooses between them.
      */
     fun chooseAlgorithm(requested: List<Int>, priority: List<AlgorithmOption> = AlgorithmOption.DEFAULT): PasskeyAlgorithm? {
-        if (requested.isEmpty()) return PasskeyAlgorithm.ES256
-        val supported = requested.mapNotNull(PasskeyAlgorithm::fromCose)
+        val offered = requested.ifEmpty { listOf(PasskeyAlgorithm.ES256.cose, PasskeyAlgorithm.RS256.cose) }
+        val supported = offered.mapNotNull(PasskeyAlgorithm::fromCose)
         for (option in priority) supported.firstOrNull { it in option.algorithms }?.let { return it }
         return null
     }

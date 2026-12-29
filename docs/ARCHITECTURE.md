@@ -120,7 +120,7 @@ builds authenticator data and responses, and returns the JSON the browser or app
   helper (`WellKnown.kt`) and fail closed. Because of these network calls,
   listing runs on a background coroutine, not the binder thread.
 - **Algorithm choice:** among the algorithms the RP offers, the app picks the first in the
-  user's order. The default has three tiers: post-quantum (ML-DSA, strongest first: COSE -50,
+  user's order. An RP that lists none offers ES256 and RS256, as the WebAuthn spec defines. The default has three tiers: post-quantum (ML-DSA, strongest first: COSE -50,
   -49, -48); then classical, for sites not yet on post-quantum (ES384, -35, then RS256 with a
   3072-bit key, -257); then legacy, for broad compatibility (ES256, -7, then Ed25519, -8
   `EdDSA` or -19). The user can reorder all of them freely; the settings screen shows each
