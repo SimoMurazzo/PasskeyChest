@@ -54,6 +54,7 @@ import app.passkeychest.webauthn.PrfOutputs
 import app.passkeychest.webauthn.WebAuthn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -196,6 +197,9 @@ class ProviderActivity : ComponentActivity() {
                 // Generated before the vault is unlocked: an RSA key takes a second or more, and
                 // the vault's key should be in memory only while the new one is sealed.
                 val key = PasskeyKeys.generate(alg)
+                // The request may have been cancelled meanwhile: then no passkey is saved, as the
+                // site would never learn of it.
+                ensureActive()
                 val secret = PasskeySecret(key.privateKey, Aead.randomBytes(32))
                 try {
                     vault.unlock(auth).use { session ->
