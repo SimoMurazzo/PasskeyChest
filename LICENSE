@@ -37,6 +37,14 @@ stays under its own terms:
   (https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json).
 - app/src/main/res/raw/license_*.txt: the license texts of the libraries the
   app uses, reproduced unchanged.
+- docs/badges/obtainium.png: the "Get it on Obtainium" badge from Obtainium
+  (https://github.com/ImranR98/Obtainium), licensed under GPL-3.0
+  (https://www.gnu.org/licenses/gpl-3.0.html), with its transparent margin
+  made narrower.
+- docs/badges/github.png: the "Get it on GitHub" badge by flocke for F-Droid,
+  as published at https://github.com/Kunzisoft/Github-badge, licensed under
+  CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), with its
+  transparent margin made narrower; the changed image is under the same license.
 
 The libraries the app depends on are under their own licenses; see the in-app
 Credits screen or app/src/main/java/app/passkeychest/ui/CreditsScreen.kt.
