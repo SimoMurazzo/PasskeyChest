@@ -74,9 +74,9 @@ More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURIT
     <th align="center">APK downloads</th>
   </tr>
   <tr>
-    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-%5B0-9%5D%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="60" alt="Get it on Obtainium"></a></td>
-    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest.tee%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%20TEE%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-TEE-%5B0-9%5D%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="60" alt="Get the TEE edition on Obtainium"></a></td>
-    <td align="center"><a href="https://github.com/SimoMurazzo/PasskeyChest/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="60" alt="Get it on GitHub"></a></td>
+    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-%5B0-9%5D%5C%22%7D%22%7D"><img src="docs/badges/obtainium.png" height="60" alt="Get it on Obtainium"></a></td>
+    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest.tee%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%20TEE%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-TEE-%5B0-9%5D%5C%22%7D%22%7D"><img src="docs/badges/obtainium.png" height="60" alt="Get the TEE edition on Obtainium"></a></td>
+    <td align="center"><a href="https://github.com/SimoMurazzo/PasskeyChest/releases/latest"><img src="docs/badges/github.png" height="60" alt="Get it on GitHub"></a></td>
   </tr>
 </table>
 
@@ -109,4 +109,5 @@ who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
 
 [MIT](LICENSE). Bundled third-party data (the English and Italian word lists and Google's privileged-browsers list)
 and the libraries the app depends on stay under their own licenses, listed in
-[LICENSE](LICENSE) and in the app under **Settings → Credits**.
+[LICENSE](LICENSE) and in the app under **Settings → Credits**. The download badges in this
+README are under their own licenses too, listed in [LICENSE](LICENSE).
