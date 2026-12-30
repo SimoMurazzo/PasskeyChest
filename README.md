@@ -80,6 +80,20 @@ More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURIT
   </tr>
 </table>
 
+To check an APK before or after installing it, for example with
+[AppVerifier](https://github.com/soupslurpr/AppVerifier), compare its package name and signing
+certificate with these. The package name is `app.passkeychest` for the StrongBox edition and
+`app.passkeychest.tee` for the TEE edition; both are signed with the same certificate, whose
+SHA-256 fingerprint is:
+
+```
+0A:B7:50:75:B2:6F:7B:A8:64:43:45:84:F1:63:91:61:83:E5:CD:19:7B:AA:46:BB:24:FE:50:5B:FA:EF:E9:63
+```
+
+On a computer, the `certificate SHA-256 digest` line of
+`apksigner verify --print-certs PasskeyChest-<version>.apk` shows the same fingerprint, in
+lowercase without colons.
+
 ## Using it
 
 Needs a phone with **StrongBox** and a **secure lock screen**; the app refuses to run without
