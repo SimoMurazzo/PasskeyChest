@@ -1,8 +1,22 @@
-# PasskeyChest
+# <img src="docs/icon.png" width="56" align="center" alt="">&nbsp; PasskeyChest
 
 A minimal, skeuomorphic Android passkey provider. It stores only passkeys, protects them with
 the phone's StrongBox secure element, and asks for your fingerprint or PIN every time one is
-used.
+used. Requires **Android 14** or later, the first version that lets an app other than Google
+Play Services provide passkeys.
+
+<table>
+  <tr>
+    <th align="center">StrongBox edition (recommended)</th>
+    <th align="center">TEE edition (phones without StrongBox)</th>
+    <th align="center">APK downloads</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-%5B0-9%5D%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="60" alt="Get it on Obtainium"></a></td>
+    <td align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.passkeychest.tee%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSimoMurazzo%2FPasskeyChest%22%2C%22author%22%3A%22SimoMurazzo%22%2C%22name%22%3A%22PasskeyChest%20TEE%22%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22Passkey%20manager%20with%20post-quantum%20authentication%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EPasskeyChest-TEE-%5B0-9%5D%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="60" alt="Get the TEE edition on Obtainium"></a></td>
+    <td align="center"><a href="https://github.com/SimoMurazzo/PasskeyChest/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="60" alt="Get it on GitHub"></a></td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -65,9 +79,9 @@ More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURIT
 ## Using it
 
 Needs a phone with **StrongBox** and a **secure lock screen**; the app refuses to run without
-them. For a phone without StrongBox, and only for such a phone, there is a separate TEE edition
-(`PasskeyChest-TEE-<version>.apk`), which keeps its keys in the phone's TEE instead. That is weaker
-protection against an attacker who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
+them. For a phone without StrongBox, and only for such a phone, there is a separate TEE edition,
+which keeps its keys in the phone's TEE instead. That is weaker protection against an attacker
+who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
 
 1. Install the app, open it, tap **Open settings**, and enable PasskeyChest as a passkey provider
    (Settings → Passwords, passkeys & accounts).
