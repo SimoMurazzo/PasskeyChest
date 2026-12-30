@@ -1,4 +1,4 @@
-# <img src="docs/icon.png" width="56" align="absmiddle" alt="">&nbsp; PasskeyChest
+# <img src="docs/icon.png" width="64" align="absmiddle" alt="">&nbsp; PasskeyChest
 
 A minimal, skeuomorphic Android passkey provider. It stores only passkeys, protects them with
 the phone's StrongBox secure element, and asks for your fingerprint or PIN every time one is
