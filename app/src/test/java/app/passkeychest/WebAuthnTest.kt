@@ -347,6 +347,14 @@ class WebAuthnTest {
         assertEquals(listOf(true, false), back.map { it.prfUsed })
     }
 
+    @Test fun backupKeepsThatASiteRejectedAPasskey() {
+        fun passkey(id: Byte, rejectedAt: Long?) = BackupPasskey(byteArrayOf(id), "webauthn.io", null, byteArrayOf(3), "alice", null,
+            PasskeyAlgorithm.ML_DSA_44, 1L, ByteArray(32) { 5 }, ByteArray(32) { 6 }, rejectedAt = rejectedAt)
+        val pw = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
+        val back = BackupCodec.decrypt(BackupCodec.encrypt(listOf(passkey(1, 1_800_000_000_000), passkey(2, null)), pw), pw)
+        assertEquals(listOf(1_800_000_000_000, null), back.map { it.rejectedAt })
+    }
+
     private fun assertThrowsBadTag(block: () -> Unit) {
         try { block(); throw AssertionError("expected AEADBadTagException") } catch (_: AEADBadTagException) {}
     }

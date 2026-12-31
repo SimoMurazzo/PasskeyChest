@@ -59,7 +59,7 @@ class ChestProviderService : CredentialProviderService() {
             callback.onResult(BeginCreateCredentialResponse.Builder().build())
             return
         }
-        val count = runCatching { Vault.get(this).passkeys().size }.getOrDefault(0)
+        val count = runCatching { Vault.get(this).passkeys().count { !it.hidden } }.getOrDefault(0)
         val entry = CreateEntry.Builder(getString(R.string.app_name), pendingIntent(ProviderActivity.ACTION_CREATE, null))
             // The passkey is encrypted under a key held in StrongBox; the passkey itself is not in
             // the secure element (it can be backed up), so don't claim it is "stored" there.
@@ -130,7 +130,8 @@ class ChestProviderService : CredentialProviderService() {
             val opts = runCatching { WebAuthn.parseGet(option.requestJson) }.getOrNull() ?: continue
             val rpId = opts.rpId ?: WebAuthn.hostOf(caller.origin) ?: continue
             val matches = all.filter { p ->
-                p.rpId == rpId && (opts.allowCredentials.isEmpty() || opts.allowCredentials.any { it.contentEquals(p.credentialId) })
+                // Hidden: the site no longer accepts it (see Signal).
+                p.rpId == rpId && !p.hidden && (opts.allowCredentials.isEmpty() || opts.allowCredentials.any { it.contentEquals(p.credentialId) })
             }
             // Vault first, caller check second: for native apps the check fetches the site's
             // assetlinks.json, and this runs with no user interaction. Checking only sites we

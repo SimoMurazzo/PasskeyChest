@@ -22,6 +22,9 @@
     <string name="settings_provider_settings">Impostazioni del provider di passkey</string>
     <string name="settings_provider_enabled">PasskeyChest è attivo</string>
     <string name="settings_provider_disabled">PasskeyChest non è ancora attivo</string>
+    <string name="settings_signals">Aggiornamenti dai siti</string>
+    <string name="settings_signals_last">Ultimo ricevuto %1$s</string>
+    <string name="settings_signals_none">Ancora nessuno. Serve Google Play Services.</string>
     <string name="settings_section_advanced">Avanzate</string>
     <string name="settings_algorithm_priority">Priorità degli algoritmi</string>
     <string name="settings_algorithm_priority_summary">Le nuove passkey preferiscono %1$s</string>

@@ -61,6 +61,13 @@
     <string name="main_no_passkeys">Ancora nessuna passkey.\nCreane una su un sito, per esempio webauthn.io.</string>
     <string name="main_no_match">Nessuna passkey corrisponde a \u201c%1$s\u201d.</string>
 
+    <string name="main_rejected_heading">Non più accettate</string>
+    <string name="main_rejected_since">Non accettata dal %1$s</string>
+    <string name="main_rejected_text">In data %1$s il sito ha comunicato di non accettare più questa passkey, quindi non viene proposta all\'accesso. Non è stata eliminata.</string>
+    <string name="main_rejected_kept_text">In data %1$s il sito ha comunicato di non accettare più questa passkey. Hai scelto di continuare a proporla all\'accesso.</string>
+    <string name="main_offer_again">Proponi di nuovo all\'accesso</string>
+    <string name="main_offered_again">Di nuovo proposta all\'accesso</string>
+
     <string name="main_your_passphrase">La tua passphrase di backup</string>
     <string name="main_new_passphrase">Nuova passphrase di backup</string>
     <string name="main_write_down">Scrivi queste 10 parole e conservale al sicuro. Non verranno più mostrate.</string>
@@ -142,6 +149,7 @@
         <item quantity="other">%1$d h fa</item>
         <item quantity="many">%1$d h fa</item>
     </plurals>
+    <string name="main_today">oggi</string>
     <string name="main_yesterday">ieri</string>
     <plurals name="main_days_ago">
         <item quantity="one">%1$d giorno fa</item>

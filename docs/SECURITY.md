@@ -12,6 +12,7 @@ that were made on purpose. The design itself is in [ARCHITECTURE.md](ARCHITECTUR
 | File-level copy of app data (backup tools, forensic image) | The vault is encrypted under non-exportable StrongBox keys. Cloud backup and device transfer are disabled. |
 | Phishing website | Browser-vouched origin plus RP ID check (below). |
 | Malicious app asking for another site's passkey | Digital Asset Links check (below). |
+| Site or app hiding another site's passkeys | Signals pass the same caller checks, and can only hide, never delete ([below](#signals-from-sites)). |
 | Network attacker | Connections are HTTPS only: the `assetlinks.json` and `.well-known/webauthn` fetches (no redirects; a tampered or failed fetch means refusal, never access) and, if enabled, site icons (below). |
 | Lost phone | Encrypted backup with a high-entropy passphrase (not for passkeys kept in the secure element). |
 | Code running in the app's process, or root | A passkey kept in the secure element can't be copied, only used with a fresh biometric/PIN. Other passkeys: see [Key exposure during use](#key-exposure-during-use). |
@@ -139,6 +140,37 @@ a web origin.
 - **Privacy:** the fetch tells the site's server that some app on this device is asking for its
   passkey, along with your IP address. The request carries no identifiers or cookies, and it
   happens only when you are signing in to that site from an app.
+
+## Signals from sites
+
+A site can tell the app that it no longer accepts a passkey, or that an account was renamed (see
+[ARCHITECTURE.md](ARCHITECTURE.md#signals-from-sites)). A signal needs no approval from the user, so what it can do is
+kept small: hide a passkey, show it again, or change the account name shown. It can't delete
+anything, use a key or learn whether a passkey exists.
+
+**Who can send one:**
+
+1. The receiving service is open to every app, because Google Play Services can't hold the
+   permission that protects the main provider service. So it refuses every call not made by Play
+   Services itself, checked by calling user ID, package name and signing certificate, before
+   reading any of it.
+2. Play Services says which browser or app sent the signal. That sender must pass the same checks as
+   for a sign-in: a known browser whose website matches the RP ID (or is a related origin), or an
+   app the site lists. The browser checks this too.
+3. As when listing passkeys, the sender is checked only if a passkey matches, so an app can't make
+   the phone contact a host it chooses.
+
+**Remaining limitations**
+
+- **Anyone who may use a site's passkeys may also hide them**: a subdomain, a related site, a linked
+  app, or an attacker's script on any of them. Hiding all passkeys of an account needs its user
+  handle, and hiding one needs its credential ID. The passkeys stay in the app and can be
+  offered again with one tap.
+- **An account name can be changed the same way**, for example to look like another account of the same
+  site. The site itself is always shown and can't be changed.
+- **Play Services is trusted** to name the sender correctly, as it is for sign-ins in browsers that
+  go through it.
+- **A signal can be lost**, so a passkey still offered isn't proof that the site accepts it.
 
 ## What network requests reveal
 

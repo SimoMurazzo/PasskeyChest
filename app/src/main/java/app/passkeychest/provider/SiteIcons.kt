@@ -12,7 +12,6 @@ import app.passkeychest.IdleExit
 import app.passkeychest.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -46,7 +45,7 @@ object SiteIcons {
     /** Fetches and stores the icon for [rpId] in the background, if the setting is on. */
     fun fetchInBackground(context: Context, rpId: String) {
         val app = context.applicationContext
-        keepingProcess {
+        IdleExit.keepingProcess {
             scope.launch {
                 runCatching {
                     val vault = Vault.get(app)
@@ -57,12 +56,6 @@ object SiteIcons {
         }
     }
 
-    /** Keeps the process (see [IdleExit]) until the job that [start] launches, and its children, have finished. */
-    private fun keepingProcess(start: () -> Job) {
-        IdleExit.acquire()
-        start().invokeOnCompletion { IdleExit.release() }
-    }
-
     /**
      * After a restore: fetches the icons of [rpIds] that have none yet, if the setting is on,
      * [PARALLEL_FETCHES] sites at a time. Runs in the background, so it outlives the screen that
@@ -70,7 +63,7 @@ object SiteIcons {
      */
     fun fetchMissingInBackground(context: Context, rpIds: Collection<String>, onStored: () -> Unit = {}) {
         val app = context.applicationContext
-        keepingProcess {
+        IdleExit.keepingProcess {
             scope.launch {
                 val vault = Vault.get(app)
                 val missing = runCatching {

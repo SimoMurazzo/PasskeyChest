@@ -1,0 +1,123 @@
+package app.passkeychest
+
+import app.passkeychest.crypto.PasskeyAlgorithm
+import app.passkeychest.provider.certificatesOf
+import app.passkeychest.vault.PasskeyEntry
+import app.passkeychest.vault.Signal
+import app.passkeychest.vault.applySignal
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SignalsTest {
+    private val unknown = "androidx.credentials.SIGNAL_UNKNOWN_CREDENTIAL_STATE_REQUEST_TYPE"
+    private val allAccepted = "androidx.credentials.SIGNAL_ALL_ACCEPTED_CREDENTIALS_REQUEST_TYPE"
+    private val userDetails = "androidx.credentials.SIGNAL_CURRENT_USER_DETAILS_STATE_REQUEST_TYPE"
+
+    private fun entry(id: Int, rp: String = "a.example", user: Int = 9, label: String? = null, hardware: Boolean = false) = PasskeyEntry(
+        byteArrayOf(id.toByte()), rp, null, byteArrayOf(user.toByte()), "alice", "Alice", PasskeyAlgorithm.ES256,
+        1L, 2L, byteArrayOf(7), label, backupEligible = !hardware, hardware = hardware, prfUsed = true, backedUp = true,
+    )
+    private fun accepted(vararg ids: Int, rp: String = "a.example", user: Int = 9) =
+        Signal.AllAccepted(rp, byteArrayOf(user.toByte()), ids.map { byteArrayOf(it.toByte()) })
+    private fun details(name: String, displayName: String) = Signal.UserDetails("a.example", byteArrayOf(9), name, displayName)
+    private fun List<PasskeyEntry>.hiddenIds() = filter { it.hidden }.map { it.credentialId[0].toInt() }
+
+    @Test fun parsesTheThreeSignals() {
+        val u = Signal.parse(unknown, """{"rpId":"a.example","credentialId":"AQI"}""") as Signal.Unknown
+        assertArrayEquals(byteArrayOf(1, 2), u.credentialId)
+        val a = Signal.parse(allAccepted, """{"rpId":"a.example","userId":"CQ==","allAcceptedCredentialIds":["AQ","Ag"]}""") as Signal.AllAccepted
+        assertArrayEquals(byteArrayOf(9), a.userId)
+        assertEquals(listOf(1, 2), a.credentialIds.map { it.single().toInt() })
+        val d = Signal.parse(userDetails, """{"rpId":"a.example","userId":"CQ","name":"bob","displayName":""}""") as Signal.UserDetails
+        assertEquals("bob" to "", d.name to d.displayName)
+        assertEquals(0, (Signal.parse(allAccepted, """{"rpId":"a.example","userId":"CQ","allAcceptedCredentialIds":[]}""") as Signal.AllAccepted).credentialIds.size)
+    }
+
+    @Test fun refusesWhatIsNotAWellFormedSignal() {
+        assertNull(Signal.parse("androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL", """{"rpId":"a.example","credentialId":"AQ"}"""))
+        assertNull(Signal.parse(unknown, "not json"))
+        assertNull(Signal.parse(unknown, """{"rpId":"a.example"}"""))
+        assertNull(Signal.parse(unknown, """{"rpId":"a.example","credentialId":"***"}"""))
+        assertNull(Signal.parse(unknown, """{"rpId":1,"credentialId":"AQ"}"""))
+        assertNull(Signal.parse(allAccepted, """{"rpId":"a.example","userId":"CQ"}"""))
+        assertNull(Signal.parse(allAccepted, """{"rpId":"a.example","userId":"CQ","allAcceptedCredentialIds":[1]}"""))
+        assertNull(Signal.parse(userDetails, """{"rpId":"a.example","userId":"CQ","name":null,"displayName":"x"}"""))
+        assertNull(Signal.parse(unknown, """{"rpId":"a.example","credentialId":"AQ","x":"${"y".repeat(Signal.MAX_JSON)}"}"""))
+    }
+
+    @Test fun anUnknownPasskeyIsHiddenAndNothingElse() {
+        val all = listOf(entry(1), entry(2), entry(1, rp = "b.example"))
+        val after = applySignal(all, Signal.Unknown("a.example", byteArrayOf(1)), 50)
+        assertTrue(after[0].hidden)
+        assertEquals(50L, after[0].rejectedAt)
+        assertSame(all[1], after[1])
+        assertSame(all[2], after[2])
+        assertSame(all, applySignal(all, Signal.Unknown("a.example", byteArrayOf(3)), 50))
+    }
+
+    @Test fun theAcceptedListHidesAndShowsEveryPasskeyOfTheAccount() {
+        val all = listOf(entry(1), entry(2, label = "Alice (old)"), entry(3, hardware = true), entry(4, user = 8), entry(5, rp = "b.example"))
+        val one = applySignal(all, accepted(1), 50)
+        assertEquals(listOf(2, 3), one.hiddenIds())
+        assertEquals(listOf(1), applySignal(one, accepted(2, 3), 60).hiddenIds())
+        assertEquals(emptyList<Int>(), applySignal(one, accepted(1, 2, 3), 60).hiddenIds())
+        assertEquals(listOf(1, 2, 3), applySignal(all, accepted(), 50).hiddenIds())
+    }
+
+    @Test fun aRepeatedSignalChangesNothing() {
+        val all = applySignal(listOf(entry(1), entry(2)), accepted(1), 50)
+        assertSame(all, applySignal(all, accepted(1), 60))
+        assertEquals(50L, all[1].rejectedAt)
+        val renamed = applySignal(all, details("bob", "Bob"), 60)
+        assertSame(renamed, applySignal(renamed, details("bob", "Bob"), 70))
+    }
+
+    @Test fun offeringAgainHoldsUntilTheSiteAcceptsThePasskey() {
+        val kept = listOf(entry(1).withRejection(50, keptByUser = true))
+        assertFalse(kept[0].hidden)
+        assertSame(kept, applySignal(kept, accepted(), 60))
+        assertSame(kept, applySignal(kept, Signal.Unknown("a.example", byteArrayOf(1)), 60))
+        val listed = applySignal(kept, accepted(1), 70)
+        assertNull(listed[0].rejectedAt)
+        assertTrue(applySignal(listed, accepted(), 80)[0].hidden)
+    }
+
+    @Test fun accountNamesFollowTheSiteButNotTheUsersOwnName() {
+        val all = listOf(entry(1), entry(2, label = "Work"), entry(3, label = "Alice (old)"), entry(4, label = "Alice (vecchia)"), entry(5, user = 8))
+        val after = applySignal(all, details("bob", "Bob"), 50)
+        assertEquals(listOf("bob", "bob", "bob", "bob", "alice"), after.map { it.userName })
+        assertEquals(listOf(null, "Work", "Bob (old)", "Bob (vecchia)", null), after.map { it.label })
+        assertSame(all[4], after[4])
+    }
+
+    @Test fun aBlankNameIsIgnoredAndABlankDisplayNameClears() {
+        val p = applySignal(listOf(entry(1)), details(" ", ""), 50).single()
+        assertEquals("alice", p.userName)
+        assertNull(p.userDisplayName)
+        assertEquals(Signal.MAX_NAME, applySignal(listOf(entry(1)), details("x".repeat(999), ""), 50).single().userName.length)
+    }
+
+    /** Every copy keeps the other fields, whichever one it changes. */
+    @Test fun changingOneThingKeepsTheRest() {
+        val p = entry(1, label = "Work").withRejection(50, keptByUser = true)
+        for (c in listOf(p.withLastUsed(2), p.withLabel("Work"), p.withBackedUp(), p.withAccount("alice", "Alice"))) {
+            assertEquals(50L, c.rejectedAt)
+            assertTrue(c.keptByUser && c.prfUsed && c.backedUp && c.backupEligible && !c.hardware)
+            assertEquals(listOf<Any?>("Work", "alice", "Alice", 1L, 2L, "a.example"), listOf(c.label, c.userName, c.userDisplayName, c.createdAt, c.lastUsedAt, c.rpId))
+            assertArrayEquals(p.sealedSecret, c.sealedSecret)
+        }
+        assertTrue(entry(1, hardware = true).withRejection(50, keptByUser = false).hardware)
+    }
+
+    @Test fun theBundledListHasPlayServicesCertificates() {
+        val list = java.io.File("src/main/res/raw/privileged_browsers.json").readText()
+        val certs = certificatesOf(list, "com.google.android.gms")
+        assertTrue(certs.isNotEmpty() && certs.all { it.size == 32 })
+        assertEquals(0, certificatesOf(list, "com.example.other").size)
+    }
+}

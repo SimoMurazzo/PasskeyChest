@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,8 @@ internal fun SettingsScreen(
     hasBackupPassword: Boolean,
     fetchIcons: Boolean,
     providerEnabled: Boolean,
+    /** When a site last sent an update about a passkey here (see Vault.lastSignalAt). */
+    lastSignalAt: Long?,
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -122,6 +125,10 @@ internal fun SettingsScreen(
                         if (providerEnabled) stringResource(R.string.settings_provider_enabled)
                         else stringResource(R.string.settings_provider_disabled),
                         enabled = true, onClick = onProviderSettings)
+                    Item(wood, R.drawable.ic_info, stringResource(R.string.settings_signals),
+                        lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
+                            ?: stringResource(R.string.settings_signals_none),
+                        enabled = true, onClick = null)
                 }
 
                 Section(stringResource(R.string.settings_section_advanced), wood, seed = 5.7f) {
@@ -184,7 +191,8 @@ internal fun Item(
     title: String,
     summary: String,
     enabled: Boolean,
-    onClick: () -> Unit,
+    /** Null for a row that only informs. */
+    onClick: (() -> Unit)?,
     role: Role = Role.Button,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -204,11 +212,11 @@ internal fun Item(
 
 @Composable
 private fun ItemContent(
-    wood: WoodPalette?, icon: Int, title: String, summary: String, enabled: Boolean, onClick: () -> Unit,
+    wood: WoodPalette?, icon: Int, title: String, summary: String, enabled: Boolean, onClick: (() -> Unit)?,
     role: Role, trailing: (@Composable () -> Unit)?, alpha: Float, secondary: Color, titleStyle: TextStyle, summaryStyle: TextStyle,
 ) {
     ListItem(
-        modifier = Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
+        modifier = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         // Icons and switches centred on the text, also when the summary wraps to a second line.
         verticalAlignment = Alignment.CenterVertically,

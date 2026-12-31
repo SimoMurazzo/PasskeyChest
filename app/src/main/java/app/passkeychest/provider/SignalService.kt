@@ -1,0 +1,126 @@
+package app.passkeychest.provider
+
+import android.annotation.SuppressLint
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.SigningInfo
+import android.os.Binder
+import android.os.Bundle
+import android.os.IBinder
+import android.os.Parcel
+import android.util.Log
+import androidx.credentials.provider.CallingAppInfo
+import app.passkeychest.IdleExit
+import app.passkeychest.crypto.HardwareKeys
+import app.passkeychest.hybrid.Hybrid
+import app.passkeychest.vault.Signal
+import app.passkeychest.vault.Vault
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+/**
+ * Receives WebAuthn signals: a site saying which passkeys it still accepts, or that an account was
+ * renamed. Android has no callback for them; Google Play Services binds to this service, named in
+ * res/xml/provider.xml, and passes them on. The service speaks that interface itself, so the app
+ * needs no Play Services library. Any app can bind, so a call is refused unless Play Services made
+ * it, and the browser or app that sent the signal then passes the same checks as for a sign-in.
+ *
+ * Nothing is reported back: a site must not learn whether a passkey is here.
+ */
+open class SignalService : Service() {
+
+    override fun onCreate() {
+        super.onCreate()
+        IdleExit.acquire() // while the service is bound
+    }
+
+    override fun onDestroy() {
+        IdleExit.release()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder = receiver
+
+    private val receiver = object : Binder() {
+        init { attachInterface(null, DESCRIPTOR) }
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            // Liveness and interface queries, which carry nothing.
+            if (code !in FIRST_CALL_TRANSACTION..LAST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
+            if (!isPlayServices(this@SignalService, getCallingUid())) return false
+            data.enforceInterface(DESCRIPTOR)
+            // Recognised by its contents, not by the call's number, which isn't documented. Other
+            // requests that come this way (creating a passkey without asking) are ignored.
+            runCatching { receive(data) }.onFailure { Log.w(TAG, "Unreadable request", it) }
+            reply?.writeNoException()
+            return true
+        }
+    }
+
+    private fun receive(data: Parcel) {
+        val request = data.readSignal() ?: return
+        val signal = Signal.parse(request.type, request.data.getCharSequence(EXTRA_JSON)?.toString() ?: return) ?: return
+        val sender = request.data.getBundle(EXTRA_CALLER)?.let(::callingApp) ?: return
+        val app = applicationContext
+        // Play Services may unbind before this is done, so it doesn't depend on the service.
+        IdleExit.keepingProcess { scope.launch { runCatching { handle(app, signal, sender) }.onFailure { Log.w(TAG, "Signal dropped", it) } } }
+    }
+
+    private companion object {
+        const val TAG = "ChestSignals"
+        const val DESCRIPTOR = "com.google.android.gms.identitycredentials.provider.ICredentialProviderService"
+
+        // Names used by Jetpack's credentials and credentials.providerevents libraries.
+        const val EXTRA_JSON = "androidx.credentials.signal_request_json_key"
+        const val EXTRA_CALLER = "androidx.credentials.providerevents.extra.CALLING_APP_INFO"
+        const val EXTRA_CALLER_PACKAGE = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_PACKAGE_NAME"
+        const val EXTRA_CALLER_SIGNING = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_SIGNING_INFO"
+        const val EXTRA_CALLER_ORIGIN = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_ORIGIN"
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Blocking. Fails, and the signal is lost, while the phone is locked or hasn't released the
+         * vault's keys; sites are expected to repeat their signals.
+         */
+        fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
+            if (!HardwareKeys.suitsPhone(context)) return
+            val vault = Vault.get(context)
+            // Vault first, sender second, as when listing passkeys: for a native app the check asks
+            // the site, and an app must not make the phone contact a host it chooses.
+            if (vault.passkeys().none(signal::concerns)) return
+            if (PrivilegedApps.resolve(context, sender).mayUse(signal.rpId)) vault.applySignal(signal)
+        }
+
+        /** Whether [uid] is the real Google Play Services: its package, signed with one of Google's certificates. */
+        fun isPlayServices(context: Context, uid: Int): Boolean {
+            val pm = context.packageManager
+            if (pm.getPackagesForUid(uid)?.contains(Hybrid.PLAY_SERVICES) != true) return false
+            return certificatesOf(PrivilegedApps.allowlist(context), Hybrid.PLAY_SERVICES)
+                .any { pm.hasSigningCertificate(Hybrid.PLAY_SERVICES, it, PackageManager.CERT_INPUT_SHA256) }
+        }
+
+        /** The browser or app that sent the signal, as Play Services identified it. */
+        @SuppressLint("VisibleForTests") // public, and the only way to build one from its parts
+        fun callingApp(info: Bundle): CallingAppInfo? = CallingAppInfo(
+            info.getString(EXTRA_CALLER_PACKAGE) ?: return null,
+            info.getParcelable(EXTRA_CALLER_SIGNING, SigningInfo::class.java) ?: return null,
+            info.getString(EXTRA_CALLER_ORIGIN),
+        )
+    }
+}
+
+/** The SHA-256 fingerprints of the release certificates that the privileged-apps [allowlist] gives for [packageName]. */
+internal fun certificatesOf(allowlist: String, packageName: String): List<ByteArray> {
+    val apps = JSONObject(allowlist).getJSONArray("apps")
+    return (0 until apps.length()).map { apps.getJSONObject(it).getJSONObject("info") }
+        .filter { it.getString("package_name") == packageName }
+        .flatMap { info -> info.getJSONArray("signatures").let { s -> (0 until s.length()).map(s::getJSONObject) } }
+        .filter { it.optString("build") == "release" }
+        .map { it.getString("cert_fingerprint_sha256").split(":").map { b -> b.toInt(16).toByte() }.toByteArray() }
+}

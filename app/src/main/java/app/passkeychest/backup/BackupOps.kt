@@ -16,7 +16,8 @@ fun Vault.exportAll(session: SecretSession): List<BackupPasskey> {
         for (e in passkeys()) {
             if (e.hardware) continue
             val s = secretOf(e, session)
-            out += BackupPasskey(e.credentialId, e.rpId, e.rpName, e.userId, e.userName, e.userDisplayName, e.alg, e.createdAt, s.privateKey, s.prfKey, e.label, e.backupEligible, e.prfUsed)
+            out += BackupPasskey(e.credentialId, e.rpId, e.rpName, e.userId, e.userName, e.userDisplayName, e.alg, e.createdAt, s.privateKey, s.prfKey, e.label, e.backupEligible, e.prfUsed,
+                rejectedAt = e.rejectedAt.takeIf { e.hidden })
         }
         return out
     } catch (t: Throwable) {
@@ -50,7 +51,7 @@ fun Vault.importAll(session: SecretSession, items: List<BackupPasskey>): ImportR
             existing += id
             add(session, secret, p.credentialId, p.rpId, p.rpName, p.userId, p.userName, p.userDisplayName, p.alg, p.createdAt, p.label, p.backupEligible,
                 // It came from a backup file, so it is in one.
-                prfUsed = p.prfUsed, backedUp = true, markExistingOld = false)
+                prfUsed = p.prfUsed, backedUp = true, rejectedAt = p.rejectedAt, markExistingOld = false)
             imported++
             val account = p.rpId to B64.encode(p.userId)
             if (account in accountsBefore) joined[account] = p.rpId to p.userId

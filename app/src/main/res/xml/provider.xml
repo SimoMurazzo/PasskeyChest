@@ -3,4 +3,7 @@
     <capabilities>
         <capability name="androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL" />
     </capabilities>
+    <!-- Where Google Play Services delivers WebAuthn signals. It puts the application ID in front of
+         this name, so builds with an ID of their own have a class under that name. -->
+    <events-service class-name="provider.SignalService" />
 </credential-provider>

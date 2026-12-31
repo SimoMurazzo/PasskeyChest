@@ -12,6 +12,8 @@ import app.passkeychest.crypto.Cbor
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import javax.crypto.Cipher
 
 /**
@@ -53,11 +55,27 @@ class PasskeyEntry(
      * know whether that file still exists.
      */
     val backedUp: Boolean = false,
+    /** When the site first said that it no longer accepts this passkey (see [Signal]); null if it accepts it, as far as known. */
+    val rejectedAt: Long? = null,
+    /** The user chose to go on offering a passkey the site rejected. Holds until the site accepts it again. */
+    val keptByUser: Boolean = false,
 ) {
+    /** Rejected by its site: not offered at sign-in and listed apart, but never deleted by the app. */
+    val hidden: Boolean get() = rejectedAt != null && !keptByUser
+
     val idB64: String get() = B64.encode(credentialId)
-    fun withLastUsed(t: Long, prf: Boolean = false) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, t, sealedSecret, label, backupEligible, hardware, prfUsed || prf, backedUp)
-    fun withLabel(l: String?) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, l, backupEligible, hardware, prfUsed, backedUp)
-    fun withBackedUp() = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret, label, backupEligible, hardware, prfUsed, true)
+    fun withLastUsed(t: Long, prf: Boolean = false) = copy(lastUsedAt = t, prfUsed = prfUsed || prf)
+    fun withLabel(l: String?) = copy(label = l)
+    fun withBackedUp() = copy(backedUp = true)
+    fun withAccount(name: String, displayName: String?) = copy(userName = name, userDisplayName = displayName)
+    fun withRejection(at: Long?, keptByUser: Boolean) = copy(rejectedAt = at, keptByUser = keptByUser)
+
+    private fun copy(
+        userName: String = this.userName, userDisplayName: String? = this.userDisplayName,
+        lastUsedAt: Long? = this.lastUsedAt, label: String? = this.label, prfUsed: Boolean = this.prfUsed,
+        backedUp: Boolean = this.backedUp, rejectedAt: Long? = this.rejectedAt, keptByUser: Boolean = this.keptByUser,
+    ) = PasskeyEntry(credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, lastUsedAt, sealedSecret,
+        label, backupEligible, hardware, prfUsed, backedUp, rejectedAt, keptByUser)
 
     /** The account as the relying party named it. */
     val accountName: String get() = userDisplayName?.takeIf { it.isNotBlank() } ?: userName
@@ -95,7 +113,7 @@ class SecretSession internal constructor(private val dek: ByteArray) : AutoClose
  * ```
  * { "v":1, "metaDek": <StrongBox meta key wrap>, "secretDek": <StrongBox auth key wrap>,
  *   "body": AES-GCM(metaDek, {"passkeys":[...], "backupPassword": AES-GCM(secretDek, pw),
- *                            "fetchIcons": bool, "icons": {rpId: PNG}}) }
+ *                            "fetchIcons": bool, "icons": {rpId: PNG}, "lastSignalAt": time}) }
  * ```
  * Envelope encryption keeps StrongBox (slow, tiny buffers) operations down to one 32-byte unwrap.
  */
@@ -116,6 +134,8 @@ class Vault private constructor(context: Context) {
         val fetchIcons: Boolean = false,
         /** Site icons (small PNGs) by RP ID; only for sites that still have a passkey. */
         val icons: Map<String, ByteArray> = emptyMap(),
+        /** When a site last sent a signal about a passkey here; the day is right, not the time. */
+        val lastSignalAt: Long? = null,
     ) {
         /** Drops icons of sites that no longer have any passkey. */
         fun pruned() = copy(icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } })
@@ -171,6 +191,33 @@ class Vault private constructor(context: Context) {
         val now = System.currentTimeMillis()
         save(s.copy(passkeys = s.passkeys.map { if (it.credentialId.contentEquals(credentialId)) it.withLastUsed(now, prf) else it }))
     }
+
+    // ---- Signals from sites ----
+
+    /** Applies a signal whose sender may use the site's passkeys. Written only if it changes something, or as the first of the day. */
+    @Synchronized
+    internal fun applySignal(signal: Signal) {
+        val s = load()
+        if (s.passkeys.none(signal::concerns)) return
+        val now = System.currentTimeMillis()
+        val updated = applySignal(s.passkeys, signal, now)
+        if (updated === s.passkeys && s.lastSignalAt?.let(::dayOf) == dayOf(now)) return
+        save(s.copy(passkeys = updated, lastSignalAt = now))
+    }
+
+    /** The user's choice to offer a rejected passkey at sign-in all the same. */
+    @Synchronized
+    fun offerAgain(credentialId: ByteArray) {
+        val s = load()
+        save(s.copy(passkeys = s.passkeys.map {
+            if (it.credentialId.contentEquals(credentialId) && it.hidden) it.withRejection(it.rejectedAt, keptByUser = true) else it
+        }))
+    }
+
+    @Synchronized
+    fun lastSignalAt(): Long? = load().lastSignalAt
+
+    private fun dayOf(t: Long) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
 
     // ---- Site icons (optional; metadata like the rest) ----
 
@@ -248,6 +295,7 @@ class Vault private constructor(context: Context) {
         backupEligible: Boolean = true,
         prfUsed: Boolean = false,
         backedUp: Boolean = false,
+        rejectedAt: Long? = null,
         markExistingOld: Boolean = true,
     ): PasskeyEntry {
         val encoded = secret.encode()
@@ -256,7 +304,7 @@ class Vault private constructor(context: Context) {
             PasskeyEntry(
                 credentialId, rpId, rpName, userId, userName, userDisplayName, alg, createdAt, null,
                 sealed, label?.trim()?.take(MAX_LABEL)?.ifEmpty { null },
-                backupEligible, prfUsed = prfUsed, backedUp = backedUp,
+                backupEligible, prfUsed = prfUsed, backedUp = backedUp, rejectedAt = rejectedAt,
             ),
             markExistingOld,
         )
@@ -337,6 +385,7 @@ class Vault private constructor(context: Context) {
                 body.optString("backupPassword").takeIf { it.isNotEmpty() }?.let(B64::decode),
                 body.optBoolean("fetchIcons", false),
                 body.optJSONObject("icons")?.let { o -> o.keys().asSequence().associateWith { B64.decode(o.getString(it)) } }.orEmpty(),
+                if (body.has("lastSignalAt")) body.getLong("lastSignalAt") else null,
             )
         } finally {
             metaDek.fill(0)
@@ -354,6 +403,7 @@ class Vault private constructor(context: Context) {
             .apply { state.backupPassword?.let { put("backupPassword", B64.encode(it)) } }
             .put("fetchIcons", state.fetchIcons)
             .put("icons", JSONObject(state.icons.mapValues { B64.encode(it.value) }))
+            .put("lastSignalAt", state.lastSignalAt)
         val outer = JSONObject()
             .put("v", 1)
             .put("metaDek", B64.encode(state.metaDekWrapped))
@@ -385,6 +435,8 @@ class Vault private constructor(context: Context) {
         .apply { if (e.hardware) put("hardware", true) }
         .apply { if (e.prfUsed) put("prfUsed", true) }
         .apply { if (e.backedUp) put("backedUp", true) }
+        .put("rejectedAt", e.rejectedAt)
+        .apply { if (e.keptByUser) put("keptByUser", true) }
 
     private fun entryFromJson(o: JSONObject) = PasskeyEntry(
         credentialId = B64.decode(o.getString("credentialId")),
@@ -402,6 +454,8 @@ class Vault private constructor(context: Context) {
         hardware = o.optBoolean("hardware", false),
         prfUsed = o.optBoolean("prfUsed", false),
         backedUp = o.optBoolean("backedUp", false),
+        rejectedAt = if (o.has("rejectedAt")) o.getLong("rejectedAt") else null,
+        keptByUser = o.optBoolean("keptByUser", false),
     )
 
     companion object {
@@ -419,7 +473,7 @@ class Vault private constructor(context: Context) {
 }
 
 /** The words "(old)" is written with in each of the app's languages; any of them counts as marked. */
-private val OLD_WORDS = listOf("old", "vecchia")
+internal val OLD_WORDS = listOf("old", "vecchia")
 
 /**
  * [name] marked as an older passkey of its account: "([word])" appended once, within

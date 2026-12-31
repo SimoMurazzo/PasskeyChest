@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import kotlinx.coroutines.Job
 
 /** Counts what is using the process. [onBusy] and [onIdle] report when that count leaves and returns to zero. */
 internal class IdleTracker(private val onBusy: () -> Unit, private val onIdle: () -> Unit) {
@@ -30,7 +31,7 @@ internal class IdleTracker(private val onBusy: () -> Unit, private val onIdle: (
  * crypto classes and whatever the garbage collector left behind.
  *
  * The process ends [IDLE_GRACE_MS] after its last user lets go (a screen of the app, the provider
- * service, a backup operation or an icon fetch), and [SCREEN_OFF_GRACE_MS] after the screen turns
+ * services, a backup operation, an icon fetch or a signal from a site), and [SCREEN_OFF_GRACE_MS] after the screen turns
  * off whatever is still running. Android starts it again for the next sign-in or launch.
  */
 object IdleExit {
@@ -60,6 +61,12 @@ object IdleExit {
     fun acquire() = tracker.acquire()
 
     fun release() = tracker.release()
+
+    /** Keeps the process alive until the job that [start] launches, and its children, have finished. */
+    fun keepingProcess(start: () -> Job) {
+        acquire()
+        start().invokeOnCompletion { release() }
+    }
 
     private fun exit() {
         Process.killProcess(Process.myPid())

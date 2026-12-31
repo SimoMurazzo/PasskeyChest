@@ -60,6 +60,7 @@ import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +73,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.draw.dropShadow
@@ -107,6 +114,8 @@ data class WoodPalette(
     val plankFaceDark: Color = plankDark.brighter(1.08f),
     /** Grain strength on plank faces; lower keeps grain lines from cutting through text. */
     val plankGrain: Float = 0.8f,
+    /** Planks are cracked and worn, their nails rusty and the metal tarnished. */
+    val aged: Boolean = false,
 )
 
 /**
@@ -155,14 +164,37 @@ private val DarkWoodPlankText = DarkWood.copy(
     textBrush = null, textSecondaryBrush = null,
 )
 
+/** Wood left out for a century: silver-grey boards and brass that was never polished. */
+private val AgedWood = DarkWood.copy(
+    plankFaceLight = Color(0xFFBDB2A0), plankFaceDark = Color(0xFF665B4E),
+    plankGrain = 0.75f,
+    brassHighlight = Color(0xFFBBA578), brass = Color(0xFF8C7446), brassShadow = Color(0xFF57452A), brassEdge = Color(0xFF35291A),
+    aged = true,
+)
+
+/** Burnt text on the grey boards, with a fainter halo: a brown one looks like dirt there. */
+private val AgedWoodPlankText = AgedWood.copy(
+    text = Color(0xFF0B0502), textSecondary = Color(0xFF170D07),
+    textShadow = Shadow(Color(0x59D8CDBA), Offset.Zero, 5f),
+    textBrush = null, textSecondaryBrush = null,
+)
+
+/** The same look for things out of use: the passkeys their site no longer accepts. */
+fun WoodPalette.aged(): WoodPalette = if (this == DarkWood) AgedWood else this
+
 /** The palette for text and controls on a plank. */
-fun WoodPalette.onPlank(): WoodPalette = if (this == DarkWood) DarkWoodPlankText else this
+fun WoodPalette.onPlank(): WoodPalette = when (this) {
+    DarkWood -> DarkWoodPlankText
+    AgedWood -> AgedWoodPlankText
+    else -> this
+}
 
 /**
  * Procedural wood grain (AGSL). Coordinates are in "units" of [scale] px, so the grain looks the
  * same on every screen density. Growth rings run along x with slow fbm warping; fibres and pores
  * are noise stretched along the grain; an optional knot bends the rings around a dark core;
- * edges darken with a little irregular wear.
+ * edges darken with a little irregular wear. With [age], the board is bleached in patches, split from
+ * its ends, wormholed and stained by its rusty nails.
  */
 private const val WOOD_AGSL = """
 uniform float2 size;
@@ -173,6 +205,7 @@ uniform float4 dark;
 uniform float contrast;
 uniform float edge;
 uniform float knot;
+uniform float age;
 
 float hash(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -209,6 +242,51 @@ float fbm3(float2 p) {
     return v;
 }
 
+// Splits run in from the ends and stay clear of the middle, where the text is.
+float3 weather(float3 col, float2 fc, float2 off) {
+    float2 q = fc / scale;
+    float2 s = size / scale;
+    float2 p = q + off;
+
+    // Brown is left where the weather didn't reach, and grime in the pores.
+    float patch1 = fbm3(p * float2(0.05, 0.16) + 31.0);
+    col = mix(col, col * float3(0.98, 0.80, 0.60), smoothstep(0.46, 0.70, patch1) * 0.75);
+    float dirt = fbm4(p * float2(0.10, 0.55) + 77.0);
+    float side = max(1.0 - smoothstep(14.0, 22.0, q.x), smoothstep(s.x - 34.0, s.x - 22.0, q.x));
+    col *= 1.0 - mix(0.13, 0.38, side) * smoothstep(0.50, 0.75, dirt);
+    float hair = noise(p * float2(0.07, 4.5) + 13.0);
+    col *= 1.0 - 0.30 * smoothstep(0.80, 0.93, hair);
+
+    for (int i = 0; i < 6; i++) {
+        float n = float(i);
+        float h1 = hash(off + float2(n * 3.7, 1.3));
+        float h2 = hash(off + float2(n * 5.1, 8.9));
+        bool left = mod(n, 2.0) < 0.5;
+        float x = left ? q.x : s.x - q.x;
+        float len = left ? 7.0 + 13.0 * h2 : 9.0 + 20.0 * h2;
+        float y = s.y * (0.14 + 0.72 * (floor(n / 2.0) + h1) / 3.0)
+            + (noise(float2(p.x * 0.16, n * 9.0)) - 0.5) * 2.2 + (noise(float2(p.x * 1.1, n * 4.0)) - 0.5) * 0.35;
+        float w = (0.16 + 0.34 * h1) * clamp(1.0 - x / len, 0.0, 1.0);
+        float dy = q.y - y;
+        float open = (1.0 - smoothstep(w * 0.6, w + 0.12, abs(dy))) * smoothstep(0.0, 0.12, w);
+        float lip = (1.0 - smoothstep(0.0, 0.28, abs(dy - w - 0.22))) * smoothstep(0.02, 0.15, w);
+        col = mix(col, col * 1.28, lip * 0.7);
+        col = mix(col, float3(0.055, 0.040, 0.030), open * 0.94);
+    }
+
+    float2 cell = floor(p / 5.0);
+    float2 hole = (cell + 0.25 + 0.5 * float2(hash(cell + 2.1), hash(cell + 6.4))) * 5.0;
+    float isHole = step(0.87, hash(cell + 11.7)) * max(step(q.x, 20.0), step(s.x - 24.0, q.x));
+    float hd = length(p - hole);
+    float hr = 0.20 + 0.16 * hash(cell + 4.2);
+    col = mix(col, float3(0.06, 0.04, 0.03), isHole * (1.0 - smoothstep(hr, hr + 0.14, hd)) * 0.9);
+
+    // Rust from the nails, which are 7 dp from the sides and 9 dp from the top and bottom.
+    float2 c = float2(min(q.x, s.x - q.x) - 1.75, min(q.y, s.y - q.y) - 2.25);
+    float rust = exp(-(c.x * c.x * 0.16 + c.y * c.y * 0.75)) * (0.55 + 0.75 * noise(p * float2(0.5, 2.2)));
+    return mix(col, float3(0.33, 0.14, 0.05), clamp(rust, 0.0, 0.85));
+}
+
 half4 main(float2 fc) {
     float2 off = float2(fract(seed * 0.1731), fract(seed * 0.3117)) * 500.0;
     float2 p = fc / scale + off;
@@ -230,6 +308,8 @@ half4 main(float2 fc) {
     t = clamp(t + knot * 0.9 * exp(-kd2 * 1.5), 0.0, 1.0);
     float3 col = mix(light.rgb, dark.rgb, t);
 
+    if (age > 0.0) col = weather(col, fc, off);
+
     float2 e2 = min(fc, size - fc);
     float e = min(e2.x, e2.y * 1.6);
     float wear = noise(p * 0.15) * scale;
@@ -249,6 +329,7 @@ fun Modifier.wood(
     contrast: Float,
     edge: Float = 0f,
     knot: Boolean = false,
+    aged: Boolean = false,
     unitDp: Float = 4f,
 ): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
@@ -261,6 +342,7 @@ fun Modifier.wood(
             setFloatUniform("contrast", contrast)
             setFloatUniform("edge", edge)
             setFloatUniform("knot", if (knot) 1f else 0f)
+            setFloatUniform("age", if (aged) 1f else 0f)
         }
         val brush = ShaderBrush(shader)
         onDrawBehind { drawRect(brush) }
@@ -607,6 +689,51 @@ private fun DrawScope.blurredShape(alpha: Float, topLeft: Offset, size: Size, co
     )
 }
 
+/** More contrast and less blue: the shaded parts of silver go dark first, the raised ones stay worn bright. */
+private val TARNISH = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+    1.22f, 0f, 0f, 0f, -92f,
+    0f, 1.21f, 0f, 0f, -95f,
+    0f, 0f, 1.17f, 0f, -96f,
+    0f, 0f, 0f, 1f, 0f,
+)))
+
+private data class Spot(val x: Float, val y: Float, val radius: Float, val color: Color)
+
+/** Places and sizes are fractions of the mark. */
+private val TARNISH_SPOTS = listOf(
+    Spot(0.18f, 0.36f, 0.16f, Color(0x99302218)), Spot(0.80f, 0.30f, 0.13f, Color(0x8C4A3218)), Spot(0.58f, 0.86f, 0.17f, Color(0x99281D16)),
+    Spot(0.46f, 0.60f, 0.10f, Color(0x73382818)), Spot(0.88f, 0.60f, 0.12f, Color(0x80262A30)), Spot(0.34f, 0.12f, 0.10f, Color(0x804A3218)),
+)
+
+/** Tarnishes the silver marks on an aged board, their side wall outside the element's bounds included. */
+internal fun Modifier.tarnished(aged: Boolean): Modifier =
+    if (!aged) this
+    else drawWithContent {
+        val m = 8.dp.toPx()
+        val area = Rect(-m, -m, size.width + m, size.height + m)
+        drawContext.canvas.saveLayer(area, Paint())
+        drawContext.canvas.saveLayer(area, Paint().apply { colorFilter = TARNISH })
+        drawContent()
+        drawContext.canvas.restore()
+        // A yellowish grey to brown film, thin in some places, bluish in one.
+        drawRect(
+            Brush.linearGradient(
+                0f to Color(0xFFF2EEE6), 0.24f to Color(0xFFB3A48E), 0.44f to Color(0xFFEFECE6), 0.60f to Color(0xFF978B7E),
+                0.78f to Color(0xFFBCC6D0), 1f to Color(0xFF988A78), start = Offset.Zero, end = Offset(size.width, size.height),
+            ),
+            area.topLeft, area.size, blendMode = BlendMode.Modulate,
+        )
+        for ((x, y, r, color) in TARNISH_SPOTS) {
+            val at = Offset(size.width * x, size.height * y)
+            val radius = size.minDimension * r
+            drawCircle(
+                Brush.radialGradient(0f to color, 0.55f to color.copy(alpha = color.alpha * 0.8f), 1f to color.copy(alpha = 0f), center = at, radius = radius),
+                radius, at, blendMode = BlendMode.SrcAtop,
+            )
+        }
+        drawContext.canvas.restore()
+    }
+
 /** Like Modifier.alpha, which would cut off the wall and shadow outside the element's bounds. */
 private fun Modifier.fadedWithRelief(alpha: Float): Modifier =
     if (alpha == 1f) this
@@ -661,31 +788,87 @@ fun WoodTitle(text: String, p: WoodPalette?) {
 fun Modifier.floatingShadow(shape: Shape, alpha: Float = 0.22f): Modifier =
     dropShadow(shape, DropShadow(radius = 10.dp, color = Color.Black.copy(alpha = alpha), offset = DpOffset(0.dp, 2.dp)))
 
+/** The outline of an aged board: ends broken off unevenly, long sides worn, with a chip here and there. */
+private class WornShape(private val seed: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val rnd = kotlin.random.Random(seed.toBits())
+        val dp1 = density.density
+        fun upTo(dp: Float) = rnd.nextFloat() * dp * dp1
+        val path = Path()
+        val corner = 3 * dp1
+        // Clockwise from the top left. Nails need about 4 dp of wood left around them.
+        fun side(length: Float, point: (along: Float, into: Float) -> Unit) {
+            var x = corner
+            while (x < length - corner) {
+                if (rnd.nextFloat() < 0.10f && x + 9 * dp1 < length - corner) {
+                    val deep = dp1 + upTo(1.5f)
+                    point(x, 0f); point(x + 2 * dp1, deep); point(x + 6 * dp1, deep * 0.7f); x += 9 * dp1
+                } else point(x, upTo(0.6f))
+                x += 5 * dp1 + upTo(12f)
+            }
+        }
+        fun end(length: Float, point: (along: Float, into: Float) -> Unit) {
+            var y = corner
+            while (y < length - corner) {
+                point(y, upTo(3.2f))
+                y += 1.2f * dp1 + upTo(4f)
+            }
+        }
+        path.moveTo(upTo(2f) + dp1, upTo(1f))
+        side(size.width) { a, i -> path.lineTo(a, i) }
+        end(size.height) { a, i -> path.lineTo(size.width - i, a) }
+        side(size.width) { a, i -> path.lineTo(size.width - a, size.height - i) }
+        end(size.height) { a, i -> path.lineTo(i, size.height - a) }
+        path.close()
+        return Outline.Generic(path)
+    }
+}
+
+/** What [raised] does, for the outline of a [WornShape]: shadows at the foot and a side wall below the face. */
+private fun Modifier.raisedWorn(shape: Shape, wallTop: Color, wallFoot: Color, castShadow: Boolean) = drawWithCache {
+    val path = (shape.createOutline(size, layoutDirection, this) as Outline.Generic).path
+    val depth = PLANK_DEPTH_DP.dp.toPx()
+    val unit = 1.5.dp.toPx()
+    fun shadow(alpha: Float, blur: Float) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.Black.copy(alpha = alpha).toArgb()
+        maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    val soft = shadow(0.5f, unit * 1.4f)
+    val tight = shadow(0.8f, unit * 0.5f)
+    onDrawBehind {
+        if (castShadow) {
+            translate(unit * 0.4f, unit * 1.3f + depth) { drawContext.canvas.nativeCanvas.drawPath(path.asAndroidPath(), soft) }
+            translate(0f, unit * 0.4f + depth) { drawContext.canvas.nativeCanvas.drawPath(path.asAndroidPath(), tight) }
+        }
+        translate(top = depth / 2) { extrude(depth) { t -> drawPath(path, lerp(wallTop, wallFoot, t)) } }
+    }
+}
+
 /** A raised wooden board: its own grain (sometimes a knot), worn ends, relief and nails. */
 @Composable
 fun Plank(
     seed: Float, p: WoodPalette, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     castShadow: Boolean = true, content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = if (p.aged) remember(seed) { WornShape(seed) } else RoundedCornerShape(4.dp)
+    val wallTop = lerp(p.plankFaceDark, Color.Black, 0.50f)
+    val wallFoot = lerp(p.plankFaceDark, Color.Black, 0.75f)
     Box(
         modifier.fillMaxWidth()
-            .drawBehind {
+            .then(if (p.aged) Modifier.raisedWorn(shape, wallTop, wallFoot, castShadow) else Modifier.drawBehind {
                 // The thickness is below the face, so the content keeps its place.
                 val depth = PLANK_DEPTH_DP.dp.toPx()
                 val corner = 4.dp.toPx()
-                val wallTop = lerp(p.plankFaceDark, Color.Black, 0.50f)
-                val wallFoot = lerp(p.plankFaceDark, Color.Black, 0.75f)
                 if (castShadow) raised(Offset.Zero, size, corner, depth, wallTop, wallFoot, unit = 1.5.dp.toPx(), lift = 0f)
                 else translate(top = depth / 2) {
                     extrude(depth) { t -> drawRoundRect(lerp(wallTop, wallFoot, t), cornerRadius = CornerRadius(corner)) }
                 }
-            }
+            })
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
-        Box(Modifier.matchParentSize().wood(seed, p.plankFaceLight, p.plankFaceDark, contrast = p.plankGrain, edge = 0.45f, knot = seed % 1f < 0.3f))
-        Box(Modifier.matchParentSize().plankDetails())
+        Box(Modifier.matchParentSize().wood(seed, p.plankFaceLight, p.plankFaceDark, contrast = p.plankGrain, edge = 0.45f, knot = seed % 1f < 0.3f, aged = p.aged))
+        Box(Modifier.matchParentSize().then(if (p.aged) Modifier.wornDetails(seed, shape) else Modifier.plankDetails()))
         content()
     }
 }
@@ -698,11 +881,33 @@ fun Modifier.plankDetails() = drawBehind {
     for (x in listOf(inset, size.width - inset)) for (y in listOf(inset + 2 * px, size.height - inset - 2 * px)) nail(Offset(x, y))
 }
 
-private fun DrawScope.nail(c: Offset) {
+/** The same for an aged board: light on its worn outline, rusty nails, and on most boards one that fell out. */
+private fun Modifier.wornDetails(seed: Float, shape: Shape) = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val px = 1.dp.toPx()
+    val inset = 7.dp.toPx()
+    val missing = (seed * 7).toInt() % 5 // 4: none
+    val light = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.28f), 0.3f to Color.White.copy(alpha = 0.08f), 1f to Color.Black.copy(alpha = 0.35f))
+    onDrawBehind {
+        drawOutline(outline, light, style = Stroke(2.5f * px))
+        var i = 0
+        for (x in listOf(inset, size.width - inset)) for (y in listOf(inset + 2 * px, size.height - inset - 2 * px)) {
+            val c = Offset(x, y)
+            if (i++ != missing) nail(c, rusty = true)
+            else {
+                drawCircle(Color.White.copy(alpha = 0.25f), 1.7f * px, c + Offset(0f, 0.6f * px))
+                drawCircle(Color(0xFF0D0805), 1.6f * px, c)
+            }
+        }
+    }
+}
+
+private fun DrawScope.nail(c: Offset, rusty: Boolean = false) {
     val r = 2.4.dp.toPx()
+    val colors = if (rusty) listOf(Color(0xFFB06A3C), Color(0xFF6E3518), Color(0xFF32170B)) else listOf(Color(0xFFB5ADA0), Color(0xFF5D554C), Color(0xFF2A2420))
     raised(c - Offset(r, r), Size(2 * r, 2 * r), r, r * 0.4f, Color(0xFF2A2420), Color(0xFF14100D), unit = r * 0.2f) {
         drawCircle(
-            Brush.radialGradient(listOf(Color(0xFFB5ADA0), Color(0xFF5D554C), Color(0xFF2A2420)), center = c - Offset(r * 0.35f, r * 0.35f), radius = r * 1.4f),
+            Brush.radialGradient(colors, center = c - Offset(r * 0.35f, r * 0.35f), radius = r * 1.4f),
             r, c,
         )
     }
@@ -710,10 +915,11 @@ private fun DrawScope.nail(c: Offset) {
 
 /**
  * A brass ring with four rivets around [content] (a 40 dp circle). The ring is lit from the top
- * left; the inner lip and a soft inner shadow make the content look set into the metal.
+ * left; the inner lip and a soft inner shadow make the content look set into the metal. An aged frame
+ * is tarnished and its glass is cracked, differently for each [seed].
  */
 @Composable
-fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, content: @Composable () -> Unit) {
+fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, seed: Float = 0f, content: @Composable () -> Unit) {
     // Details scale with the frame; big frames (the lock screen) get eight rivets instead of four.
     val k = frameSize / 54.dp
     val rivets = if (frameSize >= 100.dp) 8 else 4
@@ -734,8 +940,25 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
                             Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent),
                         c,
                     ),
-                    outer, c,
+                    outer, c, alpha = if (p.aged) 0.4f else 1f,
                 )
+                if (p.aged) {
+                    // Brass gone brown and black in places, then verdigris, thicker here and there.
+                    drawCircle(
+                        Brush.sweepGradient(
+                            0f to Color(0x992A1C10), 0.14f to Color(0x332A1C10), 0.30f to Color(0xCC1E150E), 0.42f to Color(0x4D2A1C10),
+                            0.60f to Color(0xB31E150E), 0.78f to Color(0x262A1C10), 0.90f to Color(0xBF1E150E), 1f to Color(0x992A1C10), center = c,
+                        ),
+                        outer, c,
+                    )
+                    drawCircle(
+                        Brush.sweepGradient(
+                            0f to Color(0x00548A78), 0.10f to Color(0xCC5B9683), 0.19f to Color(0x1A548A78), 0.45f to Color(0xB3639C89),
+                            0.53f to Color(0x00548A78), 0.70f to Color(0xBF4C8272), 0.80f to Color(0x1A548A78), 1f to Color(0x00548A78), center = c,
+                        ),
+                        outer, c,
+                    )
+                }
                 this@drawWithContent.drawContent()
                 drawCircle(Brush.radialGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f), center = c, radius = inner), inner, c)
                 drawCircle(
@@ -755,7 +978,60 @@ fun BrassFrame(p: WoodPalette, frameSize: Dp = 54.dp, innerSize: Dp = 40.dp, con
         },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(innerSize).clip(CircleShape), contentAlignment = Alignment.Center) { content() }
+        Box(
+            Modifier.size(innerSize).clip(CircleShape).then(if (p.aged) Modifier.crackedGlass(seed) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+}
+
+/** Cracked glass over a round picture: hit near the rim, with fine cracks, so the picture stays easy to see. */
+private fun Modifier.crackedGlass(seed: Float) = drawWithCache {
+    val rnd = kotlin.random.Random(seed.toBits())
+    val r = size.minDimension / 2
+    val c = Offset(size.width / 2, size.height / 2)
+    val dp1 = 1.dp.toPx()
+    val hitAngle = rnd.nextFloat() * 6.283f
+    val hit = c + Offset(cos(hitAngle), sin(hitAngle)) * (r * 0.68f)
+    // Cracks from the hit out past the rim, slightly bent on the way.
+    val count = 8
+    val rays = List(count) { i ->
+        val angle = hitAngle + (i + 0.25f + 0.5f * rnd.nextFloat()) * 6.283f / count
+        val along = Offset(cos(angle), sin(angle))
+        val across = Offset(-along.y, along.x)
+        listOf(0f, 0.18f, 0.42f, 0.75f, 1.15f, 1.8f).mapIndexed { k, t ->
+            hit + along * (r * t) + across * (if (k == 0) 0f else (rnd.nextFloat() - 0.5f) * r * 0.13f)
+        }
+    }
+    val cracks = Path()
+    for (ray in rays) {
+        cracks.moveTo(hit.x, hit.y)
+        ray.drop(1).forEach { cracks.lineTo(it.x, it.y) }
+    }
+    // Shorter ones across, from one crack to the next.
+    for (i in 0 until count) for (k in 1..2) if (k == 1 || rnd.nextFloat() < 0.4f) {
+        val a = rays[i][k]
+        val b = rays[(i + 1) % count][k]
+        cracks.moveTo(a.x, a.y)
+        cracks.lineTo(b.x, b.y)
+    }
+    // The pieces no longer lie flat, so each catches the light differently.
+    val pieces = List(count) { i ->
+        val next = rays[(i + 1) % count]
+        val piece = Path().apply {
+            moveTo(hit.x, hit.y)
+            rays[i].drop(1).forEach { lineTo(it.x, it.y) }
+            next.drop(1).asReversed().forEach { lineTo(it.x, it.y) }
+            close()
+        }
+        piece to if (i % 2 == 0) Color.White.copy(alpha = 0.04f + 0.12f * rnd.nextFloat()) else Color.Black.copy(alpha = 0.12f * rnd.nextFloat())
+    }
+    onDrawWithContent {
+        drawContent()
+        for ((piece, tint) in pieces) drawPath(piece, tint)
+        translate(0.5f * dp1, 0.6f * dp1) { drawPath(cracks, Color.Black.copy(alpha = 0.45f), style = Stroke(0.7f * dp1)) }
+        drawPath(cracks, Color.White.copy(alpha = 0.72f), style = Stroke(0.5f * dp1))
+        drawCircle(Color.White.copy(alpha = 0.65f), 1.1f * dp1, hit)
     }
 }
 

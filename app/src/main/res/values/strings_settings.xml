@@ -22,6 +22,9 @@
     <string name="settings_provider_settings">Passkey provider settings</string>
     <string name="settings_provider_enabled">PasskeyChest is enabled</string>
     <string name="settings_provider_disabled">PasskeyChest isn\'t enabled yet</string>
+    <string name="settings_signals">Updates from sites</string>
+    <string name="settings_signals_last">Last received %1$s</string>
+    <string name="settings_signals_none">None received yet. They need Google Play Services.</string>
     <string name="settings_section_advanced">Advanced</string>
     <string name="settings_algorithm_priority">Algorithm priority</string>
     <string name="settings_algorithm_priority_summary">New passkeys prefer %1$s</string>

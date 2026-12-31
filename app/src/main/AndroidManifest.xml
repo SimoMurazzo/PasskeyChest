@@ -4,7 +4,8 @@
 
     <!-- Network is used only to fetch a site's Digital Asset Links file (assetlinks.json) when a
          native app, not a browser, asks for that site's passkey; a site's related-origins file
-         (.well-known/webauthn) when a website on another domain asks for it; and, if the user
+         (.well-known/webauthn) when a website on another domain asks for it, both also when one of
+         them sends a signal about a passkey kept here; and, if the user
          turns on "Fetch site icons", to fetch a site's icon when a passkey is created there. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -68,5 +69,12 @@
                 android:name="android.credentials.provider"
                 android:resource="@xml/provider" />
         </service>
+
+        <!-- Google Play Services binds to this to pass on WebAuthn signals. It can't hold a permission
+             that would keep other apps out, so the service itself refuses every caller but Play Services. -->
+        <service
+            android:name="${applicationId}.provider.SignalService"
+            android:exported="true"
+            tools:ignore="ExportedService" />
     </application>
 </manifest>

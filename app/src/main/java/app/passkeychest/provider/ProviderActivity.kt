@@ -127,7 +127,9 @@ class ProviderActivity : ComponentActivity() {
         val alg = WebAuthn.chooseAlgorithm(options.algorithms, AlgorithmPriority.load(this))
             ?: throw CreateFailure(CreatePublicKeyCredentialDomException(NotSupportedError(), "No supported algorithm"))
         val vault = Vault.get(this)
-        val stored = withContext(Dispatchers.IO) { vault.passkeys() }
+        // A passkey the site rejected doesn't count as one it has: it isn't offered at sign-in, so
+        // refusing a new one because of it would leave the user with no way in.
+        val stored = withContext(Dispatchers.IO) { vault.passkeys() }.filterNot { it.hidden }
         if (stored.any { p -> p.rpId == rpId && options.excludeCredentials.any { it.contentEquals(p.credentialId) } }) {
             throw CreateFailure(CreatePublicKeyCredentialDomException(InvalidStateError(), "A passkey for this account already exists here"))
         }

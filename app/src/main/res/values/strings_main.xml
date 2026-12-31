@@ -60,6 +60,14 @@
     <string name="main_no_passkeys">No passkeys yet.\nCreate one on a website, for example webauthn.io.</string>
     <string name="main_no_match">No passkeys match \u201c%1$s\u201d.</string>
 
+    <!-- Passkeys their site no longer accepts -->
+    <string name="main_rejected_heading">No longer accepted</string>
+    <string name="main_rejected_since">Not accepted since %1$s</string>
+    <string name="main_rejected_text">On %1$s the site said it no longer accepts this passkey, so it isn\'t offered at sign-in. It hasn\'t been deleted.</string>
+    <string name="main_rejected_kept_text">On %1$s the site said it no longer accepts this passkey. You chose to keep it at sign-in.</string>
+    <string name="main_offer_again">Offer at sign-in again</string>
+    <string name="main_offered_again">Offered at sign-in again</string>
+
     <!-- Passphrase dialogs -->
     <string name="main_your_passphrase">Your backup passphrase</string>
     <string name="main_new_passphrase">New backup passphrase</string>
@@ -143,6 +151,7 @@
         <item quantity="one">%1$d h ago</item>
         <item quantity="other">%1$d h ago</item>
     </plurals>
+    <string name="main_today">today</string>
     <string name="main_yesterday">yesterday</string>
     <plurals name="main_days_ago">
         <item quantity="one">%1$d day ago</item>

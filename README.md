@@ -40,7 +40,8 @@ a chip marks one kept in the secure element.
 ## Features
 
 - **Passkeys only**, as Android's passkey provider for browsers and apps. Android 14+, and
-  **Google Play Services is not required** (only for using a passkey on another computer).
+  **Google Play Services is not required** (only for using a passkey on another computer and for
+  updates from sites, below).
 - **StrongBox protection**: every use, export, import and deletion asks for a Class 3 biometric or
   the device PIN, bound to the key operation. The app locks whenever it leaves the screen.
 - **Secure-element passkeys** (optional): a passkey's private key can be created inside StrongBox
@@ -57,6 +58,12 @@ a chip marks one kept in the secure element.
 - **Encrypted backups** with a generated 10-word passphrase. Import only ever adds, and a new
   passkey for an account keeps the old one, marked "(old)".
 - **Use on a computer**: a QR button scans the code a website shows on your computer.
+- **In step with your accounts**: when a site says it no longer accepts a passkey, PasskeyChest stops
+  offering it at sign-in and lists it under "No longer accepted". It is never deleted for you, and
+  one tap offers it again. A renamed account is renamed here too. This uses the
+  [WebAuthn signal methods](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods), and works only
+  where the site, the browser and Google Play Services support them: see
+  [Updates from sites](#updates-from-sites).
 - **Minimal network use**: only the checks above and, if you turn it on, site icons. No accounts,
   analytics or sync.
 - Wooden chest look, or Material colours from your wallpaper.
@@ -118,6 +125,24 @@ who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
 > reaches your phone and ask for P-256 instead, so the passkey is created with P-256. If the
 > website accepts only ML-DSA, it then rejects that passkey: delete it from PasskeyChest, since it
 > can never be used. Creating passkeys in a browser on the phone itself is not affected.
+
+## Updates from sites
+
+A site can tell passkey apps which passkeys it still accepts and what an account is called now.
+Nothing needs turning on, but several things must be in place:
+
+- **The site** has to send these updates. Many don't.
+- **The browser** has to pass them on. Google says Chrome does from version 144, and delivery to
+  PasskeyChest was checked with Chrome 149 on an Android 17 emulator. Brave was seen sending them;
+  other Chromium-based browsers share the code but weren't checked. Firefox has no support.
+- **Google Play Services** delivers them. Without it, none arrive. On **GrapheneOS** none arrive
+  either, even with sandboxed Google Play: it isn't allowed to see which passkey providers are
+  enabled (checked in December 2026).
+
+Play Services also limits how often updates may be sent. In that check it often accepted only one
+in about two minutes, so an update can be lost until the site sends it again. **Settings → Updates
+from sites** shows when the last one about a passkey of yours arrived. If none arrive, everything
+else works as usual, and you can delete old passkeys by hand.
 
 ## License
 

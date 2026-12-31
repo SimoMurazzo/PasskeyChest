@@ -56,6 +56,8 @@ class BackupPasskey(
     val label: String? = null,
     val backupEligible: Boolean = false,
     val prfUsed: Boolean = false,
+    /** Set only while the passkey is hidden because its site rejected it (see PasskeyEntry.hidden). */
+    val rejectedAt: Long? = null,
 )
 
 /**
@@ -68,7 +70,7 @@ class BackupPasskey(
  *   "ciphertext": b64url }
  * ```
  * The plaintext is JSON: { "passkeys": [ { credentialId, rpId, rpName, userId, userName,
- * userDisplayName, alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed? } ] } where privateKey is PKCS#8 DER for
+ * userDisplayName, alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed?, rejectedAt? } ] } where privateKey is PKCS#8 DER for
  * ES256 (-7) and ES384 (-35), the 32-byte RFC 8032 private key for Ed25519 (-8/-19) and the 32-byte FIPS 204
  * seed for ML-DSA (-48/-49/-50). Binary values are base64url.
  */
@@ -185,6 +187,7 @@ object BackupCodec {
         .put("label", p.label)
         .put("backupEligible", p.backupEligible)
         .apply { if (p.prfUsed) put("prfUsed", true) }
+        .put("rejectedAt", p.rejectedAt)
 
     /** Keys of the wrong size or form are refused here, so a damaged or hand-made file can't put one in the vault. */
     private fun fromJson(o: JSONObject) = passkeyFromJson(o).also {
@@ -209,5 +212,6 @@ object BackupCodec {
         label = o.optString("label").ifEmpty { null },
         backupEligible = o.optBoolean("backupEligible", false),
         prfUsed = o.optBoolean("prfUsed", false),
+        rejectedAt = if (o.has("rejectedAt")) o.getLong("rejectedAt") else null,
     )
 }

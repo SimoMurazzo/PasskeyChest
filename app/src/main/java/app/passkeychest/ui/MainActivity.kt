@@ -21,6 +21,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -101,6 +103,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.StrokeCap
@@ -291,6 +294,7 @@ private fun App(activity: MainActivity) {
     var passkeys by remember { mutableStateOf<List<PasskeyEntry>>(emptyList()) }
     var hasBackupPassword by remember { mutableStateOf(false) }
     var fetchIcons by remember { mutableStateOf(false) }
+    var lastSignalAt by remember { mutableStateOf<Long?>(null) }
     val woodTheme = !AppTheme.material
     val wood = woodPalette()
     var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -325,12 +329,12 @@ private fun App(activity: MainActivity) {
                 }.getOrDefault(emptyMap())
                 Loaded(
                     v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })),
-                    v.hasBackupPassword(), v.fetchIconsEnabled(), icons,
+                    v.hasBackupPassword(), v.fetchIconsEnabled(), icons, v.lastSignalAt(),
                 )
             }
         }.onSuccess {
             passkeys = it.passkeys; hasBackupPassword = it.hasBackupPassword
-            fetchIcons = it.fetchIcons; siteIcons = it.icons; loadError = null
+            fetchIcons = it.fetchIcons; siteIcons = it.icons; lastSignalAt = it.lastSignalAt; loadError = null
         }.onFailure {
             loadError = it.message ?: it.toString()
             loadErrorPermanent = generateSequence(it) { e -> e.cause }
@@ -530,6 +534,7 @@ private fun App(activity: MainActivity) {
         hasBackupPassword = hasBackupPassword,
         fetchIcons = fetchIcons,
         providerEnabled = providerEnabled,
+        lastSignalAt = lastSignalAt,
         onBack = { showSettings = false },
         onExport = export@{
             // With a vault that can't be opened there is no list to describe: say why instead.
@@ -679,15 +684,20 @@ private fun App(activity: MainActivity) {
                 }
                 return@Column
             }
+            // Passkeys their site no longer accepts come last, under a heading of their own.
+            val (rejected, offered) = shown.partition { it.hidden }
             if (woodScreen) LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (hybridAvailable) 96.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(shown, key = { it.idB64 }) { p ->
+                fun planks(list: List<PasskeyEntry>, wood: WoodPalette) = items(list, key = { it.idB64 }) { p ->
                     PlankRow(p, hues.getValue(p.rpId), siteIcons[p.rpId], wood) { dialog = Dialog.Details(p) }
                 }
+                planks(offered, wood)
+                if (rejected.isNotEmpty()) item(key = "rejected") { RejectedHeading(wood, first = offered.isEmpty()) }
+                planks(rejected, wood.aged())
             } else LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -695,17 +705,14 @@ private fun App(activity: MainActivity) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // Material 3 Expressive grouped list: separate tiles, large outer corners, small inner ones.
-                itemsIndexed(shown, key = { _, p -> p.idB64 }) { index, p ->
-                    val big = 20.dp
-                    val small = 4.dp
-                    val shape = RoundedCornerShape(
-                        topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
-                        bottomStart = if (index == shown.lastIndex) big else small, bottomEnd = if (index == shown.lastIndex) big else small,
-                    )
-                    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                fun tiles(list: List<PasskeyEntry>) = itemsIndexed(list, key = { _, p -> p.idB64 }) { index, p ->
+                    Surface(shape = tileShape(first = index == 0, last = index == list.lastIndex), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                         PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
                     }
                 }
+                tiles(offered)
+                if (rejected.isNotEmpty()) item(key = "rejected") { RejectedHeading(null, first = offered.isEmpty()) }
+                tiles(rejected)
             }
         }
     }
@@ -834,7 +841,27 @@ private fun App(activity: MainActivity) {
                 onDismissRequest = { dialog = Dialog.None },
                 title = { Text(p.rpId) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Scrolls when it doesn't fit: a small screen, large text or an open keyboard.
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        p.rejectedAt?.let { since ->
+                            Text(stringResource(if (p.hidden) R.string.main_rejected_text else R.string.main_rejected_kept_text, shortDate(resources, since)))
+                            val saving = stringResource(R.string.main_saving)
+                            val offeredAgain = stringResource(R.string.main_offered_again)
+                            val offerAgain = {
+                                if (busy == null) {
+                                    dialog = Dialog.None
+                                    run(saving) {
+                                        withContext(Dispatchers.IO) { Vault.get(context).offerAgain(p.credentialId) }
+                                        offeredAgain
+                                    }
+                                }
+                            }
+                            val label = stringResource(R.string.main_offer_again)
+                            if (p.hidden) {
+                                if (dialogWood != null) WoodButton(label, dialogWood, offerAgain)
+                                else FilledTonalButton(onClick = offerAgain, enabled = busy == null) { Text(label) }
+                            }
+                        }
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.take(Vault.MAX_LABEL) },
@@ -942,6 +969,7 @@ private class Loaded(
     val hasBackupPassword: Boolean,
     val fetchIcons: Boolean,
     val icons: Map<String, ImageBitmap>,
+    val lastSignalAt: Long?,
 )
 
 /**
@@ -1046,11 +1074,12 @@ private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
 /**
  * "Created 5 min ago", "Last used yesterday"… Formatted here in the app's own language, instead of
  * with DateUtils, which follows the phone's language and would mix languages on phones the app has
- * no translation for.
+ * no translation for. For a passkey its site rejected, since when.
  */
 @Composable
 private fun lastActivity(p: PasskeyEntry): String {
     val res = LocalResources.current
+    p.rejectedAt?.let { if (p.hidden) return res.getString(R.string.main_rejected_since, shortDate(res, it)) }
     return p.lastUsedAt?.let { res.getString(R.string.main_last_used_ago, ago(res, it)) }
         ?: res.getString(R.string.main_created_ago, ago(res, p.createdAt))
 }
@@ -1064,12 +1093,45 @@ private fun ago(res: Resources, t: Long): String {
         minutes < day -> (minutes / 60).toInt().let { res.getQuantityString(R.plurals.main_hours_ago, it, it) }
         minutes < 2 * day -> res.getString(R.string.main_yesterday)
         minutes < 7 * day -> (minutes / day).toInt().let { res.getQuantityString(R.plurals.main_days_ago, it, it) }
-        else -> res.getString(
-            R.string.main_on_date,
-            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag(res.getString(R.string.main_locale_tag)))
-                .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault())),
-        )
+        else -> res.getString(R.string.main_on_date, shortDate(res, t))
     }
+}
+
+private fun shortDate(res: Resources, t: Long): String =
+    java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag(res.getString(R.string.main_locale_tag)))
+        .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()))
+
+/** "today", "yesterday", "3 days ago"…, by the calendar: for a time of which only the day is known. */
+internal fun daysAgo(res: Resources, t: Long): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val days = java.time.temporal.ChronoUnit.DAYS.between(
+        java.time.Instant.ofEpochMilli(t).atZone(zone).toLocalDate(), java.time.LocalDate.now(zone)).toInt()
+    return when {
+        days < 1 -> res.getString(R.string.main_today)
+        days == 1 -> res.getString(R.string.main_yesterday)
+        days < 7 -> res.getQuantityString(R.plurals.main_days_ago, days, days)
+        else -> res.getString(R.string.main_on_date, shortDate(res, t))
+    }
+}
+
+/** The heading over the passkeys their site no longer accepts. [first] when no other passkey is above it. */
+@Composable
+private fun RejectedHeading(wood: WoodPalette?, first: Boolean) {
+    Text(
+        stringResource(R.string.main_rejected_heading),
+        style = wood?.style(MaterialTheme.typography.titleSmall)
+            ?: MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.primary),
+        // Aligned with the headings on the settings page; the wooden list already has space between its items.
+        modifier = Modifier
+            .padding(start = if (wood != null) 6.dp else 4.dp, top = if (first) 0.dp else if (wood != null) 8.dp else 22.dp, bottom = if (wood != null) 0.dp else 6.dp)
+            .woodTextRelief(wood).semantics { heading() },
+    )
+}
+
+private fun tileShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val top = if (first) 20.dp else 4.dp
+    val bottom = if (last) 20.dp else 4.dp
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
 /** A passkey as a wooden plank, for the optional chest look. */
@@ -1079,7 +1141,7 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
     val seed = remember(p.idB64) { (p.idB64.hashCode() and 0xffff) / 97f }
     Plank(seed, wood, onClick = onClick) {
         Row(Modifier.padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BrassFrame(wood) { SiteAvatar(p, hue, icon) }
+            BrassFrame(wood, seed = seed) { SiteAvatar(p, hue, icon) }
             Spacer(Modifier.width(14.dp))
             val t = wood.onPlank()
             Column(Modifier.weight(1f).woodTextRelief(t)) {
@@ -1093,10 +1155,10 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
             // A passkey is one or the other: the secure element only holds P-256 keys.
             if (p.alg.postQuantum) {
                 Spacer(Modifier.width(12.dp))
-                SilverAtom(size = 40.dp)
+                Box(Modifier.tarnished(wood.aged)) { SilverAtom(size = 40.dp) }
             } else if (p.hardware) {
                 Spacer(Modifier.width(12.dp))
-                SilverChip(size = 40.dp)
+                Box(Modifier.tarnished(wood.aged)) { SilverChip(size = 40.dp) }
             }
         }
     }

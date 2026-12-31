@@ -16,6 +16,8 @@ How backups behave, and the backup file format. The design reasons are in
 - Each passkey the export includes counts as backed up from then on: its sign-ins report the
   WebAuthn BS flag, and its details say "in a backup". This is recorded only once the file has
   been written.
+- Passkeys listed under "No longer accepted" are exported too, and are listed there again after an
+  import. Versions of the app from before that list ignore the mark and offer them at sign-in.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
   files keep their old passphrase.
 - **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already
@@ -43,5 +45,7 @@ The key is Argon2id of the normalized passphrase: lower-case words joined by sin
 The associated data is
 `passkeychest-backup|1|argon2id|<salt>|<m>|<t>|<p>|AES-256-GCM|<nonce>`.
 The plaintext is `{"passkeys":[{credentialId, rpId, rpName, userId, userName, userDisplayName,
-alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed?}]}`. `privateKey` is PKCS#8 for ES256, ES384 and RS256, the 32-byte RFC 8032
+alg, createdAt, privateKey, prfKey, label?, backupEligible?, prfUsed?, rejectedAt?}]}`. `rejectedAt` is when the site said it no longer
+accepts the passkey, in milliseconds since 1970, and is there only while the passkey is hidden for that
+reason. `privateKey` is PKCS#8 for ES256, ES384 and RS256, the 32-byte RFC 8032
 private key for Ed25519, and the 32-byte seed for ML-DSA.
