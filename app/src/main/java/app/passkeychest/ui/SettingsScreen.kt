@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -229,7 +230,7 @@ private fun ItemContent(
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
             if (wood != null) WoodIcon(icon, null, wood, secondary = true, alpha = alpha)
-            else Icon(painterResource(icon), contentDescription = null, tint = secondary.copy(alpha = alpha))
+            else Icon(painterResource(icon), contentDescription = null, tint = secondary.copy(alpha = alpha), modifier = Modifier.size(24.dp * pictureScale()))
         },
         supportingContent = {
             Text(summary, style = summaryStyle, modifier = Modifier.woodTextRelief(wood?.onPlank()))

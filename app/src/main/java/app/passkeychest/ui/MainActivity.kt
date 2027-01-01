@@ -1160,19 +1160,9 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart
     }
 }
 
-/** The most the pictures in a passkey row (site avatar, its frame, the atom or chip) grow with the phone's text size. */
-private const val ROW_PICTURE_MAX_SCALE = 1.5f
-
-/**
- * How much the pictures in a passkey row are enlarged: along with the phone's text size, up to
- * [ROW_PICTURE_MAX_SCALE], so they stay in proportion to the text without taking its width.
- */
-@Composable
-private fun rowPictureScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, ROW_PICTURE_MAX_SCALE)
-
 @Composable
 private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
-    val k = rowPictureScale()
+    val k = pictureScale()
     if (icon != null) {
         // A neutral disc keeps transparent and dark icons visible in both themes.
         Box(Modifier.size(40.dp * k).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
@@ -1262,7 +1252,7 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
     val seed = remember(p.idB64) { (p.idB64.hashCode() and 0xffff) / 97f }
     Plank(seed, wood, onClick = onClick) {
         Row(Modifier.padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val k = rowPictureScale()
+            val k = pictureScale()
             BrassFrame(wood, frameSize = 54.dp * k, innerSize = 40.dp * k, seed = seed) { SiteAvatar(p, hue, icon) }
             Spacer(Modifier.width(14.dp))
             val t = wood.onPlank()
@@ -1295,8 +1285,8 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         // A passkey its site rejected: its pictures in grey, its name less prominent.
         leadingContent = { Box(if (p.hidden) Modifier.greyscale() else Modifier) { SiteAvatar(p, hue, icon) } },
         trailingContent = when {
-            p.alg.postQuantum -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialAtom(size = 40.dp * rowPictureScale()) } })
-            p.hardware -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialChip(size = 40.dp * rowPictureScale()) } })
+            p.alg.postQuantum -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialAtom(size = 40.dp * pictureScale()) } })
+            p.hardware -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialChip(size = 40.dp * pictureScale()) } })
             else -> null
         },
         supportingContent = {
@@ -1368,7 +1358,7 @@ private fun SectionCard(title: String, @DrawableRes icon: Int? = null, content: 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.error)
+                    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(24.dp * pictureScale()))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium)

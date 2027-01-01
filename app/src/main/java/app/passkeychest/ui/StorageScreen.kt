@@ -75,7 +75,7 @@ internal fun StorageScreen(wood: WoodPalette?, onBack: () -> Unit) {
                             onClick = { mode = option; StorageMode.save(context, option) },
                             role = Role.RadioButton,
                         ) {
-                            if (mode == option) WoodIcon(R.drawable.ic_check, stringResource(R.string.settings_storage_selected), wood) else Spacer(Modifier.size(24.dp))
+                            if (mode == option) WoodIcon(R.drawable.ic_check, stringResource(R.string.settings_storage_selected), wood) else Spacer(Modifier.size(24.dp * pictureScale()))
                         }
                     }
                 }

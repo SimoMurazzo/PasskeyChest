@@ -524,28 +524,42 @@ fun WoodButton(label: String, p: WoodPalette, onClick: () -> Unit) {
     }
 }
 
+/** The most icons and the pictures in a passkey row (site avatar, its frame, the atom or chip) grow with the phone's text size. */
+internal const val PICTURE_MAX_SCALE = 1.5f
+
 /**
- * An icon for the wooden look: burnt in with a scorch halo (light version), or a raised brass
- * piece like the frames (dark version). Plain [Icon] when [p] is null.
+ * How much icons and the pictures in a passkey row are enlarged: along with the phone's text size,
+ * up to [PICTURE_MAX_SCALE], so they stay in proportion to the text without taking its width.
  */
+@Composable
+internal fun pictureScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, PICTURE_MAX_SCALE)
+
 /**
  * An icon in a top bar, drawn larger than the standard 24 dp inside the same 48 dp button so the
- * bar keeps its height: 28 dp for the settings cog and the back arrows alike.
+ * bar keeps its height: 28 dp for the settings cog and the back arrows alike. With a larger text
+ * size it is as big as the other icons once they pass 28 dp, so it stays inside the button's
+ * round clip.
  */
 @Composable
 fun TopBarIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?) {
-    val scale = 28f / 24f
+    val scale = (28f / (24f * pictureScale())).coerceAtLeast(1f)
     Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
         // Enlarging it would thicken the wall as well.
         WoodIcon(id, contentDescription, p, depthDp = ICON_DEPTH_DP / scale)
     }
 }
 
+/**
+ * An icon for the wooden look: burnt in with a scorch halo (light version), or a raised brass
+ * piece like the frames (dark version). Plain [Icon] when [p] is null. It grows with the phone's
+ * text size ([pictureScale]); its brass wall and shadows keep their thickness.
+ */
 @Composable
 fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?, secondary: Boolean = false, alpha: Float = 1f, depthDp: Float = ICON_DEPTH_DP) {
     val painter = painterResource(id)
+    val iconSize = Modifier.size(24.dp * pictureScale())
     if (p == null) {
-        Icon(painter, contentDescription, tint = LocalContentColor.current.copy(alpha = alpha))
+        Icon(painter, contentDescription, tint = LocalContentColor.current.copy(alpha = alpha), modifier = iconSize)
         return
     }
     if (!p.metalIsBrass) {
@@ -554,11 +568,11 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
         Box(Modifier.alpha(alpha)) {
             Icon(
                 painter, null, tint = shadow.color,
-                modifier = Modifier.graphicsLayer {
+                modifier = iconSize.graphicsLayer {
                     renderEffect = BlurEffect(shadow.blurRadius, shadow.blurRadius, TileMode.Decal)
                 },
             )
-            Icon(painter, contentDescription, tint = if (secondary) p.textSecondary else p.text)
+            Icon(painter, contentDescription, tint = if (secondary) p.textSecondary else p.text, modifier = iconSize)
         }
         return
     }
@@ -572,7 +586,7 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
     Box(Modifier.alpha(alpha)) {
         Icon(
             painter, null, tint = Color.Black.copy(alpha = 0.5f),
-            modifier = Modifier.graphicsLayer {
+            modifier = iconSize.graphicsLayer {
                 translationX = d * 0.4f
                 translationY = d * 1.3f + depth / 2
                 renderEffect = BlurEffect(d * 1.4f, d * 1.4f, TileMode.Decal)
@@ -580,7 +594,7 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
         )
         Icon(
             painter, null, tint = Color.Black.copy(alpha = 0.8f),
-            modifier = Modifier.graphicsLayer {
+            modifier = iconSize.graphicsLayer {
                 translationY = d * 0.4f + depth / 2
                 renderEffect = BlurEffect(d * 0.5f, d * 0.5f, TileMode.Decal)
             },
@@ -592,7 +606,7 @@ fun WoodIcon(@DrawableRes id: Int, contentDescription: String?, p: WoodPalette?,
         })
         Icon(
             painter, contentDescription, tint = Color.White,
-            modifier = Modifier
+            modifier = iconSize
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; translationY = -depth / 2 }
                 .drawWithContent {
                     drawContent()
