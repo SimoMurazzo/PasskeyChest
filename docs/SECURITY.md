@@ -366,7 +366,7 @@ Remaining risks:
 ## Operational risks
 
 - **Removing the screen lock** permanently invalidates every StrongBox key, and every passkey on
-  the device is lost. A card on the passkey list says so once the vault has opened, until it is
+  the device is lost. A card on the passkey list says so once there is a passkey, until it is
   dismissed. After it happens, the app offers to erase the vault, and recovery is from a backup,
   except for passkeys kept in the secure element, which are in none.
 - **A vault that can't be opened** is not always lost. The app first offers to try again, and

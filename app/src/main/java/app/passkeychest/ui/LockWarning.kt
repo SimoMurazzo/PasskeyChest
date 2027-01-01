@@ -5,7 +5,7 @@ import androidx.core.content.edit
 
 /**
  * The card on the passkey list that warns not to remove the screen lock, which destroys the
- * vault's keys (see SECURITY.md, Operational risks). Shown once the vault has been opened, until
+ * vault's keys (see SECURITY.md, Operational risks). Shown once the vault holds a passkey, until
  * the user dismisses it.
  */
 object LockWarning {

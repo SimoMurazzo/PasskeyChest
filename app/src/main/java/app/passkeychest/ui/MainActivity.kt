@@ -700,8 +700,8 @@ private fun App(activity: MainActivity) {
                     secondary = stringResource(R.string.main_notifications_not_now) to { decide(false) },
                 ) { decide(true) }
             }
-            // Once the vault has opened: removing the screen lock would destroy its keys.
-            if (loadError == null && !lockWarningDismissed) SetupCard(
+            // Once there is a passkey to lose: removing the screen lock would destroy the vault's keys.
+            if (loadError == null && passkeys.isNotEmpty() && !lockWarningDismissed) SetupCard(
                 stringResource(R.string.main_keep_screen_lock), stringResource(R.string.main_keep_screen_lock_text),
                 if (woodScreen) wood else null, button = stringResource(R.string.main_got_it), icon = R.drawable.ic_warning,
             ) {
