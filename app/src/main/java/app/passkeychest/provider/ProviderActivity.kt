@@ -129,13 +129,14 @@ class ProviderActivity : ComponentActivity() {
         val vault = Vault.get(this)
         // A passkey the site rejected doesn't count as one it has: it isn't offered at sign-in, so
         // refusing a new one because of it would leave the user with no way in.
-        val stored = withContext(Dispatchers.IO) { vault.passkeys() }.filterNot { it.hidden }
+        val kept = withContext(Dispatchers.IO) { vault.passkeys() }
+        val stored = kept.filterNot { it.hidden }
         if (stored.any { p -> p.rpId == rpId && options.excludeCredentials.any { it.contentEquals(p.credentialId) } }) {
             throw CreateFailure(CreatePublicKeyCredentialDomException(InvalidStateError(), "A passkey for this account already exists here"))
         }
         // The site didn't exclude it, so a second passkey for this account is created. Say so
-        // before the user approves; the existing one is kept (see Vault.add).
-        val hasExisting = stored.any { it.rpId == rpId && it.userId.contentEquals(options.userId) }
+        // before the user approves; the existing one is kept (see Vault.add), a hidden one too.
+        val hasExisting = kept.any { it.rpId == rpId && it.userId.contentEquals(options.userId) }
 
         // Where the private key goes: the vault (any algorithm, exportable) or the secure element
         // itself (P-256, never exportable). The user's setting decides, or the user does now.
