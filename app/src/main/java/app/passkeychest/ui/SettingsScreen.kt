@@ -60,6 +60,7 @@ internal fun SettingsScreen(
     onRotate: () -> Unit,
     onToggleIcons: () -> Unit,
     onProviderSettings: () -> Unit,
+    onSignalNotifications: () -> Unit,
     /** The algorithm new passkeys prefer, shown under the entry to the priority page. */
     firstAlgorithm: String,
     onAlgorithms: () -> Unit,
@@ -128,7 +129,7 @@ internal fun SettingsScreen(
                     Item(wood, R.drawable.ic_info, stringResource(R.string.settings_signals),
                         lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
                             ?: stringResource(R.string.settings_signals_none),
-                        enabled = true, onClick = null)
+                        enabled = true, onClick = onSignalNotifications)
                 }
 
                 Section(stringResource(R.string.settings_section_advanced), wood, seed = 5.7f) {

@@ -194,15 +194,19 @@ class Vault private constructor(context: Context) {
 
     // ---- Signals from sites ----
 
-    /** Applies a signal whose sender may use the site's passkeys. Written only if it changes something, or as the first of the day. */
+    /**
+     * Applies a signal whose sender may use the site's passkeys, and returns what it changed (see
+     * [signalChanges]). Written only if it changes something, or as the first of the day.
+     */
     @Synchronized
-    internal fun applySignal(signal: Signal) {
+    internal fun applySignal(signal: Signal): List<SignalChange> {
         val s = load()
-        if (s.passkeys.none(signal::concerns)) return
+        if (s.passkeys.none(signal::concerns)) return emptyList()
         val now = System.currentTimeMillis()
         val updated = applySignal(s.passkeys, signal, now)
-        if (updated === s.passkeys && s.lastSignalAt?.let(::dayOf) == dayOf(now)) return
+        if (updated === s.passkeys && s.lastSignalAt?.let(::dayOf) == dayOf(now)) return emptyList()
         save(s.copy(passkeys = updated, lastSignalAt = now))
+        return signalChanges(s.passkeys, updated)
     }
 
     /** The user's choice to offer a rejected passkey at sign-in all the same. */

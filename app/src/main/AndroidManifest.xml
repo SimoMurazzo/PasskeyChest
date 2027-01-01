@@ -20,6 +20,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Only to tell the user when a site no longer accepts a passkey, accepts it again, or renames
+         the account. Asked for once, after the vault is unlocked, and only where Google Play
+         Services, which delivers these updates, is installed. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- The QR code is handed to Google Play Services, which runs the cross-device (hybrid) protocol. -->
     <queries>
         <package android:name="com.google.android.gms" />

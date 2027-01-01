@@ -83,6 +83,33 @@ internal fun applySignal(passkeys: List<PasskeyEntry>, signal: Signal, now: Long
     return if (updated.indices.all { updated[it] === passkeys[it] }) passkeys else updated
 }
 
+/** What a signal changed about one passkey that the user would want to know. */
+internal sealed interface SignalChange {
+    val passkey: PasskeyEntry
+    /** No longer offered at sign-in. */
+    class Hidden(override val passkey: PasskeyEntry) : SignalChange
+    /** Offered at sign-in again. */
+    class ShownAgain(override val passkey: PasskeyEntry) : SignalChange
+    /** The account's name, as shown, is now [passkey]'s; it was [oldName]. */
+    class Renamed(override val passkey: PasskeyEntry, val oldName: String) : SignalChange
+}
+
+/**
+ * The changes from [before] to [after] (the same passkeys, in the same order) worth telling the
+ * user. Not a rejection of a passkey the user chose to keep offering, nor the site accepting it again:
+ * neither changes what is offered.
+ */
+internal fun signalChanges(before: List<PasskeyEntry>, after: List<PasskeyEntry>): List<SignalChange> =
+    before.zip(after).mapNotNull { (old, new) ->
+        when {
+            old === new -> null
+            !old.hidden && new.hidden -> SignalChange.Hidden(new)
+            old.hidden && !new.hidden -> SignalChange.ShownAgain(new)
+            old.accountName != new.accountName -> SignalChange.Renamed(new, old.accountName)
+            else -> null
+        }
+    }
+
 /** Keeps the date of the first rejection, and the user's choice to go on offering the passkey. */
 private fun PasskeyEntry.rejected(now: Long) = if (rejectedAt != null) this else withRejection(now, keptByUser = false)
 

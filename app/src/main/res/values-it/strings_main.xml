@@ -170,4 +170,8 @@
     <string name="main_sort_passkeys">Ordina passkey</string>
     <string name="main_keys_not_released">Il telefono non ha rilasciato le chiavi di PasskeyChest dall\'ultimo sblocco. Su alcuni telefoni può succedere dopo lo sblocco con l\'impronta. Non hai perso nulla: blocca il telefono, sbloccalo con il PIN, la sequenza o la password, poi tocca Riprova.</string>
     <string name="main_keys_not_released_short">Il telefono non ha rilasciato le chiavi: bloccalo, sbloccalo con il PIN, la sequenza o la password, poi riprova.</string>
+    <string name="main_notifications_title">Notifiche sulle tue passkey</string>
+    <string name="main_notifications_text">I siti possono comunicare a PasskeyChest quando non accettano più una passkey, la accettano di nuovo o rinominano il tuo account. Consenti le notifiche per saperlo quando succede. Indicano il sito e l\'account; sulla schermata di blocco è l\'impostazione del telefono per i contenuti delle notifiche a decidere se mostrarli.</string>
+    <string name="main_notifications_allow">Consenti</string>
+    <string name="main_notifications_not_now">Non ora</string>
 </resources>

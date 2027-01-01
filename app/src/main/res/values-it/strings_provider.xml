@@ -26,4 +26,28 @@
     <string name="provider_keys_not_released_title">Sblocca con il PIN</string>
     <string name="provider_keys_not_released_text">Il telefono non ha rilasciato le chiavi di PasskeyChest dall\'ultimo sblocco. Su alcuni telefoni può succedere dopo lo sblocco con l\'impronta. Blocca il telefono, sbloccalo con il PIN, la sequenza o la password, poi riprova.</string>
     <string name="provider_keys_not_released_entry">Sblocca il telefono con il PIN</string>
+    <string name="notify_channel_description">Quando un sito non accetta più una passkey, la accetta di nuovo o rinomina il tuo account.</string>
+    <string name="notify_public">Un sito ha aggiornato una delle tue passkey.</string>
+    <plurals name="notify_hidden_title">
+        <item quantity="one">%1$s non accetta più una passkey</item>
+        <item quantity="many">%1$s non accetta più %2$d passkey</item>
+        <item quantity="other">%1$s non accetta più %2$d passkey</item>
+    </plurals>
+    <plurals name="notify_hidden_text">
+        <item quantity="one">La passkey di %1$s non viene più proposta all\'accesso. Non è stata eliminata.</item>
+        <item quantity="many">Le passkey di %1$s non vengono più proposte all\'accesso. Non sono state eliminate.</item>
+        <item quantity="other">Le passkey di %1$s non vengono più proposte all\'accesso. Non sono state eliminate.</item>
+    </plurals>
+    <plurals name="notify_shown_title">
+        <item quantity="one">%1$s accetta di nuovo una passkey</item>
+        <item quantity="many">%1$s accetta di nuovo %2$d passkey</item>
+        <item quantity="other">%1$s accetta di nuovo %2$d passkey</item>
+    </plurals>
+    <plurals name="notify_shown_text">
+        <item quantity="one">La passkey di %1$s viene di nuovo proposta all\'accesso.</item>
+        <item quantity="many">Le passkey di %1$s vengono di nuovo proposte all\'accesso.</item>
+        <item quantity="other">Le passkey di %1$s vengono di nuovo proposte all\'accesso.</item>
+    </plurals>
+    <string name="notify_renamed_title">%1$s ha rinominato il tuo account</string>
+    <string name="notify_renamed_text">%1$s ora si chiama %2$s.</string>
 </resources>

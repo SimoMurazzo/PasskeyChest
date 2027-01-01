@@ -29,6 +29,10 @@ object Hybrid {
     fun handOffIntent(link: String): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(PLAY_SERVICES)
 
+    /** Whether Play Services is installed at all. Updates from sites come only through it. */
+    fun playServicesInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(PLAY_SERVICES, 0) }.isSuccess
+
     /** Whether Play Services is installed and accepts hybrid QR codes; without it the button is hidden. */
     fun available(context: Context): Boolean =
         context.packageManager.resolveActivity(handOffIntent("${PREFIX}0"), 0) != null

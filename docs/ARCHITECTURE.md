@@ -81,6 +81,13 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   account's new name. A blank user name is ignored.
 - **Nothing is written when nothing changes**, because sites may signal at every sign-in. The date of
   the last signal is saved at most once a day.
+- **A notification for each change** (`provider/SignalNotifications.kt`): a passkey hidden, offered
+  again, or its account renamed. A signal that changes nothing posts nothing, and neither does a
+  rejection of a passkey the user chose to keep offering. One notification per account and kind of
+  change, so a later one replaces it. It pops up as a banner (a high-importance channel, which the
+  user can lower in the notification settings). The notification permission is asked for once, after the vault
+  is unlocked and the app has said why, and only where Play Services is installed; after that,
+  **Settings → Updates from sites** opens the notification settings.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 
@@ -268,7 +275,7 @@ Jetpack Compose with Material 3, in one of two looks: a wooden chest (the defaul
 with colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog
 for renaming and deleting, and for offering a rejected passkey again; those come last, under their
 own heading, and on weathered planks in the wooden look), the QR scanner, and the settings behind the cog: backups, appearance,
-site icons, the system provider settings, the date of the last signal from a site, passkey storage, algorithm priority, and an About
+site icons, the system provider settings, the date of the last signal from a site (which opens the notification settings), passkey storage, algorithm priority, and an About
 section with the version and edition (linking to the source code on GitHub) and credits.
 `ProviderActivity` is translucent, and the user sees only the system biometric prompt from it,
 preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced

@@ -14,6 +14,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.provider.Settings
+import android.Manifest
+import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -150,6 +152,7 @@ import app.passkeychest.crypto.confirmUser
 import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
+import app.passkeychest.provider.SignalNotifications
 import app.passkeychest.provider.SiteIcons
 import app.passkeychest.util.B64
 import app.passkeychest.vault.PasskeyEntry
@@ -246,6 +249,16 @@ class MainActivity : ComponentActivity() {
             .isEnabledCredentialProviderService(ComponentName(this, ChestProviderService::class.java))
     }.getOrDefault(false)
 
+    /** The notification settings for updates from sites; the app's, while its notifications are off. */
+    fun openSignalNotificationSettings() {
+        leavingOnPurpose()
+        SignalNotifications.ensureChannel(this)
+        val intent = if (getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, SignalNotifications.CHANNEL)
+        else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        startActivity(intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
     fun openProviderSettings() {
         leavingOnPurpose()
         runCatching { CredentialManager.create(this).createSettingsPendingIntent().send() }
@@ -279,6 +292,8 @@ private sealed interface Dialog {
     data object ConfirmErase : Dialog
     /** Before an export that leaves passkeys out, or has nothing to write: what the backup will hold. */
     data class ExportCoverage(val included: Int, val skipped: Int) : Dialog
+    /** Once, after unlocking: why the app would like to send notifications, before the system asks. */
+    data object Notifications : Dialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -378,6 +393,7 @@ private fun App(activity: MainActivity) {
             try {
                 activity.confirmUser(context.getString(R.string.main_unlock_prompt))
                 AppLock.unlocked = true
+                if (dialog == Dialog.None && NotificationPermission.shouldAsk(context)) dialog = Dialog.Notifications
             } catch (_: AuthFailedException) {
                 // stay locked
             }
@@ -394,6 +410,10 @@ private fun App(activity: MainActivity) {
         }
     }
     LaunchedEffect(Unit) { refresh() }
+
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) SignalNotifications.ensureChannel(context)
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val newPassphrase = pendingPassphrase
@@ -564,6 +584,7 @@ private fun App(activity: MainActivity) {
             }
         },
         onProviderSettings = activity::openProviderSettings,
+        onSignalNotifications = activity::openSignalNotificationSettings,
         firstAlgorithm = remember(showAlgorithms) { AlgorithmPriority.load(context).first().label },
         onAlgorithms = { showAlgorithms = true },
         storageMode = remember(showStorage) { StorageMode.load(context) },
@@ -943,6 +964,24 @@ private fun App(activity: MainActivity) {
             },
             dismissButton = { if (d.included > 0) TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
+        Dialog.Notifications -> {
+            val decide = { allow: Boolean ->
+                dialog = Dialog.None
+                NotificationPermission.markAsked(context)
+                if (allow) {
+                    activity.leavingOnPurpose()
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            ChestDialog(
+                wood = dialogWood,
+                onDismissRequest = { decide(false) },
+                title = { Text(stringResource(R.string.main_notifications_title)) },
+                text = { Text(stringResource(R.string.main_notifications_text)) },
+                confirmButton = { TextButton(onClick = { decide(true) }) { Text(stringResource(R.string.main_notifications_allow)) } },
+                dismissButton = { TextButton(onClick = { decide(false) }) { Text(stringResource(R.string.main_notifications_not_now)) } },
+            )
+        }
         Dialog.ConfirmErase -> ChestDialog(
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },

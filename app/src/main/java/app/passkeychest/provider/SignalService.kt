@@ -83,7 +83,8 @@ open class SignalService : Service() {
         fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
             if (!HardwareKeys.suitsPhone(context)) return
             val vault = Vault.get(context)
-            if (mayApply(vault.passkeys(), signal) { PrivilegedApps.resolve(context, sender).mayUse(signal.rpId) }) vault.applySignal(signal)
+            if (!mayApply(vault.passkeys(), signal) { PrivilegedApps.resolve(context, sender).mayUse(signal.rpId) }) return
+            SignalNotifications.post(context, vault.applySignal(signal))
         }
 
         /** Whether [uid] is the real Google Play Services: its package, signed with one of Google's certificates. */

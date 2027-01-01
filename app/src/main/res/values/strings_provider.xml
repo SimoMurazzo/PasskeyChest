@@ -31,4 +31,24 @@
     <string name="provider_keys_not_released_title">Unlock with your PIN</string>
     <string name="provider_keys_not_released_text">The phone hasn\'t released PasskeyChest\'s keys since it was last unlocked. This can happen on some phones after unlocking with a fingerprint. Lock the phone, unlock it with your PIN, pattern or password, then try again.</string>
     <string name="provider_keys_not_released_entry">Unlock the phone with your PIN</string>
+    <string name="notify_channel_description">When a site no longer accepts a passkey, accepts it again or renames your account.</string>
+    <string name="notify_public">A site updated one of your passkeys.</string>
+    <plurals name="notify_hidden_title">
+        <item quantity="one">%1$s no longer accepts a passkey</item>
+        <item quantity="other">%1$s no longer accepts %2$d passkeys</item>
+    </plurals>
+    <plurals name="notify_hidden_text">
+        <item quantity="one">The passkey for %1$s is no longer offered at sign-in. It hasn\'t been deleted.</item>
+        <item quantity="other">The passkeys for %1$s are no longer offered at sign-in. They haven\'t been deleted.</item>
+    </plurals>
+    <plurals name="notify_shown_title">
+        <item quantity="one">%1$s accepts a passkey again</item>
+        <item quantity="other">%1$s accepts %2$d passkeys again</item>
+    </plurals>
+    <plurals name="notify_shown_text">
+        <item quantity="one">The passkey for %1$s is offered at sign-in again.</item>
+        <item quantity="other">The passkeys for %1$s are offered at sign-in again.</item>
+    </plurals>
+    <string name="notify_renamed_title">%1$s renamed your account</string>
+    <string name="notify_renamed_text">%1$s is now called %2$s.</string>
 </resources>

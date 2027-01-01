@@ -4,7 +4,9 @@ import app.passkeychest.crypto.PasskeyAlgorithm
 import app.passkeychest.provider.certificatesOf
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.Signal
+import app.passkeychest.vault.SignalChange
 import app.passkeychest.vault.applySignal
+import app.passkeychest.vault.signalChanges
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,6 +114,27 @@ class SignalsTest {
             assertArrayEquals(p.sealedSecret, c.sealedSecret)
         }
         assertTrue(entry(1, hardware = true).withRejection(50, keptByUser = false).hardware)
+    }
+
+    @Test fun onlyWhatChangesWhatIsOfferedOrShownIsReported() {
+        val all = listOf(entry(1), entry(2), entry(3, user = 8))
+        val hidden = applySignal(all, accepted(2), 50)
+        assertEquals(listOf(1), signalChanges(all, hidden).map { assertTrue(it is SignalChange.Hidden); it.passkey.credentialId[0].toInt() })
+        // Repeated: nothing changed, nothing to tell.
+        assertEquals(0, signalChanges(hidden, applySignal(hidden, accepted(2), 60)).size)
+        // Accepted again.
+        val back = applySignal(hidden, accepted(1, 2), 70)
+        assertTrue(signalChanges(hidden, back).single() is SignalChange.ShownAgain)
+        // Renamed: every passkey of the account, with the name it had.
+        val renamed = signalChanges(all, applySignal(all, details("bob", "Bob"), 80))
+        assertEquals(listOf("Alice", "Alice"), renamed.map { (it as SignalChange.Renamed).oldName })
+        assertEquals(listOf("Bob", "Bob"), renamed.map { it.passkey.accountName })
+    }
+
+    @Test fun aPasskeyTheUserKeepsOfferingIsNotReported() {
+        val kept = listOf(entry(1).withRejection(50, keptByUser = true))
+        assertEquals(0, signalChanges(kept, applySignal(kept, accepted(), 60)).size)
+        assertEquals(0, signalChanges(kept, applySignal(kept, accepted(1), 70)).size)
     }
 
     @Test fun theBundledListHasPlayServicesCertificates() {

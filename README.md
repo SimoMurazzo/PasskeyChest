@@ -60,7 +60,8 @@ a chip marks one kept in the secure element.
 - **Use on a computer**: a QR button scans the code a website shows on your computer.
 - **In step with your accounts**: when a site says it no longer accepts a passkey, PasskeyChest stops
   offering it at sign-in and lists it under "No longer accepted". It is never deleted for you, and
-  one tap offers it again. A renamed account is renamed here too. This uses the
+  one tap offers it again. A renamed account is renamed here too, and a notification tells you about
+  each change. This uses the
   [WebAuthn signal methods](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods), and works only
   where the site, the browser and Google Play Services support them: see
   [ARCHITECTURE.md](docs/ARCHITECTURE.md#signals-from-sites).

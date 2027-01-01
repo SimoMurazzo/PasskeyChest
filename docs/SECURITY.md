@@ -167,7 +167,7 @@ anything or use a key, and its sender gets no answer.
   handle, and hiding one needs its credential ID. The passkeys stay in the app and can be
   offered again with one tap.
 - **An account name can be changed the same way**, for example to look like another account of the same
-  site. The site itself is always shown and can't be changed.
+  site. The site itself is always shown and can't be changed, also in the notification that reports it.
 - **Play Services is trusted** to name the sender correctly, as it is for sign-ins in browsers that
   go through it.
 - **A site can find out that a passkey is here** when checking the sender needs the network. Its
@@ -292,6 +292,18 @@ The app lock is a UI gate, not a cryptographic one. It isn't bound to a key oper
   above).
 - Binding metadata to authentication would mean authenticating before the picker can list
   accounts, which this design deliberately avoids.
+
+## Notifications
+
+With the user's permission, the app posts a notification when a signal from a site changes a
+passkey (see [ARCHITECTURE.md](ARCHITECTURE.md#signals-from-sites)). It names the site and the
+account. It is marked private, so the phone's lock screen setting decides what shows there: with
+"hide sensitive content", only "A site updated one of your passkeys"; with "show all notification
+content", the full text, site and account included, to anyone who picks up the locked phone. The
+app doesn't override that setting: setting its channel's lock screen visibility had no effect in
+testing on Android 17. Once the phone is unlocked the full text is in the notification shade. The
+text is built in the app from fixed sentences: the site supplies at most the account names, as it
+already does for the list.
 
 ## Camera (QR button)
 
