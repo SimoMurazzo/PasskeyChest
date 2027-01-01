@@ -70,7 +70,7 @@ object SignalNotifications {
             is SignalChange.ShownAgain -> res.getQuantityString(R.plurals.notify_shown_title, changes.size, site, changes.size) to
                 res.getQuantityString(R.plurals.notify_shown_text, changes.size, name)
             is SignalChange.Renamed -> context.getString(R.string.notify_renamed_title, site) to
-                context.getString(R.string.notify_renamed_text, first.oldName, first.passkey.accountName)
+                context.getString(R.string.notify_renamed_text, first.oldName, first.newName)
         }
     }
 

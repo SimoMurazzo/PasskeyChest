@@ -7,6 +7,7 @@ import app.passkeychest.vault.Signal
 import app.passkeychest.vault.SignalChange
 import app.passkeychest.vault.applySignal
 import app.passkeychest.vault.signalChanges
+import app.passkeychest.vault.singleLine
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,6 +130,24 @@ class SignalsTest {
         val renamed = signalChanges(all, applySignal(all, details("bob", "Bob"), 80))
         assertEquals(listOf("Alice", "Alice"), renamed.map { (it as SignalChange.Renamed).oldName })
         assertEquals(listOf("Bob", "Bob"), renamed.map { it.passkey.accountName })
+    }
+
+    @Test fun aChangeOfTheUserNameAloneIsReportedToo() {
+        // The list shows the display name, but the sign-in prompt shows the user name.
+        val all = listOf(entry(1))
+        val change = signalChanges(all, applySignal(all, details("mallory", "Alice"), 50)).single() as SignalChange.Renamed
+        assertEquals(listOf("alice", "mallory"), listOf(change.oldName, change.newName))
+        assertEquals("Alice", change.passkey.accountName)
+    }
+
+    @Test fun namesFromASignalAreOneLineWithoutDirectionControls() {
+        assertEquals("Alice Smith", singleLine("  Alice\n\tSmith\u2028 "))
+        assertEquals("evil.example", singleLine("\u202Eelpmaxe.live\u202C".reversed()))
+        assertEquals("abc", singleLine("a\u200Fb\u2066c\u2069"))
+        // Joiners that scripts and emoji need stay.
+        assertEquals("می\u200Cخواهم", singleLine("می\u200Cخواهم"))
+        val renamed = applySignal(listOf(entry(1)), details("bob\nrequested by app com.bank", "Bob\u202E"), 50).single()
+        assertEquals(listOf("bob requested by app com.bank", "Bob"), listOf(renamed.userName, renamed.userDisplayName))
     }
 
     @Test fun aPasskeyTheUserKeepsOfferingIsNotReported() {

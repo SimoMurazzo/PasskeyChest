@@ -90,8 +90,8 @@ internal sealed interface SignalChange {
     class Hidden(override val passkey: PasskeyEntry) : SignalChange
     /** Offered at sign-in again. */
     class ShownAgain(override val passkey: PasskeyEntry) : SignalChange
-    /** The account's name, as shown, is now [passkey]'s; it was [oldName]. */
-    class Renamed(override val passkey: PasskeyEntry, val oldName: String) : SignalChange
+    /** The account is now called [newName]; it was [oldName]. The name shown in the list, or the user name if only that changed. */
+    class Renamed(override val passkey: PasskeyEntry, val oldName: String, val newName: String) : SignalChange
 }
 
 /**
@@ -105,10 +105,25 @@ internal fun signalChanges(before: List<PasskeyEntry>, after: List<PasskeyEntry>
             old === new -> null
             !old.hidden && new.hidden -> SignalChange.Hidden(new)
             old.hidden && !new.hidden -> SignalChange.ShownAgain(new)
-            old.accountName != new.accountName -> SignalChange.Renamed(new, old.accountName)
+            old.accountName != new.accountName -> SignalChange.Renamed(new, old.accountName, new.accountName)
+            // Not shown in the list while there is a display name, but the sign-in prompt shows it.
+            old.userName != new.userName -> SignalChange.Renamed(new, old.userName, new.userName)
             else -> null
         }
     }
+
+/** Characters that change the direction text is drawn in, which can make one name read as another. */
+private const val DIRECTION_CONTROLS = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
+
+/**
+ * [name] as one line of plain text: line breaks and other control characters become spaces and
+ * direction controls are dropped, so a name from a signal can't push the prompt's other text
+ * around or be drawn in another order than it was sent.
+ */
+internal fun singleLine(name: String): String = name
+    .filterNot { it in DIRECTION_CONTROLS }
+    .map { if (it.isISOControl() || it == '\u2028' || it == '\u2029') ' ' else it }
+    .joinToString("").trim().replace(Regex(" {2,}"), " ")
 
 /** Keeps the date of the first rejection, and the user's choice to go on offering the passkey. */
 private fun PasskeyEntry.rejected(now: Long) = if (rejectedAt != null) this else withRejection(now, keptByUser = false)
@@ -116,8 +131,8 @@ private fun PasskeyEntry.rejected(now: Long) = if (rejectedAt != null) this else
 private fun PasskeyEntry.accepted() = if (rejectedAt == null) this else withRejection(null, keptByUser = false)
 
 private fun PasskeyEntry.renamedAccount(s: Signal.UserDetails): PasskeyEntry {
-    val name = s.name.trim().take(Signal.MAX_NAME).ifEmpty { userName }
-    val displayName = s.displayName.trim().take(Signal.MAX_NAME).ifEmpty { null }
+    val name = singleLine(s.name).take(Signal.MAX_NAME).ifEmpty { userName }
+    val displayName = singleLine(s.displayName).take(Signal.MAX_NAME).ifEmpty { null }
     if (name == userName && displayName == userDisplayName) return this
     val renamed = withAccount(name, displayName)
     // A name the user chose stays. "Alice (old)" was made by the app from the account's name, so it follows it.

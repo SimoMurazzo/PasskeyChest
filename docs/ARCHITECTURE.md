@@ -78,16 +78,18 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   passkey until the site has listed it as accepted once. A site that signals at every sign-in would
   otherwise undo the choice at once.
 - **Names:** a name the user gave stays. One the app made itself, "Alice (old)", follows the
-  account's new name. A blank user name is ignored.
+  account's new name. A blank user name is ignored. Names from a signal are kept to one line, and
+  characters that change the direction of text are dropped.
 - **Nothing is written when nothing changes**, because sites may signal at every sign-in. The date of
   the last signal is saved at most once a day.
 - **A notification for each change** (`provider/SignalNotifications.kt`): a passkey hidden, offered
-  again, or its account renamed. A signal that changes nothing posts nothing, and neither does a
-  rejection of a passkey the user chose to keep offering. One notification per account and kind of
-  change, so a later one replaces it. It pops up as a banner (a high-importance channel, which the
-  user can lower in the notification settings). The notification permission is asked for once, from a
-  card on the passkey list that says why, and only where Play Services is installed; after that,
-  **Settings → Updates from sites** opens the notification settings.
+  again, or its account renamed, also when only the user name changed, which the sign-in prompt
+  shows. A signal that changes nothing posts nothing, and neither does a rejection of a passkey the
+  user chose to keep offering. One notification per account and kind of change, so a later one
+  replaces it. It pops up as a banner (a high-importance channel, which the user can lower in the
+  notification settings). The notification permission is asked for once, from a card on the passkey
+  list that says why, and only where Play Services is installed; after that, **Settings → Updates
+  from sites** opens the notification settings.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 
