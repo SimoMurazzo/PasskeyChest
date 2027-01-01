@@ -24,6 +24,12 @@ import app.passkeychest.vault.SignalChange
 object SignalNotifications {
     const val CHANNEL = "passkey_updates"
 
+    /** Whether these notifications can appear: allowed for the app, and their channel not turned off. */
+    fun enabled(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
     fun ensureChannel(context: Context) {
         // High: shown as a banner, since a passkey that stops being offered is worth noticing at once. The user can lower it.
         val channel = NotificationChannel(CHANNEL, context.getString(R.string.settings_signals), NotificationManager.IMPORTANCE_HIGH)

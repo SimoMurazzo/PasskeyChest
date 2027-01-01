@@ -402,7 +402,10 @@ private fun App(activity: MainActivity) {
     }
     // Leaving the foreground re-arms the automatic prompt for the next return.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { autoPrompted = false }
+    // Re-read on every return, which includes coming back from the notification settings.
+    var notificationsOn by remember { mutableStateOf(SignalNotifications.enabled(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsOn = SignalNotifications.enabled(context)
         scope.launch { refresh() }
         if (disclaimerAccepted && !AppLock.unlocked && !autoPrompted && HardwareKeys.readiness(context) == HardwareKeys.Readiness.Ready) {
             autoPrompted = true
@@ -413,6 +416,7 @@ private fun App(activity: MainActivity) {
 
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) SignalNotifications.ensureChannel(context)
+        notificationsOn = SignalNotifications.enabled(context)
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -556,6 +560,7 @@ private fun App(activity: MainActivity) {
         providerEnabled = providerEnabled,
         lastSignalAt = lastSignalAt,
         signalsPossible = remember { Hybrid.playServicesInstalled(context) },
+        signalNotifications = notificationsOn,
         onBack = { showSettings = false },
         onExport = export@{
             // With a vault that can't be opened there is no list to describe: say why instead.

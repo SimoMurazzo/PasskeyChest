@@ -56,6 +56,8 @@ internal fun SettingsScreen(
     lastSignalAt: Long?,
     /** False without Play Services, through which updates from sites come. */
     signalsPossible: Boolean,
+    /** Whether a notification is shown when an update changes a passkey (see SignalNotifications.enabled). */
+    signalNotifications: Boolean,
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -129,8 +131,9 @@ internal fun SettingsScreen(
                         else stringResource(R.string.settings_provider_disabled),
                         enabled = true, onClick = onProviderSettings)
                     Item(wood, R.drawable.ic_info, stringResource(R.string.settings_signals),
-                        lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
-                            ?: stringResource(if (signalsPossible) R.string.settings_signals_none else R.string.settings_signals_unavailable),
+                        (lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
+                            ?: stringResource(if (signalsPossible) R.string.settings_signals_none else R.string.settings_signals_unavailable))
+                            .let { if (signalsPossible && !signalNotifications) stringResource(R.string.settings_signals_notifications_off, it) else it },
                         // Without Play Services none can arrive, so there is nothing to set either.
                         enabled = signalsPossible, onClick = onSignalNotifications)
                 }

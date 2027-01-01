@@ -25,6 +25,7 @@
     <string name="settings_signals">Updates from sites</string>
     <string name="settings_signals_last">Last received %1$s</string>
     <string name="settings_signals_none">None received yet</string>
+    <string name="settings_signals_notifications_off">%1$s · Notifications off</string>
     <string name="settings_signals_unavailable">Unavailable without Google Play Services</string>
     <string name="settings_section_advanced">Advanced</string>
     <string name="settings_algorithm_priority">Algorithm priority</string>
