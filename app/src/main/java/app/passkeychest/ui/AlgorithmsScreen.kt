@@ -3,7 +3,9 @@ package app.passkeychest.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -237,12 +239,16 @@ private fun AlgorithmRow(
             }
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The badge goes under the name when both don't fit on one line, as with large text.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(option.label,
                 style = t?.style(MaterialTheme.typography.bodyLarge)
                     ?: MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 modifier = Modifier.woodTextRelief(t))
-            Spacer(Modifier.width(8.dp))
             TierBadge(wood, option.tier)
         }
     }
