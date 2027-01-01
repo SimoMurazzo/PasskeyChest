@@ -43,10 +43,18 @@ object SignalNotifications {
         ensureChannel(context)
         // One notification per account and kind of change; a later one of the same kind replaces it.
         for ((key, group) in changes.groupBy { Triple(it.passkey.rpId, B64.encode(it.passkey.userId), it::class) }) {
+            val (site, account, kind) = key
+            // Hidden and offered again undo each other: the older of the two would no longer be true.
+            opposite[kind]?.let { manager.cancel(Triple(site, account, it).hashCode()) }
             val (title, text) = describe(context, group)
             manager.notify(key.hashCode(), build(context, title, text))
         }
     }
+
+    private val opposite = mapOf(
+        SignalChange.Hidden::class to SignalChange.ShownAgain::class,
+        SignalChange.ShownAgain::class to SignalChange.Hidden::class,
+    )
 
     /** The title and text for [changes] of one kind to one account. */
     private fun describe(context: Context, changes: List<SignalChange>): Pair<String, String> {
