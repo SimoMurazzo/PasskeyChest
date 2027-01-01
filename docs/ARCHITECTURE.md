@@ -96,8 +96,8 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   it isn't the site itself. It is kept in the vault with the passkeys (`SignalEvent`), so it is
   readable only in the unlocked app, and it is in no backup. A renamed account is one entry however
   many passkeys it has. Signals that change nothing, and those refused, aren't listed. An entry is
-  dropped at the first vault write after 7 days, and a site's entries when its last passkey is
-  deleted.
+  dropped at the first vault write after 7 days, also when its passkey was deleted meanwhile, so a
+  change that led to deleting a passkey stays visible.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 

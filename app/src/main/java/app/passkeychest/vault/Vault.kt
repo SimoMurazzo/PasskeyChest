@@ -137,14 +137,14 @@ class Vault private constructor(context: Context) {
         val icons: Map<String, ByteArray> = emptyMap(),
         /** When a site last sent a signal about a passkey here; the day is right, not the time. */
         val lastSignalAt: Long? = null,
-        /** What signals changed in the last days (see [SignalEvent]); only for sites that still have a passkey. */
+        /**
+         * What signals changed in the last days (see [SignalEvent]). Kept when a passkey is deleted:
+         * a change that led the user to delete it is still worth seeing.
+         */
         val signalLog: List<SignalEvent> = emptyList(),
     ) {
-        /** Drops icons and recent changes of sites that no longer have any passkey. */
-        fun pruned() = copy(
-            icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } },
-            signalLog = signalLog.filter { e -> passkeys.any { it.rpId == e.rpId } },
-        )
+        /** Drops icons of sites that no longer have any passkey. */
+        fun pruned() = copy(icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } })
     }
 
     // ---- Metadata (no user authentication; device must be unlocked) ----
