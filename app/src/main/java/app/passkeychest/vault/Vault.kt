@@ -213,7 +213,7 @@ class Vault private constructor(context: Context) {
         val updated = applySignal(s.passkeys, signal, now)
         if (updated === s.passkeys && s.lastSignalAt?.let(::dayOf) == dayOf(now)) return emptyList()
         val changes = signalChanges(s.passkeys, updated)
-        save(s.copy(passkeys = updated, lastSignalAt = now, signalLog = (s.signalLog + signalEvents(changes, sender, now)).recent(now)))
+        save(s.copy(passkeys = updated, lastSignalAt = now, signalLog = s.signalLog + signalEvents(changes, sender, now)))
         return changes
     }
 
@@ -409,9 +409,11 @@ class Vault private constructor(context: Context) {
         }
     }
 
+    /** Also drops changes from signals older than 7 days, so they aren't kept after the page stops showing them. */
     private fun save(state: State) {
-        val metaDek = HardwareKeys.metaUnwrap(state.metaDekWrapped)
-        try { write(state, metaDek) } finally { metaDek.fill(0) }
+        val current = state.copy(signalLog = state.signalLog.recent(System.currentTimeMillis()))
+        val metaDek = HardwareKeys.metaUnwrap(current.metaDekWrapped)
+        try { write(current, metaDek) } finally { metaDek.fill(0) }
     }
 
     private fun write(state: State, metaDek: ByteArray) {
