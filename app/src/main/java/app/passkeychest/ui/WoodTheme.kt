@@ -1030,6 +1030,8 @@ private fun Modifier.crackedGlass(seed: Float) = drawWithCache {
         drawContent()
         for ((piece, tint) in pieces) drawPath(piece, tint)
         translate(0.5f * dp1, 0.6f * dp1) { drawPath(cracks, Color.Black.copy(alpha = 0.45f), style = Stroke(0.7f * dp1)) }
+        // A dark edge on each side of the bright line, so the cracks also show over a light site icon.
+        drawPath(cracks, Color.Black.copy(alpha = 0.5f), style = Stroke(1.2f * dp1))
         drawPath(cracks, Color.White.copy(alpha = 0.72f), style = Stroke(0.5f * dp1))
         drawCircle(Color.White.copy(alpha = 0.65f), 1.1f * dp1, hit)
     }
