@@ -51,4 +51,5 @@
     </plurals>
     <string name="notify_renamed_title">%1$s renamed your account</string>
     <string name="notify_renamed_text">%1$s is now called %2$s.</string>
+    <string name="notify_renamed_user_text">%1$s is now called %2$s, with the user name %4$s instead of %3$s.</string>
 </resources>

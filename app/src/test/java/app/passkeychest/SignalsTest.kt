@@ -144,6 +144,23 @@ class SignalsTest {
         assertEquals("Alice", change.passkey.accountName)
     }
 
+    @Test fun aRenameOfBothNamesKeepsBoth() {
+        val all = listOf(entry(1))
+        val both = signalChanges(all, applySignal(all, details("mallory", "Bob"), 50)).single() as SignalChange.Renamed
+        assertEquals(listOf("Alice", "Bob", "alice", "mallory"), listOf(both.oldName, both.newName, both.oldUserName, both.newUserName))
+        // The display name alone: no user name to add.
+        val display = signalChanges(all, applySignal(all, details("alice", "Bob"), 50)).single() as SignalChange.Renamed
+        assertEquals(listOf(null, null), listOf(display.oldUserName, display.newUserName))
+        // No display name before or after: the name shown is the user name, so it isn't repeated.
+        val plain = listOf(PasskeyEntry(byteArrayOf(2), "a.example", null, byteArrayOf(9), "alice", null, PasskeyAlgorithm.ES256, 1L, 2L, byteArrayOf(7)))
+        val user = signalChanges(plain, applySignal(plain, details("mallory", ""), 50)).single() as SignalChange.Renamed
+        assertEquals(listOf("alice", "mallory", null, null), listOf(user.oldName, user.newName, user.oldUserName, user.newUserName))
+        // Kept in the log, and read back.
+        val event = signalEvents(listOf(both), SignalSender("com.android.chrome", null), 50).single()
+        val read = SignalEvent.fromJson(org.json.JSONObject(event.toJson().toString()))!!
+        assertEquals(listOf("alice", "mallory"), listOf(read.oldUserName, read.newUserName))
+    }
+
     @Test fun namesFromASignalAreOneLineWithoutDirectionControls() {
         assertEquals("Alice Smith", singleLine("  Alice\n\tSmith\u2028 "))
         assertEquals("evil.example", singleLine("\u202Eelpmaxe.live\u202C".reversed()))

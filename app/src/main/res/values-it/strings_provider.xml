@@ -50,4 +50,5 @@
     </plurals>
     <string name="notify_renamed_title">%1$s ha rinominato il tuo account</string>
     <string name="notify_renamed_text">%1$s ora si chiama %2$s.</string>
+    <string name="notify_renamed_user_text">%1$s ora si chiama %2$s, con il nome utente %4$s invece di %3$s.</string>
 </resources>

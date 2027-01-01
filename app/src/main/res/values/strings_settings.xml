@@ -33,6 +33,7 @@
     <string name="settings_signals_hidden">%1$s no longer accepted</string>
     <string name="settings_signals_shown">%1$s accepted again</string>
     <string name="settings_signals_renamed">%1$s renamed to %2$s</string>
+    <string name="settings_signals_user_name">User name %1$s → %2$s</string>
     <string name="settings_signals_event_browser">%1$s · %2$s · from %3$s</string>
     <string name="settings_signals_event_app">%1$s · %2$s · from app %3$s</string>
     <string name="settings_signals_event_page">%1$s · %2$s · from %3$s in %4$s</string>

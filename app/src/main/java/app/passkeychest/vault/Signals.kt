@@ -90,8 +90,15 @@ internal sealed interface SignalChange {
     class Hidden(override val passkey: PasskeyEntry) : SignalChange
     /** Offered at sign-in again. */
     class ShownAgain(override val passkey: PasskeyEntry) : SignalChange
-    /** The account is now called [newName]; it was [oldName]. The name shown in the list, or the user name if only that changed. */
-    class Renamed(override val passkey: PasskeyEntry, val oldName: String, val newName: String) : SignalChange
+    /**
+     * The account is now called [newName]; it was [oldName]. The name shown in the list, or the user
+     * name if only that changed. When the user name changed too, and isn't what [oldName] and
+     * [newName] already show, it is in [oldUserName] and [newUserName]: the sign-in prompt shows it.
+     */
+    class Renamed(
+        override val passkey: PasskeyEntry, val oldName: String, val newName: String,
+        val oldUserName: String? = null, val newUserName: String? = null,
+    ) : SignalChange
 }
 
 /**
@@ -105,7 +112,10 @@ internal fun signalChanges(before: List<PasskeyEntry>, after: List<PasskeyEntry>
             old === new -> null
             !old.hidden && new.hidden -> SignalChange.Hidden(new)
             old.hidden && !new.hidden -> SignalChange.ShownAgain(new)
-            old.accountName != new.accountName -> SignalChange.Renamed(new, old.accountName, new.accountName)
+            old.accountName != new.accountName ->
+                if (old.userName == new.userName || old.accountName == old.userName && new.accountName == new.userName)
+                    SignalChange.Renamed(new, old.accountName, new.accountName)
+                else SignalChange.Renamed(new, old.accountName, new.accountName, old.userName, new.userName)
             // Not shown in the list while there is a display name, but the sign-in prompt shows it.
             old.userName != new.userName -> SignalChange.Renamed(new, old.userName, new.userName)
             else -> null
@@ -123,6 +133,8 @@ internal class SignalEvent(
     val at: Long, val rpId: String, val account: String, val kind: Kind,
     /** For [Kind.Renamed]: the account's name before and after. */
     val oldName: String?, val newName: String?,
+    /** For [Kind.Renamed]: the user name before and after, when it changed too (see [SignalChange.Renamed]). */
+    val oldUserName: String?, val newUserName: String?,
     val senderPackage: String,
     /** The website that sent it, for a browser; null for an app. */
     val senderOrigin: String?,
@@ -132,6 +144,7 @@ internal class SignalEvent(
     fun toJson(): JSONObject = JSONObject()
         .put("at", at).put("rpId", rpId).put("account", account).put("kind", kind.key)
         .put("oldName", oldName).put("newName", newName)
+        .put("oldUserName", oldUserName).put("newUserName", newUserName)
         .put("senderPackage", senderPackage).put("senderOrigin", senderOrigin)
 
     companion object {
@@ -143,7 +156,7 @@ internal class SignalEvent(
             val kind = Kind.entries.firstOrNull { it.key == o.optString("kind") } ?: return null
             fun text(key: String) = if (o.has(key)) o.getString(key) else null
             return SignalEvent(o.getLong("at"), o.getString("rpId"), o.getString("account"), kind,
-                text("oldName"), text("newName"), o.getString("senderPackage"), text("senderOrigin"))
+                text("oldName"), text("newName"), text("oldUserName"), text("newUserName"), o.getString("senderPackage"), text("senderOrigin"))
         }
     }
 }
@@ -160,8 +173,8 @@ internal fun signalEvents(changes: List<SignalChange>, sender: SignalSender, now
     }
     val renamed = c as? SignalChange.Renamed
     SignalEvent(now, c.passkey.rpId, renamed?.newName ?: c.passkey.label ?: c.passkey.accountName, kind, renamed?.oldName, renamed?.newName,
-        sender.packageName, sender.origin)
-}.distinctBy { if (it.kind == SignalEvent.Kind.Renamed) listOf(it.rpId, it.oldName, it.newName) else it }
+        renamed?.oldUserName, renamed?.newUserName, sender.packageName, sender.origin)
+}.distinctBy { if (it.kind == SignalEvent.Kind.Renamed) listOf(it.rpId, it.oldName, it.newName, it.oldUserName, it.newUserName) else it }
 
 /** The entries not older than [SignalEvent.KEPT_MS] at [now]. */
 internal fun List<SignalEvent>.recent(now: Long): List<SignalEvent> = filter { now - it.at < SignalEvent.KEPT_MS }

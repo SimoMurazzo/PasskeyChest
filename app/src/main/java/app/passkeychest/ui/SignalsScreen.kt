@@ -108,7 +108,8 @@ private fun SignalEvent.title(): String = when (kind) {
 @Composable
 private fun SignalEvent.summary(time: String): String {
     val page = senderOrigin?.let { WebAuthn.hostAndPort(it) ?: it }
-    return when {
+    val user = if (oldUserName != null && newUserName != null) stringResource(R.string.settings_signals_user_name, oldUserName, newUserName) + "\n" else ""
+    return user + when {
         page == null -> stringResource(R.string.settings_signals_event_app, rpId, time, senderPackage)
         page == rpId.lowercase() -> stringResource(R.string.settings_signals_event_browser, rpId, time, senderPackage)
         else -> stringResource(R.string.settings_signals_event_page, rpId, time, page, senderPackage)
