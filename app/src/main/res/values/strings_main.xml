@@ -173,7 +173,7 @@
     <string name="main_keys_not_released">The phone hasn\'t released PasskeyChest\'s keys since it was last unlocked. This can happen on some phones after unlocking with a fingerprint. Nothing is lost: lock the phone, unlock it with your PIN, pattern or password, then tap Try again.</string>
     <string name="main_keys_not_released_short">The phone hasn\'t released the keys: lock it, unlock it with your PIN, pattern or password, then try again.</string>
     <string name="main_notifications_title">Notifications about your passkeys</string>
-    <string name="main_notifications_text">Sites can tell PasskeyChest when they no longer accept a passkey, accept it again, or rename your account. Allow notifications to hear about it when it happens. They name the site and account; on the lock screen, your phone\'s setting for notification content decides whether those show.</string>
-    <string name="main_notifications_allow">Allow</string>
+    <string name="main_notifications_text">Sites can tell PasskeyChest when they no longer accept a passkey, accept it again, or rename your account. Notifications let you know when it happens. They name the site and account. On the lock screen, your phone\'s setting for notification content decides whether those show.</string>
+    <string name="main_notifications_continue">Continue</string>
     <string name="main_notifications_not_now">Not now</string>
 </resources>

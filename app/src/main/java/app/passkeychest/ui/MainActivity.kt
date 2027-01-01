@@ -979,7 +979,7 @@ private fun App(activity: MainActivity) {
                 onDismissRequest = { decide(false) },
                 title = { Text(stringResource(R.string.main_notifications_title)) },
                 text = { Text(stringResource(R.string.main_notifications_text)) },
-                confirmButton = { TextButton(onClick = { decide(true) }) { Text(stringResource(R.string.main_notifications_allow)) } },
+                confirmButton = { TextButton(onClick = { decide(true) }) { Text(stringResource(R.string.main_notifications_continue)) } },
                 dismissButton = { TextButton(onClick = { decide(false) }) { Text(stringResource(R.string.main_notifications_not_now)) } },
             )
         }
