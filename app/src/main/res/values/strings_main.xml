@@ -63,7 +63,7 @@
     <!-- Passkeys their site no longer accepts -->
     <string name="main_rejected_heading">No longer accepted</string>
     <string name="main_rejected_since">Not accepted since %1$s</string>
-    <string name="main_rejected_text">On %1$s the site said it no longer accepts this passkey, so it isn\'t offered at sign-in. It hasn\'t been deleted.</string>
+    <string name="main_rejected_text">On %1$s the site said it no longer accepts this passkey, so it isn\'t offered at sign-in.</string>
     <string name="main_rejected_kept_text">On %1$s the site said it no longer accepts this passkey. You chose to keep it at sign-in.</string>
     <string name="main_offer_again">Offer at sign-in again</string>
     <string name="main_offered_again">Offered at sign-in again</string>
