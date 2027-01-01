@@ -9,28 +9,28 @@ Play Services provide passkeys.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/disclaimer.png" width="200" alt="First-launch notice"></td>
     <td><img src="docs/screenshots/home.png" width="200" alt="Passkey list"></td>
     <td><img src="docs/screenshots/details.png" width="200" alt="Passkey details"></td>
     <td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
+    <td><img src="docs/screenshots/storage.png" width="200" alt="Choosing where new passkeys are kept"></td>
   </tr>
   <tr>
-    <td align="center">First launch</td>
     <td align="center">Passkeys</td>
     <td align="center">Passkey details</td>
     <td align="center">Settings</td>
+    <td align="center">Passkey storage</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/storage.png" width="200" alt="Choosing where new passkeys are kept"></td>
+    <td><img src="docs/screenshots/qr.png" width="200" alt="Scanning a QR code to use a passkey on a computer"></td>
     <td><img src="docs/screenshots/sheet.png" width="200" alt="System sheet when creating a passkey, in dark mode"></td>
     <td><img src="docs/screenshots/storage-choice.png" width="200" alt="Asked where to keep a new passkey, over the website, in dark mode"></td>
-    <td><img src="docs/screenshots/qr.png" width="200" alt="Scanning a QR code to use a passkey on a computer"></td>
+    <td><img src="docs/screenshots/signal.png" width="200" alt="Notification that a website no longer accepts a passkey, after it was removed there, in dark mode"></td>
   </tr>
   <tr>
-    <td align="center">Passkey storage</td>
+    <td align="center">Use on a computer</td>
     <td align="center">Creating a passkey</td>
     <td align="center">Where to keep it</td>
-    <td align="center">Use on a computer</td>
+    <td align="center">Update from a site</td>
   </tr>
 </table>
 
@@ -39,36 +39,31 @@ a chip marks one kept in the secure element.
 
 ## Features
 
-- **Passkeys only**, as Android's passkey provider for browsers and apps. Android 14+, and
-  **Google Play Services is not required** (only for using a passkey on another computer and for
-  updates from sites).
-- **StrongBox protection**: every use, export, import and deletion asks for a Class 3 biometric or
-  the device PIN, bound to the key operation. The app locks whenever it leaves the screen.
+- **Passkeys only**, as Android's passkey provider for browsers and apps. Google Play Services is
+  not required for daily use, only for using a passkey on another computer and for updates from
+  sites.
+- **StrongBox protection**: every use, export, import and deletion asks for biometric or the device
+  PIN, bound to the key operation. The app locks whenever it leaves the screen.
 - **Secure-element passkeys** (optional): a passkey's private key can be created inside StrongBox
   itself, where neither the app nor Android can read it. P-256 only, and such a passkey is in no
   backup. Choose it for all new passkeys, or be asked each time.
-- **Post-quantum and modern algorithms**: ML-DSA first, then ECDSA P-384 and
-  RSA-3072 for sites not yet on post-quantum, then ECDSA P-256 and Ed25519, kept for
-  broad compatibility though the NSA flagged them for replacement in December 2026 (see
-  [SECURITY.md](docs/SECURITY.md)), in an order you can change. Supports the **PRF** extension
-  for apps that encrypt with passkeys.
+- **Post-quantum and modern algorithms**: ML-DSA first, then ECDSA P-384 and RSA-3072 for sites not
+  yet on post-quantum, then ECDSA P-256 and Ed25519, kept for broad compatibility though the NSA
+  flagged them for replacement in December 2026. Supports the PRF extension for apps that encrypt
+  data with passkeys.
 - **Phishing-resistant**: only privileged browsers may vouch for a website, the site must match the
-  passkey (or list the website as a related origin), and apps must be listed in the site's
-  Digital Asset Links file. The app repeats these checks on top of the browser's.
+  passkey (or list the website as a related origin), and apps must be listed in the site's Digital
+  Asset Links file.
 - **Encrypted backups** with a generated 10-word passphrase. Import only ever adds, and a new
   passkey for an account keeps the old one, marked "(old)".
-- **Use on a computer**: a QR button scans the code a website shows on your computer.
-- **In step with your accounts**: when a site says it no longer accepts a passkey, PasskeyChest stops
-  offering it at sign-in and lists it under "No longer accepted". It is never deleted for you, and
-  one tap offers it again. A renamed account is renamed here too, and a notification tells you about
-  each change. This uses the
-  [WebAuthn signal methods](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods), and works only
-  where the site, the browser and Google Play Services support them: see
-  [ARCHITECTURE.md](docs/ARCHITECTURE.md#signals-from-sites).
+- **Use on a computer**: a QR button scans the code a website shows on your computer. The passkey
+  itself is never sent to the computer.
+- **In step with your accounts**: when a site says it no longer accepts a passkey, PasskeyChest
+  stops offering it at sign-in and lists it under "No longer accepted". A renamed account is renamed
+  too, and a notification tells you about each change. This works where the site and the browser
+  support it.
 - **Minimal network use**: only the checks above and, if you turn it on, site icons. No accounts,
   analytics or sync.
-- Wooden chest look, or Material colours from your wallpaper.
-- In English and Italian, following the phone's language or the app's own language setting.
 
 More detail: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md),
 [backups](docs/BACKUPS.md), [dependencies](docs/DEPENDENCIES.md), [building and releasing](docs/BUILDING.md).
@@ -113,19 +108,17 @@ who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
    (Settings → Passwords, passkeys & accounts).
 2. **Chromium-based browsers** (Chrome, Vanadium, Brave, …) send passkeys to Google Play
    Services by default. In the browser, go to **Settings → Autofill services**, select **Autofill
-   using another service**, then fully restart the browser.
+   using another service**, then restart the browser.
 3. Go to <https://webauthn.io>, register, then authenticate. Use the advanced settings there to
    test PRF and user verification.
 4. To use a passkey on a computer, tap the QR button on the passkey list and scan the code the
    website shows (needs Google Play Services).
 5. Export a backup from **Settings → Export backup**, and keep the 10-word passphrase safe.
 
-> [!WARNING]
-> **Post-quantum passkeys need Chrome on the computer when you use the QR code.** Safari and
-> Firefox on a Mac, and Safari on an iPhone, remove ML-DSA from the website's request before it
-> reaches your phone and ask for P-256 instead, so the passkey is created with P-256. If the
-> website accepts only ML-DSA, it then rejects that passkey: delete it from PasskeyChest, since it
-> can never be used. Creating passkeys in a browser on the phone itself is not affected.
+> [!CAUTION]
+> **Don't remove your phone's screen lock.** Removing the PIN, pattern or password permanently
+> destroys PasskeyChest's keys, and with them every passkey on the phone. Passkeys in a backup can
+> be restored; those kept in the secure element can't.
 
 ## License
 
