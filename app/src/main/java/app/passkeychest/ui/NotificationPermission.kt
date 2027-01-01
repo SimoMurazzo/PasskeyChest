@@ -7,8 +7,8 @@ import androidx.core.content.edit
 import app.passkeychest.hybrid.Hybrid
 
 /**
- * The notification permission, for updates from sites (see SignalNotifications). Explained and
- * asked for once, after the vault is unlocked; after that, only from Settings → Updates from sites.
+ * The notification permission, for updates from sites (see SignalNotifications). A card on the
+ * passkey list explains it and asks once; after that, only from Settings → Updates from sites.
  */
 object NotificationPermission {
     private const val FILE = "ui"

@@ -85,9 +85,9 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   again, or its account renamed. A signal that changes nothing posts nothing, and neither does a
   rejection of a passkey the user chose to keep offering. One notification per account and kind of
   change, so a later one replaces it. It pops up as a banner (a high-importance channel, which the
-  user can lower in the notification settings). The notification permission is asked for once, after
-  the vault is unlocked and the app has said why, and only where Play Services is installed; after
-  that, **Settings → Updates from sites** opens the notification settings.
+  user can lower in the notification settings). The notification permission is asked for once, from a
+  card on the passkey list that says why, and only where Play Services is installed; after that,
+  **Settings → Updates from sites** opens the notification settings.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 

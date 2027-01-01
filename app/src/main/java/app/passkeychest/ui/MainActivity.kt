@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.compositeOver
@@ -298,8 +299,6 @@ private sealed interface Dialog {
     data object ConfirmErase : Dialog
     /** Before an export that leaves passkeys out, or has nothing to write: what the backup will hold. */
     data class ExportCoverage(val included: Int, val skipped: Int) : Dialog
-    /** Once, after unlocking: why the app would like to send notifications, before the system asks. */
-    data object Notifications : Dialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -317,6 +316,7 @@ private fun App(activity: MainActivity) {
     var fetchIcons by remember { mutableStateOf(false) }
     var lastSignalAt by remember { mutableStateOf<Long?>(null) }
     var lockWarningDismissed by remember { mutableStateOf(LockWarning.dismissed(context)) }
+    var askNotifications by remember { mutableStateOf(NotificationPermission.shouldAsk(context)) }
     val woodTheme = !AppTheme.material
     val wood = woodPalette()
     var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -400,7 +400,6 @@ private fun App(activity: MainActivity) {
             try {
                 activity.confirmUser(context.getString(R.string.main_unlock_prompt))
                 AppLock.unlocked = true
-                if (dialog == Dialog.None && NotificationPermission.shouldAsk(context)) dialog = Dialog.Notifications
             } catch (_: AuthFailedException) {
                 // stay locked
             }
@@ -685,6 +684,22 @@ private fun App(activity: MainActivity) {
                 stringResource(R.string.main_credential_provider), stringResource(R.string.main_credential_provider_text),
                 if (woodScreen) wood else null, onOpen = activity::openProviderSettings,
             )
+            // Why the app would like to send notifications, before the system asks; once either way.
+            if (loadError == null && askNotifications) {
+                val decide = { allow: Boolean ->
+                    NotificationPermission.markAsked(context)
+                    askNotifications = false
+                    if (allow) {
+                        activity.leavingOnPurpose()
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                SetupCard(
+                    stringResource(R.string.main_notifications_title), stringResource(R.string.main_notifications_text),
+                    if (woodScreen) wood else null, button = stringResource(R.string.main_notifications_continue),
+                    secondary = stringResource(R.string.main_notifications_not_now) to { decide(false) },
+                ) { decide(true) }
+            }
             // Once the vault has opened: removing the screen lock would destroy its keys.
             if (loadError == null && !lockWarningDismissed) SetupCard(
                 stringResource(R.string.main_keep_screen_lock), stringResource(R.string.main_keep_screen_lock_text),
@@ -990,24 +1005,6 @@ private fun App(activity: MainActivity) {
             },
             dismissButton = { if (d.included > 0) TextButton(onClick = { dialog = Dialog.None }) { Text(stringResource(R.string.main_cancel)) } },
         )
-        Dialog.Notifications -> {
-            val decide = { allow: Boolean ->
-                dialog = Dialog.None
-                NotificationPermission.markAsked(context)
-                if (allow) {
-                    activity.leavingOnPurpose()
-                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
-            ChestDialog(
-                wood = dialogWood,
-                onDismissRequest = { decide(false) },
-                title = { Text(stringResource(R.string.main_notifications_title)) },
-                text = { Text(stringResource(R.string.main_notifications_text)) },
-                confirmButton = { TextButton(onClick = { decide(true) }) { Text(stringResource(R.string.main_notifications_continue)) } },
-                dismissButton = { TextButton(onClick = { decide(false) }) { Text(stringResource(R.string.main_notifications_not_now)) } },
-            )
-        }
         Dialog.ConfirmErase -> ChestDialog(
             wood = dialogWood,
             onDismissRequest = { dialog = Dialog.None },
@@ -1387,6 +1384,8 @@ private fun SetupCard(
     button: String = stringResource(R.string.main_open_settings),
     /** Before the title, such as a warning triangle. */
     @DrawableRes icon: Int? = null,
+    /** A second, quieter button after the first: its label and action. */
+    secondary: Pair<String, () -> Unit>? = null,
     onOpen: () -> Unit,
 ) {
     if (wood != null) {
@@ -1402,13 +1401,23 @@ private fun SetupCard(
                     Text(title, style = onPlank.style(MaterialTheme.typography.titleMedium), modifier = Modifier.woodTextRelief(onPlank))
                 }
                 Text(text, style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
-                WoodButton(button, wood, onOpen)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    WoodButton(button, wood, onOpen)
+                    secondary?.let { (label, action) ->
+                        TextButton(onClick = action) {
+                            Text(label, style = onPlank.style(MaterialTheme.typography.labelLarge), modifier = Modifier.woodTextRelief(onPlank))
+                        }
+                    }
+                }
             }
         }
     } else Box(Modifier.padding(16.dp)) {
         SectionCard(title, icon) {
             Text(text)
-            FilledTonalButton(onClick = onOpen, colors = deeperTonalColors()) { Text(button) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onClick = onOpen, colors = deeperTonalColors()) { Text(button) }
+                secondary?.let { (label, action) -> TextButton(onClick = action) { Text(label) } }
+            }
         }
     }
 }
