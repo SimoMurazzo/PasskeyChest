@@ -42,10 +42,12 @@ object SignalNotifications {
         if (changes.isEmpty() || !manager.areNotificationsEnabled()) return
         ensureChannel(context)
         // One notification per account and kind of change; a later one of the same kind replaces it.
-        for ((key, group) in changes.groupBy { Triple(it.passkey.rpId, B64.encode(it.passkey.userId), it::class) }) {
+        val groups = changes.groupBy { Triple(it.passkey.rpId, B64.encode(it.passkey.userId), it::class) }
+        for ((key, group) in groups) {
             val (site, account, kind) = key
             // Hidden and offered again undo each other: the older of the two would no longer be true.
-            opposite[kind]?.let { manager.cancel(Triple(site, account, it).hashCode()) }
+            // Unless this signal did both, to different passkeys of the account: then both are told.
+            opposite[kind]?.let { Triple(site, account, it) }?.takeIf { it !in groups }?.let { manager.cancel(it.hashCode()) }
             val (title, text) = describe(context, group)
             manager.notify(key.hashCode(), build(context, title, text))
         }
