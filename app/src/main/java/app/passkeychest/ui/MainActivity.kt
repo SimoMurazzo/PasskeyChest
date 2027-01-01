@@ -160,6 +160,7 @@ import app.passkeychest.crypto.isKeysNotReleased
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.provider.ChestProviderService
 import app.passkeychest.provider.SignalNotifications
+import app.passkeychest.vault.SignalEvent
 import app.passkeychest.provider.SiteIcons
 import app.passkeychest.util.B64
 import app.passkeychest.vault.PasskeyEntry
@@ -179,6 +180,12 @@ import javax.crypto.AEADBadTagException
  * Process-wide so rotating the screen doesn't ask again. This only hides the UI; the keys keep
  * their own per-use authentication.
  */
+/** What a notification asked the app to open, once it is unlocked. */
+object OpenRequest {
+    /** The page of recent updates from sites. */
+    var signals by mutableStateOf(false)
+}
+
 object AppLock {
     var unlocked by mutableStateOf(false)
     /** Set while the app sends the user to its own file picker or settings, which must not relock it. */
@@ -186,6 +193,14 @@ object AppLock {
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /**
+         * The action of a notification about an update from a site. An action of its own, so that
+         * Android hands the intent over instead of only bringing the open app to the front.
+         */
+        const val ACTION_SHOW_SIGNALS = "app.passkeychest.action.SHOW_SIGNALS"
+    }
+
     /** Whether this screen is keeping the process alive (see [IdleExit]). */
     private var holdsProcess = false
 
@@ -219,6 +234,16 @@ class MainActivity : ComponentActivity() {
     /** Call right before launching our own file picker or settings screen. */
     fun leavingOnPurpose() { AppLock.awayOnPurpose = true }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        followOpenRequest(intent)
+    }
+
+    /** A notification about an update from a site opens the page that lists them; reopening from Recents doesn't. */
+    private fun followOpenRequest(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && intent.action == ACTION_SHOW_SIGNALS) OpenRequest.signals = true
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
         followAppLanguage(newBase)
@@ -232,6 +257,7 @@ class MainActivity : ComponentActivity() {
         setRecentsScreenshotEnabled(false)
         AppTheme.load(this)
         SortOrder.load(this)
+        if (savedInstanceState == null) followOpenRequest(intent)
         setContent {
             ChestTheme {
                 ChestOpening(
@@ -315,6 +341,7 @@ private fun App(activity: MainActivity) {
     var hasBackupPassword by remember { mutableStateOf(false) }
     var fetchIcons by remember { mutableStateOf(false) }
     var lastSignalAt by remember { mutableStateOf<Long?>(null) }
+    var signalLog by remember { mutableStateOf<List<SignalEvent>>(emptyList()) }
     var lockWarningDismissed by remember { mutableStateOf(LockWarning.dismissed(context)) }
     var askNotifications by remember { mutableStateOf(NotificationPermission.shouldAsk(context)) }
     val woodTheme = !AppTheme.material
@@ -351,12 +378,12 @@ private fun App(activity: MainActivity) {
                 }.getOrDefault(emptyMap())
                 Loaded(
                     v.passkeys().sortedWith(compareBy({ it.rpId }, { (it.label ?: it.accountName).lowercase() })),
-                    v.hasBackupPassword(), v.fetchIconsEnabled(), icons, v.lastSignalAt(),
+                    v.hasBackupPassword(), v.fetchIconsEnabled(), icons, v.lastSignalAt(), v.signalLog(),
                 )
             }
         }.onSuccess {
             passkeys = it.passkeys; hasBackupPassword = it.hasBackupPassword
-            fetchIcons = it.fetchIcons; siteIcons = it.icons; lastSignalAt = it.lastSignalAt; loadError = null
+            fetchIcons = it.fetchIcons; siteIcons = it.icons; lastSignalAt = it.lastSignalAt; signalLog = it.signalLog; loadError = null
         }.onFailure {
             loadError = it.message ?: it.toString()
             loadErrorPermanent = generateSequence(it) { e -> e.cause }
@@ -482,6 +509,14 @@ private fun App(activity: MainActivity) {
     var showAlgorithms by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
     var showStorage by rememberSaveable { mutableStateOf(false) }
+    var showSignals by rememberSaveable { mutableStateOf(false) }
+    // From a notification: straight to the page, with Settings behind it for the way back.
+    LaunchedEffect(OpenRequest.signals, AppLock.unlocked) {
+        if (OpenRequest.signals && AppLock.unlocked) {
+            showSettings = true; showSignals = true
+            OpenRequest.signals = false
+        }
+    }
     var showScanner by rememberSaveable { mutableStateOf(false) }
     // The search box replaces the title while it is open; closing it clears the search.
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -509,6 +544,7 @@ private fun App(activity: MainActivity) {
         showSettings && showCredits && ready -> Screen.Credits
         showSettings && showAlgorithms && ready -> Screen.Algorithms
         showSettings && showStorage && ready -> Screen.Storage
+        showSettings && showSignals && ready -> Screen.Signals
         showSettings && ready -> Screen.Settings
         else -> Screen.Home
     }
@@ -558,6 +594,13 @@ private fun App(activity: MainActivity) {
     ) else if (shown == Screen.Storage) StorageScreen(
         wood = if (woodTheme) wood else null,
         onBack = { showStorage = false },
+    ) else if (shown == Screen.Signals) SignalsScreen(
+        wood = if (woodTheme) wood else null,
+        events = signalLog,
+        lastSignalAt = lastSignalAt,
+        notificationsOn = notificationsOn,
+        onNotifications = activity::openSignalNotificationSettings,
+        onBack = { showSignals = false },
     ) else if (shown == Screen.Settings) SettingsScreen(
         snackbar = snackbar,
         busy = busy != null,
@@ -596,7 +639,7 @@ private fun App(activity: MainActivity) {
             }
         },
         onProviderSettings = activity::openProviderSettings,
-        onSignalNotifications = activity::openSignalNotificationSettings,
+        onSignals = { showSignals = true },
         firstAlgorithm = remember(showAlgorithms) { AlgorithmPriority.load(context).first().label },
         onAlgorithms = { showAlgorithms = true },
         storageMode = remember(showStorage) { StorageMode.load(context) },
@@ -1032,6 +1075,7 @@ private class Loaded(
     val fetchIcons: Boolean,
     val icons: Map<String, ImageBitmap>,
     val lastSignalAt: Long?,
+    val signalLog: List<SignalEvent>,
 )
 
 /**
@@ -1509,7 +1553,7 @@ private fun Porthole(size: Dp = 64.dp) {
 
 
 /** The app's screens, by how deep they are; going deeper slides forward, shallower slides back. */
-private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Storage(2), Credits(2) }
+private enum class Screen(val depth: Int) { Home(0), Settings(1), Scanner(1), Algorithms(2), Storage(2), Signals(2), Credits(2) }
 
 /**
  * The slide between screens. Each screen paints its own opaque background, so no fading is

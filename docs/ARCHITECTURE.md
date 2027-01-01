@@ -88,8 +88,15 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   user chose to keep offering. One notification per account and kind of change, so a later one
   replaces it. It pops up as a banner (a high-importance channel, which the user can lower in the
   notification settings). The notification permission is asked for once, from a card on the passkey
-  list that says why, and only where Play Services is installed; after that, **Settings → Updates
-  from sites** opens the notification settings.
+  list that says why, and only where Play Services is installed; after that, the notification
+  settings are reached from **Settings → Updates from sites**. Tapping a notification opens that
+  page.
+- **A list of the last 7 days** on that page (`ui/SignalsScreen.kt`): each change a signal made,
+  with its time, the site, and the browser or app that sent it, and for a browser the website when
+  it isn't the site itself. It is kept in the vault with the passkeys (`SignalEvent`), so it is
+  readable only in the unlocked app, and it is in no backup. A renamed account is one entry however
+  many passkeys it has. Signals that change nothing, and those refused, aren't listed. Entries of a
+  site go when its last passkey is deleted.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 
@@ -104,8 +111,9 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
 A signal can also be lost, and the standard expects sites to repeat them. Play Services limits how
 often signals may be sent: in testing (December 2026) it often accepted only one in about two
 minutes. And while the phone is locked the vault can't be read, so a signal arriving then is
-dropped. **Settings → Updates from sites** shows when the last one about a passkey kept here
-arrived. If none arrive, everything else works as usual, and old passkeys can be deleted by hand.
+dropped. The **Updates from sites** row in Settings shows when the last one about a passkey kept
+here arrived. If none arrive, everything else works as usual, and old passkeys can be deleted by
+hand.
 
 **Delivery.** Android's framework has no callback for signals. The browser hands them to Google Play
 Services, which binds to a service of each enabled provider, named by `<events-service>` in
@@ -279,13 +287,13 @@ renaming and deleting, and for offering a rejected passkey again; those come las
 heading, on weathered planks in the wooden look and as outlined tiles with grey pictures in
 Material), a dismissable card warning not to remove the screen lock, the QR scanner, and the
 settings behind the cog: backups, appearance, site icons, the system provider settings, the date of
-the last signal from a site and whether its notifications are off (which opens the notification
-settings), passkey storage, algorithm priority, and an About section with the version and edition
-(linking to the source code on GitHub) and credits. `ProviderActivity` is translucent, and the user
-sees only the system biometric prompt from it, preceded in "ask every time" mode by a dialog asking
-where to keep the new passkey, or replaced in "secure element only" mode by one saying why none was
-created. These dialogs are Material in both looks, because they appear over the browser or app that
-asked.
+the last signal from a site and whether its notifications are off (which opens the page listing what
+signals changed in the last 7 days), passkey storage, algorithm priority, and an About section with
+the version and edition (linking to the source code on GitHub) and credits. `ProviderActivity` is
+translucent, and the user sees only the system biometric prompt from it, preceded in "ask every
+time" mode by a dialog asking where to keep the new passkey, or replaced in "secure element only"
+mode by one saying why none was created. These dialogs are Material in both looks, because they
+appear over the browser or app that asked.
 
 **Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
 translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).

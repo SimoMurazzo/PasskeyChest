@@ -17,6 +17,7 @@ import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.hybrid.Hybrid
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.Signal
+import app.passkeychest.vault.SignalSender
 import app.passkeychest.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,8 +84,10 @@ open class SignalService : Service() {
         fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
             if (!HardwareKeys.suitsPhone(context)) return
             val vault = Vault.get(context)
-            if (!mayApply(vault.passkeys(), signal) { PrivilegedApps.resolve(context, sender).mayUse(signal.rpId) }) return
-            SignalNotifications.post(context, vault.applySignal(signal))
+            var caller: Caller? = null
+            if (!mayApply(vault.passkeys(), signal) { PrivilegedApps.resolve(context, sender).also { caller = it }.mayUse(signal.rpId) }) return
+            val from = caller?.let { SignalSender(it.packageName, it.origin.takeIf { _ -> it.isBrowser }) } ?: return
+            SignalNotifications.post(context, vault.applySignal(signal, from))
         }
 
         /** Whether [uid] is the real Google Play Services: its package, signed with one of Google's certificates. */

@@ -113,7 +113,8 @@ class SecretSession internal constructor(private val dek: ByteArray) : AutoClose
  * ```
  * { "v":1, "metaDek": <StrongBox meta key wrap>, "secretDek": <StrongBox auth key wrap>,
  *   "body": AES-GCM(metaDek, {"passkeys":[...], "backupPassword": AES-GCM(secretDek, pw),
- *                            "fetchIcons": bool, "icons": {rpId: PNG}, "lastSignalAt": time}) }
+ *                            "fetchIcons": bool, "icons": {rpId: PNG}, "lastSignalAt": time,
+ *                            "signalLog": [changes signals made in the last 7 days]}) }
  * ```
  * Envelope encryption keeps StrongBox (slow, tiny buffers) operations down to one 32-byte unwrap.
  */
@@ -136,9 +137,14 @@ class Vault private constructor(context: Context) {
         val icons: Map<String, ByteArray> = emptyMap(),
         /** When a site last sent a signal about a passkey here; the day is right, not the time. */
         val lastSignalAt: Long? = null,
+        /** What signals changed in the last days (see [SignalEvent]); only for sites that still have a passkey. */
+        val signalLog: List<SignalEvent> = emptyList(),
     ) {
-        /** Drops icons of sites that no longer have any passkey. */
-        fun pruned() = copy(icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } })
+        /** Drops icons and recent changes of sites that no longer have any passkey. */
+        fun pruned() = copy(
+            icons = icons.filterKeys { rp -> passkeys.any { it.rpId == rp } },
+            signalLog = signalLog.filter { e -> passkeys.any { it.rpId == e.rpId } },
+        )
     }
 
     // ---- Metadata (no user authentication; device must be unlocked) ----
@@ -195,19 +201,25 @@ class Vault private constructor(context: Context) {
     // ---- Signals from sites ----
 
     /**
-     * Applies a signal whose sender may use the site's passkeys, and returns what it changed (see
-     * [signalChanges]). Written only if it changes something, or as the first of the day.
+     * Applies a signal from [sender], who may use the site's passkeys, and returns what it changed
+     * (see [signalChanges]), which is also kept for [signalLog]. Written only if it changes
+     * something, or as the first of the day.
      */
     @Synchronized
-    internal fun applySignal(signal: Signal): List<SignalChange> {
+    internal fun applySignal(signal: Signal, sender: SignalSender): List<SignalChange> {
         val s = load()
         if (s.passkeys.none(signal::concerns)) return emptyList()
         val now = System.currentTimeMillis()
         val updated = applySignal(s.passkeys, signal, now)
         if (updated === s.passkeys && s.lastSignalAt?.let(::dayOf) == dayOf(now)) return emptyList()
-        save(s.copy(passkeys = updated, lastSignalAt = now))
-        return signalChanges(s.passkeys, updated)
+        val changes = signalChanges(s.passkeys, updated)
+        save(s.copy(passkeys = updated, lastSignalAt = now, signalLog = (s.signalLog + signalEvents(changes, sender, now)).recent(now)))
+        return changes
     }
+
+    /** What signals changed in the last 7 days, newest first. */
+    @Synchronized
+    internal fun signalLog(): List<SignalEvent> = load().signalLog.recent(System.currentTimeMillis()).sortedByDescending { it.at }
 
     /** The user's choice to offer a rejected passkey at sign-in all the same. */
     @Synchronized
@@ -390,6 +402,7 @@ class Vault private constructor(context: Context) {
                 body.optBoolean("fetchIcons", false),
                 body.optJSONObject("icons")?.let { o -> o.keys().asSequence().associateWith { B64.decode(o.getString(it)) } }.orEmpty(),
                 if (body.has("lastSignalAt")) body.getLong("lastSignalAt") else null,
+                body.optJSONArray("signalLog")?.let { a -> (0 until a.length()).mapNotNull { SignalEvent.fromJson(a.getJSONObject(it)) } }.orEmpty(),
             )
         } finally {
             metaDek.fill(0)
@@ -408,6 +421,7 @@ class Vault private constructor(context: Context) {
             .put("fetchIcons", state.fetchIcons)
             .put("icons", JSONObject(state.icons.mapValues { B64.encode(it.value) }))
             .put("lastSignalAt", state.lastSignalAt)
+            .put("signalLog", JSONArray(state.signalLog.map { it.toJson() }))
         val outer = JSONObject()
             .put("v", 1)
             .put("metaDek", B64.encode(state.metaDekWrapped))

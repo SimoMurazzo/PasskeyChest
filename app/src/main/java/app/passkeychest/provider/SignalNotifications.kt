@@ -79,7 +79,7 @@ object SignalNotifications {
 
     private fun build(context: Context, title: String, text: String): Notification {
         val open = PendingIntent.getActivity(context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_SHOW_SIGNALS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val public = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_key)

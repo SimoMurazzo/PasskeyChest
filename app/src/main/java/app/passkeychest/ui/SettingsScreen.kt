@@ -64,7 +64,7 @@ internal fun SettingsScreen(
     onRotate: () -> Unit,
     onToggleIcons: () -> Unit,
     onProviderSettings: () -> Unit,
-    onSignalNotifications: () -> Unit,
+    onSignals: () -> Unit,
     /** The algorithm new passkeys prefer, shown under the entry to the priority page. */
     firstAlgorithm: String,
     onAlgorithms: () -> Unit,
@@ -134,8 +134,8 @@ internal fun SettingsScreen(
                         (lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
                             ?: stringResource(if (signalsPossible) R.string.settings_signals_none else R.string.settings_signals_unavailable))
                             .let { if (signalsPossible && !signalNotifications) stringResource(R.string.settings_signals_notifications_off, it) else it },
-                        // Without Play Services none can arrive, so there is nothing to set either.
-                        enabled = signalsPossible, onClick = onSignalNotifications)
+                        // Without Play Services none can arrive, so there is nothing to list either.
+                        enabled = signalsPossible, onClick = onSignals)
                 }
 
                 Section(stringResource(R.string.settings_section_advanced), wood, seed = 5.7f) {

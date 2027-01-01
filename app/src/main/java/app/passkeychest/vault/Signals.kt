@@ -112,6 +112,60 @@ internal fun signalChanges(before: List<PasskeyEntry>, after: List<PasskeyEntry>
         }
     }
 
+/** Who sent a signal, as checked: the browser or app, and for a browser the website it vouches for. */
+internal class SignalSender(val packageName: String, val origin: String?)
+
+/**
+ * One change a signal made, kept for the "Updates from sites" page: what happened to which
+ * passkey, when, and who sent the signal. [account] is the passkey's name in the list at the time.
+ */
+internal class SignalEvent(
+    val at: Long, val rpId: String, val account: String, val kind: Kind,
+    /** For [Kind.Renamed]: the account's name before and after. */
+    val oldName: String?, val newName: String?,
+    val senderPackage: String,
+    /** The website that sent it, for a browser; null for an app. */
+    val senderOrigin: String?,
+) {
+    enum class Kind(val key: String) { Hidden("hidden"), ShownAgain("shown"), Renamed("renamed") }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("at", at).put("rpId", rpId).put("account", account).put("kind", kind.key)
+        .put("oldName", oldName).put("newName", newName)
+        .put("senderPackage", senderPackage).put("senderOrigin", senderOrigin)
+
+    companion object {
+        /** How long a change stays listed. */
+        const val KEPT_MS = 7 * 24 * 60 * 60 * 1000L
+
+        /** Null for an entry of a kind this version doesn't know. */
+        fun fromJson(o: JSONObject): SignalEvent? {
+            val kind = Kind.entries.firstOrNull { it.key == o.optString("kind") } ?: return null
+            fun text(key: String) = if (o.has(key)) o.getString(key) else null
+            return SignalEvent(o.getLong("at"), o.getString("rpId"), o.getString("account"), kind,
+                text("oldName"), text("newName"), o.getString("senderPackage"), text("senderOrigin"))
+        }
+    }
+}
+
+/**
+ * [changes], made at [now] by a signal from [sender], as entries for the list of recent changes.
+ * A rename is one entry however many passkeys the account has: it is the account that was renamed.
+ */
+internal fun signalEvents(changes: List<SignalChange>, sender: SignalSender, now: Long): List<SignalEvent> = changes.map { c ->
+    val kind = when (c) {
+        is SignalChange.Hidden -> SignalEvent.Kind.Hidden
+        is SignalChange.ShownAgain -> SignalEvent.Kind.ShownAgain
+        is SignalChange.Renamed -> SignalEvent.Kind.Renamed
+    }
+    val renamed = c as? SignalChange.Renamed
+    SignalEvent(now, c.passkey.rpId, renamed?.newName ?: c.passkey.label ?: c.passkey.accountName, kind, renamed?.oldName, renamed?.newName,
+        sender.packageName, sender.origin)
+}.distinctBy { if (it.kind == SignalEvent.Kind.Renamed) listOf(it.rpId, it.oldName, it.newName) else it }
+
+/** The entries not older than [SignalEvent.KEPT_MS] at [now]. */
+internal fun List<SignalEvent>.recent(now: Long): List<SignalEvent> = filter { now - it.at < SignalEvent.KEPT_MS }
+
 /** Characters that change the direction text is drawn in, which can make one name read as another. */
 private const val DIRECTION_CONTROLS = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
 

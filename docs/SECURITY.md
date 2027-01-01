@@ -272,7 +272,9 @@ For PasskeyChest this means:
 ## Metadata visibility
 
 RP IDs, user names, labels and timestamps can be decrypted without a biometric prompt while the
-device is unlocked, because the system must list passkeys without UI. Other apps can't read
+device is unlocked, because the system must list passkeys without UI. The same holds for the list
+of what signals changed in the last 7 days, which names sites, accounts and the browser or app
+that sent each signal. Other apps can't read
 them, since the data is in app-private storage under a StrongBox key.
 
 ### App lock

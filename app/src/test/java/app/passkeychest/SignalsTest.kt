@@ -5,6 +5,10 @@ import app.passkeychest.provider.certificatesOf
 import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.Signal
 import app.passkeychest.vault.SignalChange
+import app.passkeychest.vault.SignalEvent
+import app.passkeychest.vault.SignalSender
+import app.passkeychest.vault.recent
+import app.passkeychest.vault.signalEvents
 import app.passkeychest.vault.applySignal
 import app.passkeychest.vault.signalChanges
 import app.passkeychest.vault.singleLine
@@ -148,6 +152,30 @@ class SignalsTest {
         assertEquals("می\u200Cخواهم", singleLine("می\u200Cخواهم"))
         val renamed = applySignal(listOf(entry(1)), details("bob\nrequested by app com.bank", "Bob\u202E"), 50).single()
         assertEquals(listOf("bob requested by app com.bank", "Bob"), listOf(renamed.userName, renamed.userDisplayName))
+    }
+
+    @Test fun changesAreKeptWithTheirSenderForSevenDays() {
+        val all = listOf(entry(1), entry(2, label = "Work"))
+        val chrome = SignalSender("com.android.chrome", "https://login.a.example")
+        val hidden = applySignal(all, accepted(1), 50)
+        val events = signalEvents(signalChanges(all, hidden), chrome, 50) +
+            signalEvents(signalChanges(hidden, applySignal(hidden, details("bob", "Bob"), 60)), SignalSender("com.example.app", null), 60)
+        // Hidden: the passkey named "Work". Renamed: the account, once for its two passkeys.
+        assertEquals(listOf("hidden", "renamed"), events.map { it.kind.key })
+        assertEquals(listOf("Work", "Bob"), events.map { it.account })
+        assertEquals(listOf(null, "Alice"), events.map { it.oldName })
+        assertEquals(listOf("https://login.a.example", null), events.map { it.senderOrigin })
+        assertEquals(listOf("com.android.chrome", "com.example.app"), events.map { it.senderPackage })
+
+        // Saved and read back unchanged; an entry of an unknown kind is skipped.
+        val read = events.map { SignalEvent.fromJson(org.json.JSONObject(it.toJson().toString()))!! }
+        assertEquals(events.map { it.toJson().toString() }, read.map { it.toJson().toString() })
+        assertNull(SignalEvent.fromJson(events[0].toJson().put("kind", "later")))
+
+        val week = SignalEvent.KEPT_MS
+        assertEquals(2, events.recent(50 + week - 1).size)
+        assertEquals(listOf(60L), events.recent(50 + week).map { it.at })
+        assertEquals(0, events.recent(60 + week).size)
     }
 
     @Test fun aPasskeyTheUserKeepsOfferingIsNotReported() {
