@@ -17,7 +17,8 @@ How backups behave, and the backup file format. The design reasons are in
   WebAuthn BS flag, and its details say "in a backup". This is recorded only once the file has
   been written.
 - Passkeys listed under "No longer accepted" are exported too, and are listed there again after an
-  import. Versions of the app from before that list ignore the mark and offer them at sign-in.
+  import. One the user chose to offer again is exported without that mark. Versions of the app
+  from before that list ignore the mark and offer them at sign-in.
 - **Rotate passphrase** generates and confirms a new passphrase for future backups. Older backup
   files keep their old passphrase.
 - **Import** asks for the passphrase of that file. It only ever adds: it skips passkeys already

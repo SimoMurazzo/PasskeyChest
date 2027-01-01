@@ -29,11 +29,6 @@ To list everything that ships in the APK, including indirect dependencies:
 | `org.jetbrains.kotlin:kotlin-stdlib` | 2.5.0 | Kotlin standard library |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.9.0 (transitive) | Background work and awaiting the biometric prompt |
 
-**Not used:** Google's `androidx.credentials.providerevents` libraries, the usual way to receive
-[signals from sites](ARCHITECTURE.md#signals-from-sites). They need Play Services libraries that are closed source;
-`provider/SignalService.kt` does it without them. No microG or Google code is included: only the
-data format is the same.
-
 Platform APIs (no extra dependency): Android Keystore/StrongBox, `BiometricPrompt`, JCA/Conscrypt
 (AES-GCM, ECDSA P-256 and P-384, RSA-3072, SHA-256, SHA-384, HMAC), `org.json`.
 

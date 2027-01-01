@@ -15,6 +15,7 @@ import androidx.credentials.provider.CallingAppInfo
 import app.passkeychest.IdleExit
 import app.passkeychest.crypto.HardwareKeys
 import app.passkeychest.hybrid.Hybrid
+import app.passkeychest.vault.PasskeyEntry
 import app.passkeychest.vault.Signal
 import app.passkeychest.vault.Vault
 import kotlinx.coroutines.CoroutineScope
@@ -30,20 +31,11 @@ import org.json.JSONObject
  * needs no Play Services library. Any app can bind, so a call is refused unless Play Services made
  * it, and the browser or app that sent the signal then passes the same checks as for a sign-in.
  *
- * Nothing is reported back: a site must not learn whether a passkey is here.
+ * Nothing is reported back to the sender: a site must not learn from the answer whether a passkey is here.
  */
 open class SignalService : Service() {
 
-    override fun onCreate() {
-        super.onCreate()
-        IdleExit.acquire() // while the service is bound
-    }
-
-    override fun onDestroy() {
-        IdleExit.release()
-        super.onDestroy()
-    }
-
+    // Being bound doesn't keep the process (see IdleExit): any app can bind. Only a signal being applied does.
     override fun onBind(intent: Intent?): IBinder = receiver
 
     private val receiver = object : Binder() {
@@ -91,18 +83,15 @@ open class SignalService : Service() {
         fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
             if (!HardwareKeys.suitsPhone(context)) return
             val vault = Vault.get(context)
-            // Vault first, sender second, as when listing passkeys: for a native app the check asks
-            // the site, and an app must not make the phone contact a host it chooses.
-            if (vault.passkeys().none(signal::concerns)) return
-            if (PrivilegedApps.resolve(context, sender).mayUse(signal.rpId)) vault.applySignal(signal)
+            if (mayApply(vault.passkeys(), signal) { PrivilegedApps.resolve(context, sender).mayUse(signal.rpId) }) vault.applySignal(signal)
         }
 
         /** Whether [uid] is the real Google Play Services: its package, signed with one of Google's certificates. */
         fun isPlayServices(context: Context, uid: Int): Boolean {
             val pm = context.packageManager
-            if (pm.getPackagesForUid(uid)?.contains(Hybrid.PLAY_SERVICES) != true) return false
-            return certificatesOf(PrivilegedApps.allowlist(context), Hybrid.PLAY_SERVICES)
-                .any { pm.hasSigningCertificate(Hybrid.PLAY_SERVICES, it, PackageManager.CERT_INPUT_SHA256) }
+            return isPlayServices(pm.getPackagesForUid(uid), certificatesOf(PrivilegedApps.allowlist(context), Hybrid.PLAY_SERVICES)) {
+                pm.hasSigningCertificate(Hybrid.PLAY_SERVICES, it, PackageManager.CERT_INPUT_SHA256)
+            }
         }
 
         /** The browser or app that sent the signal, as Play Services identified it. */
@@ -114,6 +103,21 @@ open class SignalService : Service() {
         )
     }
 }
+
+/**
+ * Whether a signal is applied: only if it is about a passkey kept here and its sender may use the
+ * site's passkeys, asked in that order, so that [senderMayUse] (which may contact the site) isn't
+ * run for a site or account chosen freely by the sender.
+ */
+internal fun mayApply(passkeys: List<PasskeyEntry>, signal: Signal, senderMayUse: () -> Boolean): Boolean =
+    passkeys.any(signal::concerns) && senderMayUse()
+
+/**
+ * Whether a caller is Play Services: [packagesOfUid], the packages of its user ID, include it, and
+ * that package is [signedWith] one of Google's [certificates]. With no certificate known, nobody is.
+ */
+internal fun isPlayServices(packagesOfUid: Array<String>?, certificates: List<ByteArray>, signedWith: (ByteArray) -> Boolean): Boolean =
+    packagesOfUid?.contains(Hybrid.PLAY_SERVICES) == true && certificates.any(signedWith)
 
 /** The SHA-256 fingerprints of the release certificates that the privileged-apps [allowlist] gives for [packageName]. */
 internal fun certificatesOf(allowlist: String, packageName: String): List<ByteArray> {

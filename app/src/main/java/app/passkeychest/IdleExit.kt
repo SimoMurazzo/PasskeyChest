@@ -31,7 +31,7 @@ internal class IdleTracker(private val onBusy: () -> Unit, private val onIdle: (
  * crypto classes and whatever the garbage collector left behind.
  *
  * The process ends [IDLE_GRACE_MS] after its last user lets go (a screen of the app, the provider
- * services, a backup operation, an icon fetch or a signal from a site), and [SCREEN_OFF_GRACE_MS] after the screen turns
+ * service, a backup operation, an icon fetch or a signal from a site), and [SCREEN_OFF_GRACE_MS] after the screen turns
  * off whatever is still running. Android starts it again for the next sign-in or launch.
  */
 object IdleExit {

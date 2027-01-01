@@ -72,15 +72,31 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   can be undone. Here it also follows from the rule that a key is never deleted automatically,
   since it may still be needed. A hidden passkey (`PasskeyEntry.hidden`) isn't offered at sign-in and
   doesn't count for `excludeCredentials`, so the user can always register a new one. It is listed
-  under "No longer accepted", can be deleted there, and stays in exports.
+  under "No longer accepted", can be deleted there, and stays in exports (see
+  [BACKUPS.md](BACKUPS.md#exporting-rotating-and-importing)).
 - **The user's choice wins.** After "Offer at sign-in again", further rejections don't hide the
   passkey until the site has listed it as accepted once. A site that signals at every sign-in would
   otherwise undo the choice at once.
 - **Names:** a name the user gave stays. One the app made itself, "Alice (old)", follows the
   account's new name. A blank user name is ignored.
 - **Nothing is written when nothing changes**, because sites may signal at every sign-in. The date of
-  the last signal, shown in the settings, is saved at most once a day.
-- **Nothing is reported back.** The standard keeps sites from learning whether a passkey exists.
+  the last signal is saved at most once a day.
+
+**What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
+
+- **the site** sends them. Many don't.
+- **the browser** passes them on. Google says Chrome does from version 144, and delivery to
+  PasskeyChest was checked with Chrome on an Android 17 emulator. Brave was seen sending them;
+  other Chromium-based browsers share the code but weren't checked. Firefox has no support.
+- **Google Play Services** delivers them. Without it, none arrive. On **GrapheneOS** none arrive
+  either, even with sandboxed Google Play: it isn't allowed to see which passkey providers are
+  enabled (checked in December 2026).
+
+A signal can also be lost, and the standard expects sites to repeat them. Play Services limits how
+often signals may be sent: in testing (December 2026) it often accepted only one in about two
+minutes. And while the phone is locked the vault can't be read, so a signal arriving then is
+dropped. **Settings → Updates from sites** shows when the last one about a passkey kept here
+arrived. If none arrive, everything else works as usual, and old passkeys can be deleted by hand.
 
 **Delivery.** Android's framework has no callback for signals. The browser hands them to Google Play
 Services, which binds to a service of each enabled provider, named by `<events-service>` in
@@ -90,19 +106,18 @@ implement the receiving side themselves:
 
 - The interface name, the request types and the JSON are public, in Google's reference and Jetpack's
   sources. The binary layout is Play Services' "safe parcel", known from microG's open source. The
-  call's number isn't documented, so a signal is recognised by its contents instead.
+  reader is written from that format: no microG or Google code is included. The call's number
+  isn't documented, so a signal is recognised by its contents instead.
 - Play Services puts the application ID in front of the class name in `provider.xml`. The TEE edition
   and the debug builds have IDs of their own, so each has a one-line subclass under that name
   (`src/teeRelease`, `src/teeDebug`, `src/strongboxDebug`).
 - The same channel carries requests to create a passkey without asking the user. The app ignores
   them: it creates none without a biometric or PIN.
 - Play Services may unbind at once, so the work runs on a process-wide coroutine that holds the
-  process (`IdleExit.keepingProcess`). While the phone is locked the vault can't be read and the signal is
-  dropped; the standard expects sites to repeat them.
+  process (`IdleExit.keepingProcess`).
 
 Because part of this is undocumented, a Play Services update could stop delivery without notice.
-Everything else would go on working. What was seen in testing (December 2026) is in the
-[README](../README.md#updates-from-sites). Who may send a signal is in
+Everything else would go on working. Who may send a signal is in
 [SECURITY.md](SECURITY.md#signals-from-sites).
 
 ## Key hierarchy and storage
@@ -235,8 +250,6 @@ builds authenticator data and responses, and returns the JSON the browser or app
   auth-bound key, so every export still needs biometric/PIN. Rotation affects future exports only.
 - **Why a stored passphrase:** the goal is to ask once, then export silently. The
   passphrase is never shown again, so a shoulder-surfer at export time learns nothing.
-- **Passkeys a site rejected** are exported like the others, marked `rejectedAt`, and are hidden again
-  after a restore. If the user chose to go on offering one, it is exported without the mark.
 - **Import only adds:** it skips credential IDs already present and imports everything else. It
   never deletes or replaces a passkey. When it adds a passkey to an account (RP ID + user handle)
   that already had one on the device, the most recently created passkey of that account is left
@@ -292,8 +305,8 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
 
 `IdleExit` ends the process when nothing uses it, so secrets that can't be wiped don't stay in
 memory (see [SECURITY.md](SECURITY.md#key-exposure-during-use)). `MainActivity` (while started, or
-away on purpose), `ProviderActivity`, the bound `ChestProviderService` and `SignalService`, backup
-operations, icon fetches and signals being applied each hold the process. It exits 2 s after the last hold is released, and 1.5 s after
+away on purpose), `ProviderActivity`, the bound `ChestProviderService`, backup
+operations, icon fetches and signals being applied each hold the process. The bound `SignalService` doesn't: any app can bind to it. It exits 2 s after the last hold is released, and 1.5 s after
 `ACTION_SCREEN_OFF` regardless of holds. Vault writes go through `AtomicFile`, so an exit can't
 leave a half-written vault. The new-passphrase dialog keeps the screen on for up to 5 minutes, because
 its words don't survive the exit; after that the phone's own screen timeout applies.

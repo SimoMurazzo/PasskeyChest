@@ -246,7 +246,8 @@ class ProviderActivity : ComponentActivity() {
         val credentialId = B64.decode(intent.getStringExtra(EXTRA_CREDENTIAL_ID) ?: throw IllegalStateException("No credential"))
         val vault = Vault.get(this)
         val entry = withContext(Dispatchers.IO) { vault.find(credentialId) }
-        if (entry == null || entry.rpId != rpId ||
+        // Hidden: its site rejected it after it was listed for this sign-in.
+        if (entry == null || entry.rpId != rpId || entry.hidden ||
             (options.allowCredentials.isNotEmpty() && options.allowCredentials.none { it.contentEquals(credentialId) })
         ) {
             throw GetFailure(GetPublicKeyCredentialDomException(NotAllowedError(), "Passkey not valid for this site"))

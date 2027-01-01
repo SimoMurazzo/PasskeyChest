@@ -146,14 +146,14 @@ a web origin.
 A site can tell the app that it no longer accepts a passkey, or that an account was renamed (see
 [ARCHITECTURE.md](ARCHITECTURE.md#signals-from-sites)). A signal needs no approval from the user, so what it can do is
 kept small: hide a passkey, show it again, or change the account name shown. It can't delete
-anything, use a key or learn whether a passkey exists.
+anything or use a key, and its sender gets no answer.
 
 **Who can send one:**
 
 1. The receiving service is open to every app, because Google Play Services can't hold the
    permission that protects the main provider service. So it refuses every call not made by Play
    Services itself, checked by calling user ID, package name and signing certificate, before
-   reading any of it.
+   reading any of it. An app that binds to it doesn't keep PasskeyChest's process in memory.
 2. Play Services says which browser or app sent the signal. That sender must pass the same checks as
    for a sign-in: a known browser whose website matches the RP ID (or is a related origin), or an
    app the site lists. The browser checks this too.
@@ -170,6 +170,10 @@ anything, use a key or learn whether a passkey exists.
   site. The site itself is always shown and can't be changed.
 - **Play Services is trusted** to name the sender correctly, as it is for sign-ins in browsers that
   go through it.
+- **A site can find out that a passkey is here** when checking the sender needs the network. Its
+  own app, or its website on a related domain, sends a signal about an account, and the request for
+  `assetlinks.json` or `.well-known/webauthn` reaches the site only if a passkey of that account is
+  kept here. No prompt is shown. A signal from the site's own website needs no request.
 - **A signal can be lost**, so a passkey still offered isn't proof that the site accepts it.
 
 ## What network requests reveal
