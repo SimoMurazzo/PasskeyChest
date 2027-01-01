@@ -1109,19 +1109,34 @@ private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart
     }
 }
 
+/** The most the pictures in a passkey row (site avatar, its frame, the atom or chip) grow with the phone's text size. */
+private const val ROW_PICTURE_MAX_SCALE = 1.5f
+
+/**
+ * How much the pictures in a passkey row are enlarged: along with the phone's text size, up to
+ * [ROW_PICTURE_MAX_SCALE], so they stay in proportion to the text without taking its width.
+ */
+@Composable
+private fun rowPictureScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, ROW_PICTURE_MAX_SCALE)
+
 @Composable
 private fun SiteAvatar(p: PasskeyEntry, hue: Float, icon: ImageBitmap?) {
+    val k = rowPictureScale()
     if (icon != null) {
         // A neutral disc keeps transparent and dark icons visible in both themes.
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            Image(icon, contentDescription = null, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)))
+        Box(Modifier.size(40.dp * k).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(26.dp * k).clip(RoundedCornerShape(6.dp * k)))
         }
     } else {
         val (container, content) = siteColors(hue)
-        Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-            // Larger than body text so the letter fills the disc about as much as a site icon does.
+        Box(Modifier.size(40.dp * k).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+            // Larger than body text so the letter fills the disc about as much as a site icon does. It
+            // grows with the disc, not with the text, so it always fits.
+            val style = MaterialTheme.typography.titleLarge
+            val letter = with(LocalDensity.current) { (style.fontSize.value * k).dp.toSp() }
+            val line = with(LocalDensity.current) { (style.lineHeight.value * k).dp.toSp() }
             Text(p.rpId.removePrefix("www.").firstOrNull()?.uppercase() ?: "?",
-                style = MaterialTheme.typography.titleLarge, color = content)
+                style = style.copy(fontSize = letter, lineHeight = line), color = content)
         }
     }
 }
@@ -1196,7 +1211,8 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
     val seed = remember(p.idB64) { (p.idB64.hashCode() and 0xffff) / 97f }
     Plank(seed, wood, onClick = onClick) {
         Row(Modifier.padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BrassFrame(wood, seed = seed) { SiteAvatar(p, hue, icon) }
+            val k = rowPictureScale()
+            BrassFrame(wood, frameSize = 54.dp * k, innerSize = 40.dp * k, seed = seed) { SiteAvatar(p, hue, icon) }
             Spacer(Modifier.width(14.dp))
             val t = wood.onPlank()
             Column(Modifier.weight(1f).woodTextRelief(t)) {
@@ -1210,10 +1226,10 @@ private fun PlankRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, wood: Wood
             // A passkey is one or the other: the secure element only holds P-256 keys.
             if (p.alg.postQuantum) {
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.tarnished(wood.aged)) { SilverAtom(size = 40.dp) }
+                Box(Modifier.tarnished(wood.aged)) { SilverAtom(size = 40.dp * k) }
             } else if (p.hardware) {
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.tarnished(wood.aged)) { SilverChip(size = 40.dp) }
+                Box(Modifier.tarnished(wood.aged)) { SilverChip(size = 40.dp * k) }
             }
         }
     }
@@ -1228,8 +1244,8 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         // A passkey its site rejected: its pictures in grey, its name less prominent.
         leadingContent = { Box(if (p.hidden) Modifier.greyscale() else Modifier) { SiteAvatar(p, hue, icon) } },
         trailingContent = when {
-            p.alg.postQuantum -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialAtom(size = 40.dp) } })
-            p.hardware -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialChip(size = 40.dp) } })
+            p.alg.postQuantum -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialAtom(size = 40.dp * rowPictureScale()) } })
+            p.hardware -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialChip(size = 40.dp * rowPictureScale()) } })
             else -> null
         },
         supportingContent = {
