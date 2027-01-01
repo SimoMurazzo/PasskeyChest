@@ -275,14 +275,15 @@ Jetpack Compose with Material 3, in one of two looks: a wooden chest (the defaul
 colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog for
 renaming and deleting, and for offering a rejected passkey again; those come last, under their own
 heading, on weathered planks in the wooden look and as outlined tiles with grey pictures in
-Material), the QR scanner, and the settings behind the cog: backups, appearance, site icons, the
-system provider settings, the date of the last signal from a site and whether its notifications are
-off (which opens the notification settings), passkey storage, algorithm priority, and an About
-section with the version and edition (linking to the source code on GitHub) and credits.
-`ProviderActivity` is translucent, and the user sees only the system biometric prompt from it,
-preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced in
-"secure element only" mode by one saying why none was created. These dialogs are Material in both
-looks, because they appear over the browser or app that asked.
+Material), a dismissable card warning not to remove the screen lock, the QR scanner, and the
+settings behind the cog: backups, appearance, site icons, the system provider settings, the date of
+the last signal from a site and whether its notifications are off (which opens the notification
+settings), passkey storage, algorithm priority, and an About section with the version and edition
+(linking to the source code on GitHub) and credits. `ProviderActivity` is translucent, and the user
+sees only the system biometric prompt from it, preceded in "ask every time" mode by a dialog asking
+where to keep the new passkey, or replaced in "secure element only" mode by one saying why none was
+created. These dialogs are Material in both looks, because they appear over the browser or app that
+asked.
 
 **Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
 translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).

@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.IconButton
@@ -315,6 +316,7 @@ private fun App(activity: MainActivity) {
     var hasBackupPassword by remember { mutableStateOf(false) }
     var fetchIcons by remember { mutableStateOf(false) }
     var lastSignalAt by remember { mutableStateOf<Long?>(null) }
+    var lockWarningDismissed by remember { mutableStateOf(LockWarning.dismissed(context)) }
     val woodTheme = !AppTheme.material
     val wood = woodPalette()
     var siteIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -649,7 +651,7 @@ private fun App(activity: MainActivity) {
             if (!ready) {
                 if (needsScreenLock) SetupCard(
                     stringResource(R.string.main_screen_lock), stringResource(R.string.main_no_screen_lock),
-                    if (woodScreen) wood else null, activity::openScreenLockSettings,
+                    if (woodScreen) wood else null, onOpen = activity::openScreenLockSettings,
                 )
                 else Box(Modifier.padding(16.dp)) { RequirementCard(readiness) }
                 return@Column
@@ -681,8 +683,16 @@ private fun App(activity: MainActivity) {
             }
             if (!providerEnabled) SetupCard(
                 stringResource(R.string.main_credential_provider), stringResource(R.string.main_credential_provider_text),
-                if (woodScreen) wood else null, activity::openProviderSettings,
+                if (woodScreen) wood else null, onOpen = activity::openProviderSettings,
             )
+            // Once the vault has opened: removing the screen lock would destroy its keys.
+            if (loadError == null && !lockWarningDismissed) SetupCard(
+                stringResource(R.string.main_keep_screen_lock), stringResource(R.string.main_keep_screen_lock_text),
+                if (woodScreen) wood else null, button = stringResource(R.string.main_got_it), icon = R.drawable.ic_warning,
+            ) {
+                LockWarning.dismiss(context)
+                lockWarningDismissed = true
+            }
             if (passkeys.isEmpty()) {
                 // With a vault that couldn't be opened, the card above says so: there is no list to describe.
                 if (loadError == null) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -1312,10 +1322,16 @@ private fun dialogFieldColors() = MaterialTheme.colorScheme.secondaryContainer.l
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+private fun SectionCard(title: String, @DrawableRes icon: Int? = null, content: @Composable () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
             content()
         }
     }
@@ -1366,21 +1382,33 @@ private fun RequirementCard(r: HardwareKeys.Readiness) {
  * in the wooden look ([wood] set), a card with a tonal button otherwise. Not an error, so not red.
  */
 @Composable
-private fun SetupCard(title: String, text: String, wood: WoodPalette?, onOpen: () -> Unit) {
+private fun SetupCard(
+    title: String, text: String, wood: WoodPalette?,
+    button: String = stringResource(R.string.main_open_settings),
+    /** Before the title, such as a warning triangle. */
+    @DrawableRes icon: Int? = null,
+    onOpen: () -> Unit,
+) {
     if (wood != null) {
         // On a plank, like the passkeys: same 10 dp sides and 8 dp under the bar.
         val onPlank = wood.onPlank()
         Plank(seed = 23.7f, wood, Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, style = onPlank.style(MaterialTheme.typography.titleMedium), modifier = Modifier.woodTextRelief(onPlank))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        WoodIcon(icon, null, wood)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(title, style = onPlank.style(MaterialTheme.typography.titleMedium), modifier = Modifier.woodTextRelief(onPlank))
+                }
                 Text(text, style = onPlank.style(MaterialTheme.typography.bodyMedium), modifier = Modifier.woodTextRelief(onPlank))
-                WoodButton(stringResource(R.string.main_open_settings), wood, onOpen)
+                WoodButton(button, wood, onOpen)
             }
         }
     } else Box(Modifier.padding(16.dp)) {
-        SectionCard(title) {
+        SectionCard(title, icon) {
             Text(text)
-            FilledTonalButton(onClick = onOpen, colors = deeperTonalColors()) { Text(stringResource(R.string.main_open_settings)) }
+            FilledTonalButton(onClick = onOpen, colors = deeperTonalColors()) { Text(button) }
         }
     }
 }

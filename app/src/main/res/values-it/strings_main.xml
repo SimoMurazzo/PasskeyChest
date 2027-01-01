@@ -174,4 +174,7 @@
     <string name="main_notifications_text">I siti possono comunicare a PasskeyChest quando non accettano più una passkey, la accettano di nuovo o rinominano il tuo account. Le notifiche te lo fanno sapere quando succede. Indicano il sito e l\'account. Sulla schermata di blocco è l\'impostazione del telefono per i contenuti delle notifiche a decidere se mostrarli.</string>
     <string name="main_notifications_continue">Continua</string>
     <string name="main_notifications_not_now">Non ora</string>
+    <string name="main_keep_screen_lock">Non togliere il blocco schermo</string>
+    <string name="main_keep_screen_lock_text">Le chiavi di PasskeyChest funzionano solo finché il telefono ha un PIN, una sequenza o una password. Se lo togli, le chiavi vengono distrutte per sempre, con tutte le passkey qui. Quelle nella cassaforte si possono ripristinare da un backup, quelle nel chip di sicurezza no.</string>
+    <string name="main_got_it">Ho capito</string>
 </resources>
