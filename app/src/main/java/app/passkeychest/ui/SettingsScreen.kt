@@ -54,6 +54,8 @@ internal fun SettingsScreen(
     providerEnabled: Boolean,
     /** When a site last sent an update about a passkey here (see Vault.lastSignalAt). */
     lastSignalAt: Long?,
+    /** False without Play Services, through which updates from sites come. */
+    signalsPossible: Boolean,
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -128,8 +130,9 @@ internal fun SettingsScreen(
                         enabled = true, onClick = onProviderSettings)
                     Item(wood, R.drawable.ic_info, stringResource(R.string.settings_signals),
                         lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
-                            ?: stringResource(R.string.settings_signals_none),
-                        enabled = true, onClick = onSignalNotifications)
+                            ?: stringResource(if (signalsPossible) R.string.settings_signals_none else R.string.settings_signals_unavailable),
+                        // Without Play Services none can arrive, so there is nothing to set either.
+                        enabled = signalsPossible, onClick = onSignalNotifications)
                 }
 
                 Section(stringResource(R.string.settings_section_advanced), wood, seed = 5.7f) {

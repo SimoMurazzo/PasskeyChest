@@ -555,6 +555,7 @@ private fun App(activity: MainActivity) {
         fetchIcons = fetchIcons,
         providerEnabled = providerEnabled,
         lastSignalAt = lastSignalAt,
+        signalsPossible = remember { Hybrid.playServicesInstalled(context) },
         onBack = { showSettings = false },
         onExport = export@{
             // With a vault that can't be opened there is no list to describe: say why instead.
