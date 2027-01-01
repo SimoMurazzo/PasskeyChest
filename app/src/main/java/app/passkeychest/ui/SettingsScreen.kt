@@ -130,7 +130,7 @@ internal fun SettingsScreen(
                         if (providerEnabled) stringResource(R.string.settings_provider_enabled)
                         else stringResource(R.string.settings_provider_disabled),
                         enabled = true, onClick = onProviderSettings)
-                    Item(wood, R.drawable.ic_info, stringResource(R.string.settings_signals),
+                    Item(wood, R.drawable.ic_notifications, stringResource(R.string.settings_signals),
                         (lastSignalAt?.let { stringResource(R.string.settings_signals_last, daysAgo(LocalResources.current, it)) }
                             ?: stringResource(if (signalsPossible) R.string.settings_signals_none else R.string.settings_signals_unavailable))
                             .let { if (signalsPossible && !signalNotifications) stringResource(R.string.settings_signals_notifications_off, it) else it },
