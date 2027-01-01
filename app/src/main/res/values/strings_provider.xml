@@ -38,8 +38,8 @@
         <item quantity="other">%1$s no longer accepts %2$d passkeys</item>
     </plurals>
     <plurals name="notify_hidden_text">
-        <item quantity="one">The passkey for %1$s is no longer offered at sign-in. It hasn\'t been deleted.</item>
-        <item quantity="other">The passkeys for %1$s are no longer offered at sign-in. They haven\'t been deleted.</item>
+        <item quantity="one">The passkey for %1$s is no longer offered at sign-in, but it wasn\'t deleted.</item>
+        <item quantity="other">The passkeys for %1$s are no longer offered at sign-in, but they weren\'t deleted.</item>
     </plurals>
     <plurals name="notify_shown_title">
         <item quantity="one">%1$s accepts a passkey again</item>

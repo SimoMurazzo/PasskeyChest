@@ -34,9 +34,9 @@
         <item quantity="other">%1$s non accetta più %2$d passkey</item>
     </plurals>
     <plurals name="notify_hidden_text">
-        <item quantity="one">La passkey di %1$s non viene più proposta all\'accesso. Non è stata eliminata.</item>
-        <item quantity="many">Le passkey di %1$s non vengono più proposte all\'accesso. Non sono state eliminate.</item>
-        <item quantity="other">Le passkey di %1$s non vengono più proposte all\'accesso. Non sono state eliminate.</item>
+        <item quantity="one">La passkey di %1$s non viene più proposta all\'accesso, ma non è stata eliminata.</item>
+        <item quantity="many">Le passkey di %1$s non vengono più proposte all\'accesso, ma non sono state eliminate.</item>
+        <item quantity="other">Le passkey di %1$s non vengono più proposte all\'accesso, ma non sono state eliminate.</item>
     </plurals>
     <plurals name="notify_shown_title">
         <item quantity="one">%1$s accetta di nuovo una passkey</item>
