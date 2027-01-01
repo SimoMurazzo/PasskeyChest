@@ -85,9 +85,9 @@ tells authenticators what changed on its side. The rules are in `vault/Signals.k
   again, or its account renamed. A signal that changes nothing posts nothing, and neither does a
   rejection of a passkey the user chose to keep offering. One notification per account and kind of
   change, so a later one replaces it. It pops up as a banner (a high-importance channel, which the
-  user can lower in the notification settings). The notification permission is asked for once, after the vault
-  is unlocked and the app has said why, and only where Play Services is installed; after that,
-  **Settings → Updates from sites** opens the notification settings.
+  user can lower in the notification settings). The notification permission is asked for once, after
+  the vault is unlocked and the app has said why, and only where Play Services is installed; after
+  that, **Settings → Updates from sites** opens the notification settings.
 
 **What must be in place.** Nothing needs turning on in the app, but signals arrive only when:
 
@@ -271,16 +271,18 @@ builds authenticator data and responses, and returns the JSON the browser or app
 
 ## UI
 
-Jetpack Compose with Material 3, in one of two looks: a wooden chest (the default), or Material
-with colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog
-for renaming and deleting, and for offering a rejected passkey again; those come last, under their
-own heading, and on weathered planks in the wooden look), the QR scanner, and the settings behind the cog: backups, appearance,
-site icons, the system provider settings, the date of the last signal from a site and whether its notifications are off (which opens the notification settings), passkey storage, algorithm priority, and an About
+Jetpack Compose with Material 3, in one of two looks: a wooden chest (the default), or Material with
+colours from the wallpaper. `MainActivity` shows the list of passkeys (with a details dialog for
+renaming and deleting, and for offering a rejected passkey again; those come last, under their own
+heading, on weathered planks in the wooden look and as outlined tiles with grey pictures in
+Material), the QR scanner, and the settings behind the cog: backups, appearance, site icons, the
+system provider settings, the date of the last signal from a site and whether its notifications are
+off (which opens the notification settings), passkey storage, algorithm priority, and an About
 section with the version and edition (linking to the source code on GitHub) and credits.
 `ProviderActivity` is translucent, and the user sees only the system biometric prompt from it,
-preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced
-in "secure element only" mode by one saying why none was created. These dialogs are Material in
-both looks, because they appear over the browser or app that asked.
+preceded in "ask every time" mode by a dialog asking where to keep the new passkey, or replaced in
+"secure element only" mode by one saying why none was created. These dialogs are Material in both
+looks, because they appear over the browser or app that asked.
 
 **Languages:** English (default) and Italian. Text lives in `res/values/strings_*.xml` with
 translations in `res/values-it/`, one file per area (`main_`, `settings_`, `provider_` names).
@@ -312,11 +314,12 @@ intents (document pickers, provider settings), which set a one-shot "away on pur
 
 `IdleExit` ends the process when nothing uses it, so secrets that can't be wiped don't stay in
 memory (see [SECURITY.md](SECURITY.md#key-exposure-during-use)). `MainActivity` (while started, or
-away on purpose), `ProviderActivity`, the bound `ChestProviderService`, backup
-operations, icon fetches and signals being applied each hold the process. The bound `SignalService` doesn't: any app can bind to it. It exits 2 s after the last hold is released, and 1.5 s after
-`ACTION_SCREEN_OFF` regardless of holds. Vault writes go through `AtomicFile`, so an exit can't
-leave a half-written vault. The new-passphrase dialog keeps the screen on for up to 5 minutes, because
-its words don't survive the exit; after that the phone's own screen timeout applies.
+away on purpose), `ProviderActivity`, the bound `ChestProviderService`, backup operations, icon
+fetches and signals being applied each hold the process. The bound `SignalService` doesn't: any app
+can bind to it. It exits 2 s after the last hold is released, and 1.5 s after `ACTION_SCREEN_OFF`
+regardless of holds. Vault writes go through `AtomicFile`, so an exit can't leave a half-written
+vault. The new-passphrase dialog keeps the screen on for up to 5 minutes, because its words don't
+survive the exit; after that the phone's own screen timeout applies.
 
 ## Build and CI
 

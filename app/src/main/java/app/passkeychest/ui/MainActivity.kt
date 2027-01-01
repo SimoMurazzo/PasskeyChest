@@ -125,6 +125,11 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalResources
@@ -733,7 +738,12 @@ private fun App(activity: MainActivity) {
             ) {
                 // Material 3 Expressive grouped list: separate tiles, large outer corners, small inner ones.
                 fun tiles(list: List<PasskeyEntry>) = itemsIndexed(list, key = { _, p -> p.idB64 }) { index, p ->
-                    Surface(shape = tileShape(first = index == 0, last = index == list.lastIndex), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                    // A passkey its site rejected is an outlined tile instead of a filled one, as its plank is aged in the wooden look.
+                    Surface(
+                        shape = tileShape(first = index == 0, last = index == list.lastIndex),
+                        color = if (p.hidden) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = if (p.hidden) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                    ) {
                         PasskeyRow(p, hues.getValue(p.rpId), siteIcons[p.rpId]) { dialog = Dialog.Details(p) }
                     }
                 }
@@ -1215,10 +1225,11 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
         modifier = Modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
-        leadingContent = { SiteAvatar(p, hue, icon) },
+        // A passkey its site rejected: its pictures in grey, its name less prominent.
+        leadingContent = { Box(if (p.hidden) Modifier.greyscale() else Modifier) { SiteAvatar(p, hue, icon) } },
         trailingContent = when {
-            p.alg.postQuantum -> ({ MaterialAtom(size = 40.dp) })
-            p.hardware -> ({ MaterialChip(size = 40.dp) })
+            p.alg.postQuantum -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialAtom(size = 40.dp) } })
+            p.hardware -> ({ Box(if (p.hidden) Modifier.greyscale() else Modifier) { MaterialChip(size = 40.dp) } })
             else -> null
         },
         supportingContent = {
@@ -1234,7 +1245,19 @@ private fun PasskeyRow(p: PasskeyEntry, hue: Float, icon: ImageBitmap?, onClick:
     ) {
         // A friendly name, if the user set one, stands in for the user name.
         Text(p.label ?: p.accountName.ifEmpty { stringResource(R.string.main_no_name) },
-            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (p.hidden) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+    }
+}
+
+private val greyscalePaint = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+
+/** Draws what it holds without colour. */
+private fun Modifier.greyscale() = drawWithContent {
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(Offset.Zero, size), greyscalePaint)
+        drawContent()
+        canvas.restore()
     }
 }
 
