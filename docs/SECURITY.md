@@ -176,6 +176,39 @@ anything or use a key, and its sender gets no answer.
   kept here. No prompt is shown. A signal from the site's own website needs no request.
 - **A signal can be lost**, so a passkey still offered isn't proof that the site accepts it.
 
+## Transfers between apps
+
+Passkeys can be imported from another password manager on the phone and exported to one (see
+[ARCHITECTURE.md](ARCHITECTURE.md#transfers-between-apps)). The data stays on the phone but is **not
+encrypted on the way**, and Google Play Services connects the two apps. Play Services must be
+trusted for this, as it is for the QR code and signals.
+
+| Risk | What is done about it |
+|---|---|
+| An app asks for an export to steal passkeys | Exporting is off until allowed in Settings. Each time, the screen shows the app's name and package name, warns if it isn't one of the phone's passkey apps, and lets the user choose. Sending needs the fingerprint or PIN, in a prompt that names the app |
+| An app opens the export screen itself | Refused unless Android says Play Services started it, Play Services has Google's signing certificate, and the request carries a random ID that only Play Services was given |
+| An app writes to PasskeyChest unasked | The receiving provider isn't open to other apps. Write access is given for one import, to a random address, and taken back afterwards. Nothing can be read from it |
+| The other app sends harmful data | A small reader with limits on size, nesting, lengths and key types. Import only ever adds, and the user sees the list first |
+| Someone plants a passkey of their own, so that the user signs in to the wrong account | The list shows the site and account of each passkey before anything is stored |
+| The other app sends passwords too | Some send the whole account whatever was asked for. What isn't a passkey is skipped without being turned into text, which couldn't be wiped. The received bytes are overwritten after reading |
+
+**Remaining limitations**
+
+- **An exported passkey is only as safe as the other app.** Deleting it in PasskeyChest doesn't take
+  it back; only the site can revoke it.
+- **The other app may not keep everything.** It may drop passkeys with algorithms it doesn't know, or the
+  key for PRF, without saying so, and Android doesn't tell PasskeyChest. Bitwarden 2026.12.0 was seen dropping
+  ML-DSA passkeys silently. The export screen warns about such passkeys, and an export never
+  deletes or changes anything here.
+- **An imported passkey may have lost its PRF key.** If the other app doesn't send one, a new one is
+  made: signing in works, but data a site encrypted with the passkey opens only with the other
+  app. The app says how many passkeys this concerns.
+- **The name of the app that an import came from** is shown as reported with the transfer. It is
+  information, not proof.
+- **Play Services learns** that PasskeyChest is installed and can export, and with which apps
+  transfers are made. It isn't told which passkeys there are. The data itself goes from one app to
+  the other through an address it hands over, which it could also open.
+
 ## What network requests reveal
 
 Every request the app makes (`assetlinks.json`, `.well-known/webauthn` and, if enabled, site icons)
@@ -191,7 +224,8 @@ By default, passkey private keys are **not** hardware-bound. StrongBox protects 
 them, so that backups are possible. During a sign-in, an export or an import, the decrypted key
 material lives briefly in the app's memory and is wiped after use (best effort on the JVM). An
 import decrypts the backup before it asks for your fingerprint or PIN, so the keys in that backup
-stay in memory for as long as the prompt is open.
+stay in memory for as long as the prompt is open. Keys received from another app likewise stay
+there while the list of them is shown.
 
 Wiping only reaches the arrays the app owns. Strings (a backup's contents, the passphrase), copies
 inside Android's crypto classes and what the garbage collector left behind can't be wiped, so the
@@ -205,8 +239,8 @@ Ending the process returns its memory to the kernel, but most Android kernels ze
 is handed out again, not when it is freed. Until the kernel reuses them, freed pages still hold
 whatever the app couldn't wipe. Reading them needs kernel-level access (a kernel exploit) or a
 physical attack on the RAM, not just root. Systems that zero memory when it is freed, such as
-GrapheneOS, close that gap too. The process stays while the app's own file picker or the provider settings are open, until
-you return or the screen turns off.
+GrapheneOS, close that gap too. The process stays while the app's own file picker, the provider settings or the other app's screens
+for an import are open, until you return or the screen turns off.
 
 Consequence: an attacker with code execution **inside the app's process** at that moment, or
 with root, could copy keys. A fully hardware-bound passkey could not be copied, only used while
@@ -281,8 +315,10 @@ them, since the data is in app-private storage under a StrongBox key.
 
 Opening PasskeyChest requires a biometric or the device PIN, so someone holding your unlocked
 phone can't browse the passkey list. The app locks whenever it leaves the foreground. It stays
-unlocked for its own file pickers, the provider settings screen and screen rotation. While locked,
-the screen doesn't read the vault and drops the loaded list from memory.
+unlocked for its own file pickers, the provider settings screen, screen rotation, and the other
+app's screens during an import from it. While locked,
+the screen doesn't read the vault and drops the loaded list from memory. The screen for an export to
+another app asks for the unlock every time, and closes when you leave it.
 
 The app lock is a UI gate, not a cryptographic one. It isn't bound to a key operation
 (no `CryptoObject`), and the metadata key doesn't require authentication. So:

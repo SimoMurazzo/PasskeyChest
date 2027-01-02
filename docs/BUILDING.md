@@ -16,7 +16,7 @@ Both are named PasskeyChest on the phone. What each is for is in
 [ARCHITECTURE.md](ARCHITECTURE.md#build-and-ci). The tests run once for each edition: they are
 the same except for one that pins the edition's key hardware (`EditionTest`).
 
-The **Build APK** GitHub workflow (`workflow_dispatch`) has three jobs:
+The **Build APK** GitHub workflow (`workflow_dispatch`) has three jobs, besides the check of [the matcher](#the-matcher):
 
 1. **build** runs the tests and uploads the debug and unsigned release APKs of both editions as
    an artifact. It has no secrets and can't write to the repository: the third-party code a
@@ -33,6 +33,22 @@ The **Build APK** GitHub workflow (`workflow_dispatch`) has three jobs:
    tagged `v<versionName>`. It is the only job that can write to the repository. It fails if the
    APKs weren't signed or that release already exists, so bump `versionCode` and `versionName` in
    `app/build.gradle.kts` before each release.
+
+## The matcher
+
+`app/src/main/res/raw/transfer_matcher.wasm` is a small program that Google Play Services runs to find out whether
+PasskeyChest can export passkeys (see [ARCHITECTURE.md](ARCHITECTURE.md#transfers-between-apps)).
+Its source is `matcher/matcher.c`. After changing it, compile it again:
+
+```sh
+ANDROID_HOME=~/Android/Sdk matcher/build.sh
+```
+
+This needs the NDK version named in the script, on x86-64 Linux. The same version always gives the
+same bytes, so the **Build APK** workflow compiles it too, in a job of its own (**matcher**), and
+signs nothing if the result differs from the file in the repository.
+
+## Build setup
 
 The build setup (Gradle and Kotlin versions, stripped permissions, pinned CI actions) is described
 in [ARCHITECTURE.md](ARCHITECTURE.md#build-and-ci).

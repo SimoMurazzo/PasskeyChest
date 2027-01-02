@@ -40,6 +40,9 @@ Platform APIs (no extra dependency): Android Keystore/StrongBox, `BiometricPromp
 | `res/raw-it/diceware_wordlist.txt` | 7776 words sampled from [paroleitaliane](https://github.com/napolux/paroleitaliane) `60000_parole_italiane.txt` (MIT) | Backup passphrases in Italian |
 | `res/raw/privileged_browsers.json` | [Google's privileged-apps list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) | Which browsers may vouch for a web origin |
 
+`res/raw/transfer_matcher.wasm` isn't third-party data: it is compiled from this repository's
+`matcher/matcher.c` (see [BUILDING.md](BUILDING.md#the-matcher)).
+
 The Italian list was made once: from `60000_parole_italiane.txt` (SHA-256 `2d8d2ea8…762e803e`),
 keep the words of 3 to 10 letters a–z only (no accents or apostrophes, which can be typed in more
 than one way) that aren't in the repo's `lista_badwords.txt`, which leaves 55,277, then draw 7776
@@ -54,4 +57,5 @@ later is refused (see [SECURITY.md](SECURITY.md#browsers-phishing-resistant)).
 **Test only:** `junit:junit` 4.13.2, `org.json:json` 20261213 (JVM stand-in for Android's `org.json`).
 
 **Build:** Android Gradle Plugin 9.5.3, Kotlin Compose compiler plugin 2.5.0, Gradle 9.9.4
-(wrapper verified by SHA-256).
+(wrapper verified by SHA-256). Android NDK 27.1.12297006, only to compile the matcher again; a normal
+build doesn't need it.

@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
 
-# Three jobs, so the code a build runs (Gradle plugins, libraries, tests) never sees the signing
+# Separate jobs, so the code a build runs (Gradle plugins, libraries, tests) never sees the signing
 # key or a token that can write to the repository: build has neither, sign runs no project code,
 # and only publish can write.
 jobs:
@@ -48,11 +48,29 @@ jobs:
           path: app/build/outputs/apk/*/*/*.apk
           retention-days: 30
 
+  # The matcher in the APK is a compiled program: this proves that it comes from matcher/matcher.c.
+  matcher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compile and compare
+        run: |
+          ndk="$(sed -n 's/^NDK=//p' matcher/build.sh)"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+          matcher/build.sh "$RUNNER_TEMP/transfer_matcher.wasm"
+          cmp "$RUNNER_TEMP/transfer_matcher.wasm" app/src/main/res/raw/transfer_matcher.wasm
+
   # Signs the release APKs built above with apksigner from the runner's Android SDK. No checkout, no Gradle:
   # nothing from the project or its dependencies runs while the key is here. To approve each use of
   # the key, add required reviewers to the "release" environment in the repository settings.
   sign:
-    needs: build
+    needs: [build, matcher]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

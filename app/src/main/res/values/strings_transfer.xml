@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="transfer_import">Import from another app</string>
+    <string name="transfer_import_summary">Adds the passkeys of a password manager on this phone</string>
+    <string name="transfer_export">Allow export to other apps</string>
+    <string name="transfer_export_summary">Start the import in the other app. You choose what it gets each time.</string>
+    <string name="transfer_needs_play_services">Unavailable without Google Play Services</string>
+    <string name="transfer_connecting">Connecting…</string>
+
+    <!-- Import -->
+    <string name="transfer_import_intro">Next, choose the app to import from. Google Play Services shows the list.\n\nThat app may send everything in the account you choose, including passwords, cards and notes. PasskeyChest keeps only the passkeys and discards the rest without reading it.\n\nKeep the screen on until you are back here.</string>
+    <string name="transfer_continue">Continue</string>
+    <string name="transfer_review_title">Passkeys received</string>
+    <string name="transfer_from">From %1$s (%2$s)</string>
+    <string name="transfer_from_unknown">From an app that wasn\'t named</string>
+    <plurals name="transfer_without_prf">
+        <item quantity="one">%1$d passkey came without an encryption key. If its site encrypts data with it, only the other app can open that data.</item>
+        <item quantity="other">%1$d passkeys came without an encryption key. If a site encrypts data with one of them, only the other app can open that data.</item>
+    </plurals>
+    <plurals name="transfer_unusable">
+        <item quantity="one">%1$d passkey is damaged or of an unsupported kind and can\'t be added.</item>
+        <item quantity="other">%1$d passkeys are damaged or of an unsupported kind and can\'t be added.</item>
+    </plurals>
+    <plurals name="transfer_others">
+        <item quantity="one">%1$d other entry was discarded.</item>
+        <item quantity="other">%1$d other entries were discarded.</item>
+    </plurals>
+    <string name="transfer_none_title">No passkeys to import</string>
+    <string name="transfer_none">The other app sent no passkey that can be added.</string>
+    <plurals name="transfer_import_prompt">
+        <item quantity="one">%1$d passkey from another app</item>
+        <item quantity="other">%1$d passkeys from another app</item>
+    </plurals>
+    <string name="transfer_import_done">%1$s. Try signing in before you delete anything in the other app.</string>
+
+    <!-- Problems -->
+    <string name="transfer_unavailable">Google Play Services doesn\'t offer transfers between apps on this phone</string>
+    <string name="transfer_try_again">Google Play Services is updating. Try again in a moment.</string>
+    <string name="transfer_nothing_received">Nothing was received from the other app</string>
+    <string name="transfer_too_large">The other app sent too much data to import</string>
+    <string name="transfer_unreadable">The other app sent data that can\'t be read</string>
+
+    <!-- Export -->
+    <string name="transfer_export_title">Export passkeys</string>
+    <string name="transfer_export_intro">%1$s asks for your passkeys. It gets their keys unencrypted and can use them from then on, even if you delete them here.</string>
+    <string name="transfer_export_not_passkey_app">This isn\'t one of the phone\'s passkey apps. Go on only if you know it and started this yourself.</string>
+    <string name="transfer_export_all">Select all</string>
+    <plurals name="transfer_export_selected">
+        <item quantity="one">%1$d passkey selected</item>
+        <item quantity="other">%1$d passkeys selected</item>
+    </plurals>
+    <string name="transfer_export_empty">There are no passkeys to export.</string>
+    <plurals name="transfer_export_send">
+        <item quantity="one">Send %1$d passkey</item>
+        <item quantity="other">Send %1$d passkeys</item>
+    </plurals>
+    <string name="transfer_note_secure_element">Kept in the secure element, which it can\'t leave</string>
+    <string name="transfer_note_rejected">No longer accepted by the site</string>
+    <string name="transfer_note_not_eligible">Registered for this phone only: the site may refuse it from another app</string>
+    <string name="transfer_note_algorithm">%1$s: the other app may not accept it, and may not say so</string>
+    <string name="transfer_note_encryption">Used for encryption: the other app may not keep the encryption key, and its copy then can\'t open the encrypted data. Keep this passkey here.</string>
+    <string name="transfer_export_prompt">Send to %1$s</string>
+    <string name="transfer_export_prompt_description">%1$s will be able to use these passkeys from now on.</string>
+    <plurals name="transfer_sent_title">
+        <item quantity="one">%1$d passkey sent</item>
+        <item quantity="other">%1$d passkeys sent</item>
+    </plurals>
+    <string name="transfer_sent">Check in %1$s that they arrived and work. Android doesn\'t tell PasskeyChest whether they were kept, so nothing was changed here.</string>
+    <string name="transfer_done">Done</string>
+    <string name="transfer_send_failed">The passkeys couldn\'t be sent</string>
+</resources>

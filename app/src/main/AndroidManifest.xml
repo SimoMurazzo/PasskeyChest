@@ -28,6 +28,15 @@
     <!-- The QR code is handed to Google Play Services, which runs the cross-device (hybrid) protocol. -->
     <queries>
         <package android:name="com.google.android.gms" />
+        <!-- To name the app that passkeys are imported from or exported to, and to warn about one
+             that isn't a passkey app. -->
+        <intent>
+            <action android:name="android.service.credentials.CredentialProviderService" />
+        </intent>
+        <intent>
+            <action android:name="androidx.identitycredentials.action.IMPORT_CREDENTIALS" />
+            <data android:scheme="content" android:mimeType="*/*" />
+        </intent>
     </queries>
 
     <application
@@ -81,5 +90,33 @@
             android:name="${applicationId}.provider.SignalService"
             android:exported="true"
             tools:ignore="ExportedService" />
+
+        <!-- Receives the passkeys of an import from another app, in memory. Google Play Services is
+             given write access to one address for each import. -->
+        <provider
+            android:name=".transfer.IncomingProvider"
+            android:authorities="${applicationId}.transfer"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Started by Google Play Services when another app asks to import passkeys. Off until the
+             user allows it in Settings (see ExportOffer), and it refuses every other caller. -->
+        <activity
+            android:name=".transfer.ExportActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:requireContentUriPermissionFromCaller="write"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="androidx.identitycredentials.action.IMPORT_CREDENTIALS" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.identitycredentials.action.IMPORT_CREDENTIALS" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

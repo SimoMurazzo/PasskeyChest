@@ -10,8 +10,9 @@ The goals, in priority order:
 
 1. Store **only passkeys**, and stay small enough to review.
 2. **Works without Google Play Services.** Only using a passkey on another computer (the QR-code
-   flow) and receiving [signals from sites](#signals-from-sites) need it, and the app neither
-   bundles nor requires any Play Services library.
+   flow), receiving [signals from sites](#signals-from-sites) and
+   [transfers between apps](#transfers-between-apps) need it, and the app neither bundles nor
+   requires any Play Services library.
 3. **Minimal network access**: only to verify callers (a site's Digital Asset Links file for
    native apps, its related-origins file for websites on another domain), when they ask for a
    passkey or send a signal about one, and, if the user opts in, to fetch site icons.
@@ -142,6 +143,56 @@ implement the receiving side themselves:
 Because part of this is undocumented, a Play Services update could stop delivery without notice.
 Everything else would go on working. Who may send a signal is in
 [SECURITY.md](SECURITY.md#signals-from-sites).
+
+## Transfers between apps
+
+Passkeys can be imported from, and exported to, another password manager on the same phone. Google
+Play Services connects the two apps, which Google calls Credential Transfer. The data is in the FIDO Alliance's
+[Credential Exchange Format](https://fidoalliance.org/specs/cx/cxf-v1.0-errata-20260309.html) 1.0
+(CXF). The code is in `transfer/`.
+
+- **Import:** the app asks Play Services for its screen, where the user picks an app. That app
+  asks for the user's consent and writes the data to an address of `IncomingProvider`, a pipe that ends in
+  memory (`IncomingTransfer`). `CxfReader` takes the passkeys out, the user sees the list, and after the
+  fingerprint or PIN `Vault.importAll` adds them by the same rules as a backup, except that they
+  don't count as backed up.
+- **Export:** always started in the other app. Once allowed in Settings (`ExportOffer`), Play
+  Services lists PasskeyChest and starts `ExportActivity`, which shows who asks and which passkeys
+  to send. `CxfWriter` writes the chosen ones. Nothing here is deleted, hidden or marked as moved,
+  because Android doesn't say whether the other app kept them.
+- **What is ticked at first:** everything that can be sent, with a warning where the other app may drop
+  something (`ExportChoice`). Passkeys the site rejected, and those registered as not eligible for
+  backup, start unticked. Passkeys in the secure element can't be sent.
+- **Keys** travel as PKCS#8 (`TransferKeys`): ML-DSA as its seed, which not every app reads. An
+  Ed25519 passkey comes in as EdDSA (-8), because PKCS#8 doesn't say which identifier the site
+  uses. P-256, P-384, RSA-3072, Ed25519 and ML-DSA can be imported.
+- **PRF** keys are included (`hmacCredentials`), and give the same output after a transfer. CXF
+  also requires a key for sign-ins without user verification, which this app never does; a fixed
+  one is derived for it. Only the unit tests cover PRF so far: no other app that transfers it
+  could be tried.
+- **`backupEligible`** isn't part of CXF. An imported passkey gets it, since the other app could copy it.
+- **No files and no CXP.** An unencrypted file would be easy to leave behind, and backups already
+  cover files. CXP, the protocol for encrypted transfers between providers, isn't supported.
+
+**Tried** in January 2027 with Bitwarden 2026.12.0 on a Pixel 7a with GrapheneOS and sandboxed
+Google Play. Other password managers weren't tried.
+
+**Talking to Play Services.** Google's library for this (`providerevents-play-services`) depends on
+closed-source Play Services libraries, so `PlayServicesTransfer.kt` makes the calls itself:
+
+- The names of the extras, the intent action and the request come from Jetpack's open sources, and the
+  way to reach a Play Services interface and its "safe parcel" layout (`util/SafeParcel.kt`) from microG's.
+  Testing against Play Services settled the rest. No microG or Google code is included.
+- Before an app is listed as a source, Play Services runs a small WebAssembly program that the app
+  registered, the matcher. Google's has no published source, so the app has its own
+  (`matcher/matcher.c`, see [BUILDING.md](BUILDING.md#the-matcher)). It is given the app's name and
+  icon, and nothing about passkeys.
+- The number of the call that removes a registration isn't known. Turning exporting off disables
+  `ExportActivity` and registers empty data, for which the matcher lists nothing. While exporting
+  is allowed, the registration is renewed once a day and after an update of the app, when the app is opened.
+
+Because this is undocumented, a Play Services update could break it. The app then says that
+transfers aren't available, and everything else goes on working.
 
 ## Key hierarchy and storage
 
@@ -351,6 +402,6 @@ survive the exit; after that the phone's own screen timeout applies.
   the `strongbox_keystore` requirement, which the `tee` flavor's manifest turns off; and the
   strings that name the secure element, which the `tee` flavor replaces (`src/tee/res`).
 - The `Build APK` workflow is manual (`workflow_dispatch`), and its actions are pinned to commit
-  SHAs. Building, signing and publishing are separate jobs, so the signing key and the
+  SHAs. It also compiles the matcher and compares it with the one in the repository. Building, signing and publishing are separate jobs, so the signing key and the
   repository write token never meet the code a build runs. How to use it is in
   [BUILDING.md](BUILDING.md).

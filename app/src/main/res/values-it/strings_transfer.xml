@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Impostazioni -->
+    <string name="transfer_import">Importa da un\'altra app</string>
+    <string name="transfer_import_summary">Aggiunge le passkey di un gestore di password su questo telefono</string>
+    <string name="transfer_export">Consenti l\'esportazione ad altre app</string>
+    <string name="transfer_export_summary">Avvia l\'importazione nell\'altra app. Ogni volta scegli tu cosa riceve.</string>
+    <string name="transfer_needs_play_services">Non disponibile senza Google Play Services</string>
+    <string name="transfer_connecting">Connessione…</string>
+
+    <!-- Importazione -->
+    <string name="transfer_import_intro">Ora scegli l\'app da cui importare. L\'elenco è mostrato da Google Play Services.\n\nQuell\'app potrebbe inviare tutto il contenuto dell\'account che scegli, comprese password, carte e note. PasskeyChest conserva solo le passkey e scarta il resto senza leggerlo.\n\nTieni lo schermo acceso finché non torni qui.</string>
+    <string name="transfer_continue">Continua</string>
+    <string name="transfer_review_title">Passkey ricevute</string>
+    <string name="transfer_from">Da %1$s (%2$s)</string>
+    <string name="transfer_from_unknown">Da un\'app di cui non è stato indicato il nome</string>
+    <plurals name="transfer_without_prf">
+        <item quantity="one">%1$d passkey è arrivata senza chiave di cifratura. Se il suo sito la usa per cifrare dati, solo l\'altra app può aprirli.</item>
+        <item quantity="other">%1$d passkey sono arrivate senza chiave di cifratura. Se un sito ne usa una per cifrare dati, solo l\'altra app può aprirli.</item>
+        <item quantity="many">%1$d passkey sono arrivate senza chiave di cifratura. Se un sito ne usa una per cifrare dati, solo l\'altra app può aprirli.</item>
+    </plurals>
+    <plurals name="transfer_unusable">
+        <item quantity="one">%1$d passkey è danneggiata o di un tipo non supportato e non può essere aggiunta.</item>
+        <item quantity="other">%1$d passkey sono danneggiate o di un tipo non supportato e non possono essere aggiunte.</item>
+        <item quantity="many">%1$d passkey sono danneggiate o di un tipo non supportato e non possono essere aggiunte.</item>
+    </plurals>
+    <plurals name="transfer_others">
+        <item quantity="one">%1$d altro elemento è stato scartato.</item>
+        <item quantity="other">%1$d altri elementi sono stati scartati.</item>
+        <item quantity="many">%1$d altri elementi sono stati scartati.</item>
+    </plurals>
+    <string name="transfer_none_title">Nessuna passkey da importare</string>
+    <string name="transfer_none">L\'altra app non ha inviato passkey che si possano aggiungere.</string>
+    <plurals name="transfer_import_prompt">
+        <item quantity="one">%1$d passkey da un\'altra app</item>
+        <item quantity="other">%1$d passkey da un\'altra app</item>
+        <item quantity="many">%1$d passkey da un\'altra app</item>
+    </plurals>
+    <string name="transfer_import_done">%1$s. Prova ad accedere prima di eliminare qualcosa nell\'altra app.</string>
+
+    <!-- Problemi -->
+    <string name="transfer_unavailable">Google Play Services non offre trasferimenti tra app su questo telefono</string>
+    <string name="transfer_try_again">Google Play Services si sta aggiornando. Riprova tra poco.</string>
+    <string name="transfer_nothing_received">Non è arrivato nulla dall\'altra app</string>
+    <string name="transfer_too_large">L\'altra app ha inviato troppi dati per poterli importare</string>
+    <string name="transfer_unreadable">L\'altra app ha inviato dati illeggibili</string>
+
+    <!-- Esportazione -->
+    <string name="transfer_export_title">Esporta passkey</string>
+    <string name="transfer_export_intro">%1$s chiede le tue passkey. Riceve le loro chiavi non cifrate e da quel momento può usarle, anche se qui le elimini.</string>
+    <string name="transfer_export_not_passkey_app">Non è una delle app per passkey del telefono. Continua solo se la conosci e se hai avviato tu questa operazione.</string>
+    <string name="transfer_export_all">Seleziona tutte</string>
+    <plurals name="transfer_export_selected">
+        <item quantity="one">%1$d passkey selezionata</item>
+        <item quantity="other">%1$d passkey selezionate</item>
+        <item quantity="many">%1$d passkey selezionate</item>
+    </plurals>
+    <string name="transfer_export_empty">Non ci sono passkey da esportare.</string>
+    <plurals name="transfer_export_send">
+        <item quantity="one">Invia %1$d passkey</item>
+        <item quantity="other">Invia %1$d passkey</item>
+        <item quantity="many">Invia %1$d passkey</item>
+    </plurals>
+    <string name="transfer_note_secure_element">Conservata nel chip di sicurezza, da cui non può uscire</string>
+    <string name="transfer_note_rejected">Non più accettata dal sito</string>
+    <string name="transfer_note_not_eligible">Registrata solo per questo telefono: il sito potrebbe rifiutarla da un\'altra app</string>
+    <string name="transfer_note_algorithm">%1$s: l\'altra app potrebbe non accettarla, anche senza segnalarlo</string>
+    <string name="transfer_note_encryption">Usata per la cifratura: l\'altra app potrebbe non conservare la chiave di cifratura, e la sua copia non potrebbe aprire i dati cifrati. Tieni questa passkey qui.</string>
+    <string name="transfer_export_prompt">Invia a %1$s</string>
+    <string name="transfer_export_prompt_description">Da questo momento %1$s potrà usare queste passkey.</string>
+    <plurals name="transfer_sent_title">
+        <item quantity="one">%1$d passkey inviata</item>
+        <item quantity="other">%1$d passkey inviate</item>
+        <item quantity="many">%1$d passkey inviate</item>
+    </plurals>
+    <string name="transfer_sent">Controlla in %1$s che siano arrivate e funzionino. Android non comunica a PasskeyChest se sono state conservate, quindi qui non è cambiato nulla.</string>
+    <string name="transfer_done">Fine</string>
+    <string name="transfer_send_failed">Impossibile inviare le passkey</string>
+</resources>

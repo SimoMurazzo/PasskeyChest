@@ -143,6 +143,16 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.passkeychest.IdleExit
+import app.passkeychest.transfer.CxfReader
+import app.passkeychest.transfer.ExportOffer
+import app.passkeychest.transfer.IncomingTransfer
+import app.passkeychest.transfer.JsonScanException
+import app.passkeychest.transfer.OtherApp
+import app.passkeychest.transfer.PlayServicesTransfer
+import app.passkeychest.transfer.ReceivedPasskeys
+import app.passkeychest.transfer.TransferException
+import androidx.activity.result.IntentSenderRequest
+import android.app.Activity
 import app.passkeychest.R
 import app.passkeychest.crypto.AlgorithmPriority
 import app.passkeychest.backup.BackupCodec
@@ -211,7 +221,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !AppLock.awayOnPurpose) {
+        if (!isChangingConfigurations && !AppLock.awayOnPurpose && !IncomingTransfer.underWay) {
             AppLock.unlocked = false
             releaseProcess()
         }
@@ -268,14 +278,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Runs [block] with the secret data key after a biometric/PIN prompt. */
-    suspend fun <T> withSecrets(title: String, subtitle: String?, block: (Vault, SecretSession) -> T): T {
-        val vault = Vault.get(this)
-        val auth = withContext(Dispatchers.IO) { vault.authRequest() }
-        authorize(auth.cipher, title, subtitle)
-        return withContext(Dispatchers.Default) { vault.unlock(auth).use { block(vault, it) } }
-    }
-
     /** Whether the user has enabled PasskeyChest as a credential provider in system settings. */
     fun isProviderEnabled(): Boolean = runCatching {
         getSystemService(android.credentials.CredentialManager::class.java)
@@ -320,6 +322,10 @@ private sealed interface Dialog {
     /** Step 2: the user types it back to prove it was written down. */
     data class ConfirmPassphrase(val passphrase: String, val forExport: Boolean) : Dialog
     data class ImportPassphrase(val file: ByteArray) : Dialog
+    /** Before an import from another app: what that app may send. */
+    data object TransferIntro : Dialog
+    /** What another app sent, before it is stored. */
+    class TransferReview(val received: ReceivedPasskeys, val from: OtherApp?) : Dialog
     data class Details(val entry: PasskeyEntry) : Dialog
     data class ConfirmDelete(val entry: PasskeyEntry) : Dialog
     data object ConfirmErase : Dialog
@@ -403,6 +409,8 @@ private fun App(activity: MainActivity) {
                 if (e.cancelled) null else context.getString(R.string.main_auth_failed, e.message)
             } catch (e: AEADBadTagException) {
                 context.getString(R.string.main_wrong_passphrase)
+            } catch (e: TransferException) {
+                context.getString(e.messageRes)
             } catch (e: BackupFormatException) {
                 context.getString(R.string.main_error, context.getString(e.messageRes))
             } catch (e: Exception) {
@@ -496,6 +504,47 @@ private fun App(activity: MainActivity) {
             if (bytes == null || bytes.size > BackupCodec.MAX_FILE_BYTES) snackbar.showMessage(context.getString(R.string.main_cannot_read_file))
             else dialog = Dialog.ImportPassphrase(bytes)
         }
+    }
+
+    val transferLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) {
+            IncomingTransfer.cancel(context)
+            return@rememberLauncherForActivityResult
+        }
+        run(context.getString(R.string.main_importing)) {
+            val data = IncomingTransfer.finish(context)
+            val received = try {
+                withContext(Dispatchers.Default) { CxfReader.read(data) }
+            } catch (e: JsonScanException) {
+                throw TransferException(R.string.transfer_unreadable, e)
+            } finally {
+                data.fill(0)
+            }
+            dialog = Dialog.TransferReview(received, withContext(Dispatchers.IO) { OtherApp.of(context, result.data) })
+            null
+        }
+    }
+
+    fun importFromApp() = run(context.getString(R.string.transfer_connecting)) {
+        try {
+            val screen = PlayServicesTransfer.importScreen(context, IncomingTransfer.begin(context))
+            transferLauncher.launch(IntentSenderRequest.Builder(screen.intentSender).build())
+        } catch (t: Throwable) {
+            IncomingTransfer.cancel(context)
+            throw t
+        }
+        null
+    }
+
+    var exportAllowed by remember { mutableStateOf(ExportOffer.allowed(context)) }
+    LaunchedEffect(Unit) { ExportOffer.renew(context) }
+    fun toggleExport() = run(context.getString(R.string.transfer_connecting)) {
+        try {
+            if (exportAllowed) ExportOffer.disallow(context) else ExportOffer.allow(context)
+        } finally {
+            exportAllowed = ExportOffer.allowed(context)
+        }
+        null
     }
 
     fun exportFileName() = "passkeychest-backup-${java.time.LocalDate.now()}.json"
@@ -627,6 +676,10 @@ private fun App(activity: MainActivity) {
             else startExport()
         },
         onImport = { activity.leavingOnPurpose(); importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
+        transferPossible = remember { Hybrid.playServicesInstalled(context) },
+        onImportFromApp = { dialog = Dialog.TransferIntro },
+        exportAllowed = exportAllowed,
+        onToggleExport = ::toggleExport,
         onRotate = { dialog = Dialog.ShowPassphrase(diceware.generate(), forExport = false) },
         onToggleIcons = {
             scope.launch {
@@ -899,6 +952,29 @@ private fun App(activity: MainActivity) {
                 },
             )
         }
+        Dialog.TransferIntro -> TransferIntroDialog(dialogWood, onDismiss = { dialog = Dialog.None }, onContinue = { dialog = Dialog.None; importFromApp() })
+        is Dialog.TransferReview -> TransferReviewDialog(
+            dialogWood, d.received, d.from,
+            onDismiss = { d.received.wipe(); dialog = Dialog.None },
+            onImport = {
+                dialog = Dialog.None
+                val items = d.received.passkeys
+                run(context.getString(R.string.main_importing)) {
+                    try {
+                        val r = activity.withSecrets(
+                            context.getString(R.string.main_import_prompt_title),
+                            context.resources.getQuantityString(R.plurals.transfer_import_prompt, items.size, items.size),
+                        ) { vault, session -> vault.importAll(session, items, fromBackup = false) }
+                        SiteIcons.fetchMissingInBackground(context, items.map { it.rpId }) { scope.launch { refresh() } }
+                        val added = context.resources.getQuantityString(R.plurals.main_imported, r.imported, r.imported) +
+                            if (r.skipped > 0) context.resources.getQuantityString(R.plurals.main_imported_skipped, r.skipped, r.skipped) else ""
+                        if (r.imported > 0) context.getString(R.string.transfer_import_done, added) else added
+                    } finally {
+                        d.received.wipe()
+                    }
+                }
+            },
+        )
         is Dialog.ImportPassphrase -> {
             var typed by remember(d) { mutableStateOf("") }
             ChestDialog(
@@ -1101,7 +1177,7 @@ private fun siteColors(hue: Float): Pair<Color, Color> =
     else Color.hsl(hue, 0.90f, 0.86f) to Color.hsl(hue, 0.80f, 0.30f)
 
 @Composable
-private fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart = LidPart.All) {
+internal fun LockedScreen(onUnlock: () -> Unit, wood: WoodPalette?, part: LidPart = LidPart.All) {
     if (part == LidPart.Plain || part == LidPart.CutUp || part == LidPart.CutDown) {
         val scheme = MaterialTheme.colorScheme
         val bare = if (wood != null) Modifier.chestInterior(wood) else {
@@ -1662,7 +1738,7 @@ private const val PER_WORD_MS = 290L
  * it: 4 s for up to 8 words, such as "Passkey deleted", 10 s for anything longer, such as advice or
  * an error. Android lengthens both when its accessibility setting for time to read asks for it.
  */
-private suspend fun SnackbarHostState.showMessage(message: String) {
+internal suspend fun SnackbarHostState.showMessage(message: String) {
     val readingMs = NOTICE_MS + message.trim().split(Regex("\\s+")).size * PER_WORD_MS
     showSnackbar(message, duration = if (readingMs <= 4_000L) SnackbarDuration.Short else SnackbarDuration.Long)
 }

@@ -64,24 +64,24 @@ open class SignalService : Service() {
         IdleExit.keepingProcess { scope.launch { runCatching { handle(app, signal, sender) }.onFailure { Log.w(TAG, "Signal dropped", it) } } }
     }
 
-    private companion object {
-        const val TAG = "ChestSignals"
-        const val DESCRIPTOR = "com.google.android.gms.identitycredentials.provider.ICredentialProviderService"
+    internal companion object {
+        private const val TAG = "ChestSignals"
+        private const val DESCRIPTOR = "com.google.android.gms.identitycredentials.provider.ICredentialProviderService"
 
         // Names used by Jetpack's credentials and credentials.providerevents libraries.
-        const val EXTRA_JSON = "androidx.credentials.signal_request_json_key"
-        const val EXTRA_CALLER = "androidx.credentials.providerevents.extra.CALLING_APP_INFO"
-        const val EXTRA_CALLER_PACKAGE = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_PACKAGE_NAME"
-        const val EXTRA_CALLER_SIGNING = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_SIGNING_INFO"
-        const val EXTRA_CALLER_ORIGIN = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_ORIGIN"
+        private const val EXTRA_JSON = "androidx.credentials.signal_request_json_key"
+        private const val EXTRA_CALLER = "androidx.credentials.providerevents.extra.CALLING_APP_INFO"
+        private const val EXTRA_CALLER_PACKAGE = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_PACKAGE_NAME"
+        private const val EXTRA_CALLER_SIGNING = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_SIGNING_INFO"
+        private const val EXTRA_CALLER_ORIGIN = "androidx.credentials.provider.extra.CREDENTIAL_REQUEST_ORIGIN"
 
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /**
          * Blocking. Fails, and the signal is lost, while the phone is locked or hasn't released the
          * vault's keys; sites are expected to repeat their signals.
          */
-        fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
+        private fun handle(context: Context, signal: Signal, sender: CallingAppInfo) {
             if (!HardwareKeys.suitsPhone(context)) return
             val vault = Vault.get(context)
             var caller: Caller? = null
@@ -98,9 +98,13 @@ open class SignalService : Service() {
             }
         }
 
+        /** Whether the real Google Play Services is installed; the app talks to nothing else under that name. */
+        fun hasPlayServices(context: Context): Boolean =
+            runCatching { isPlayServices(context, context.packageManager.getPackageUid(Hybrid.PLAY_SERVICES, 0)) }.getOrDefault(false)
+
         /** The browser or app that sent the signal, as Play Services identified it. */
         @SuppressLint("VisibleForTests") // public, and the only way to build one from its parts
-        fun callingApp(info: Bundle): CallingAppInfo? = CallingAppInfo(
+        private fun callingApp(info: Bundle): CallingAppInfo? = CallingAppInfo(
             info.getString(EXTRA_CALLER_PACKAGE) ?: return null,
             info.getParcelable(EXTRA_CALLER_SIGNING, SigningInfo::class.java) ?: return null,
             info.getString(EXTRA_CALLER_ORIGIN),

@@ -30,6 +30,22 @@ How backups behave, and the backup file format. The design reasons are in
 - Creating a second passkey for an account never deletes the first: it is kept with "(old)" added
   to its name, until you delete it yourself.
 
+## Backup or transfer
+
+A backup is the way to keep a copy, or to move to another phone. To move passkeys to or from
+another password manager **on the same phone**, use a transfer instead (see
+[ARCHITECTURE.md](ARCHITECTURE.md#transfers-between-apps)). The two differ:
+
+| | Backup | Transfer |
+|---|---|---|
+| Result | an encrypted file | nothing is written to a file |
+| Readable by | PasskeyChest | any password manager that takes part |
+| Protection | your 10-word passphrase | none on the way: the other app receives the keys themselves |
+| Needs | nothing else | Google Play Services |
+| Carries | everything about a passkey | no names you gave yourself, except as the entry's title, and not whether a site rejected it |
+
+Passkeys imported from another app don't count as backed up. Export a backup afterwards.
+
 ## File format
 
 The file is JSON:

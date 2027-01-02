@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,6 +63,12 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    /** False without Play Services, which arranges transfers between apps. */
+    transferPossible: Boolean,
+    onImportFromApp: () -> Unit,
+    /** Whether other apps may ask for passkeys (see ExportOffer). */
+    exportAllowed: Boolean,
+    onToggleExport: () -> Unit,
     onRotate: () -> Unit,
     onToggleIcons: () -> Unit,
     onProviderSettings: () -> Unit,
@@ -105,6 +112,18 @@ internal fun SettingsScreen(
                         enabled = !busy, onClick = onExport)
                     Item(wood, R.drawable.ic_download, stringResource(R.string.settings_import_backup), stringResource(R.string.settings_import_backup_summary),
                         enabled = !busy, onClick = onImport)
+                    val needed = stringResource(R.string.transfer_needs_play_services)
+                    Item(wood, R.drawable.ic_download, stringResource(R.string.transfer_import),
+                        if (transferPossible) stringResource(R.string.transfer_import_summary) else needed,
+                        enabled = !busy && transferPossible, onClick = onImportFromApp)
+                    // Can always be turned off, also after Play Services was removed.
+                    val exportEnabled = !busy && (transferPossible || exportAllowed)
+                    Item(wood, R.drawable.ic_upload, stringResource(R.string.transfer_export),
+                        if (transferPossible) stringResource(R.string.transfer_export_summary) else needed,
+                        enabled = exportEnabled, onClick = onToggleExport, role = Role.Switch, checked = exportAllowed) {
+                        if (wood != null) WoodSwitch(checked = exportAllowed, p = wood, enabled = exportEnabled)
+                        else Switch(checked = exportAllowed, onCheckedChange = null, enabled = exportEnabled)
+                    }
                     if (hasBackupPassword) {
                         Item(wood, R.drawable.ic_autorenew, stringResource(R.string.settings_rotate_passphrase), stringResource(R.string.settings_rotate_passphrase_summary),
                             enabled = !busy, onClick = onRotate)
@@ -202,6 +221,8 @@ internal fun Item(
     /** Null for a row that only informs. */
     onClick: (() -> Unit)?,
     role: Role = Role.Button,
+    /** For a switch or checkbox: its state, which screen readers then announce. */
+    checked: Boolean? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val alpha = if (enabled) 1f else 0.38f
@@ -213,18 +234,22 @@ internal fun Item(
         ?: MaterialTheme.typography.bodyMedium.copy(color = secondary.copy(alpha = alpha))
     if (wood == null) {
         Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            ItemContent(wood, icon, title, summary, enabled, onClick, role, trailing, alpha, secondary, titleStyle, summaryStyle)
+            ItemContent(wood, icon, title, summary, enabled, onClick, role, checked, trailing, alpha, secondary, titleStyle, summaryStyle)
         }
-    } else ItemContent(wood, icon, title, summary, enabled, onClick, role, trailing, alpha, secondary, titleStyle, summaryStyle)
+    } else ItemContent(wood, icon, title, summary, enabled, onClick, role, checked, trailing, alpha, secondary, titleStyle, summaryStyle)
 }
 
 @Composable
 private fun ItemContent(
     wood: WoodPalette?, icon: Int, title: String, summary: String, enabled: Boolean, onClick: (() -> Unit)?,
-    role: Role, trailing: (@Composable () -> Unit)?, alpha: Float, secondary: Color, titleStyle: TextStyle, summaryStyle: TextStyle,
+    role: Role, checked: Boolean?, trailing: (@Composable () -> Unit)?, alpha: Float, secondary: Color, titleStyle: TextStyle, summaryStyle: TextStyle,
 ) {
     ListItem(
-        modifier = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
+        modifier = when {
+            onClick == null -> Modifier
+            checked != null -> Modifier.toggleable(checked, enabled = enabled, role = role, onValueChange = { onClick() })
+            else -> Modifier.clickable(enabled = enabled, role = role, onClick = onClick)
+        },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         // Icons and switches centred on the text, also when the summary wraps to a second line.
         verticalAlignment = Alignment.CenterVertically,

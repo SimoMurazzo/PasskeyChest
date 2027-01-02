@@ -33,4 +33,5 @@
     <string name="settings_storage_refused_text">%1$s doesn\'t accept P-256 keys, which the secure hardware needs, and Passkey storage is set to Secure hardware only. To create a passkey for it, choose another option in PasskeyChest\'s settings.</string>
     <string name="settings_storage_choice_secure_element_summary">ECDSA P-256. Never leaves this phone\'s secure hardware.</string>
     <string name="settings_chip_secure_element">Kept in the secure hardware</string>
+    <string name="transfer_note_secure_element">Kept in the secure hardware, which it can\'t leave</string>
 </resources>

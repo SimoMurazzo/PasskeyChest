@@ -40,8 +40,8 @@ a chip marks one kept in the secure element.
 ## Features
 
 - **Passkeys only**, as Android's passkey provider for browsers and apps. Google Play Services is
-  not required for daily use, only for using a passkey on another computer and for updates from
-  sites.
+  not required for daily use, only for using a passkey on another computer, for updates from
+  sites, and for moving passkeys to or from another app.
 - **StrongBox protection**: every use, export, import and deletion asks for biometric or the device
   PIN, bound to the key operation. The app locks whenever it leaves the screen.
 - **Secure-element passkeys** (optional): a passkey's private key can be created inside StrongBox
@@ -56,6 +56,9 @@ a chip marks one kept in the secure element.
   Asset Links file.
 - **Encrypted backups** with a generated 10-word passphrase. Import only ever adds, and a new
   passkey for an account keeps the old one, marked "(old)".
+- **Import from and export to other password managers** on the same phone, without a file. Only
+  passkeys are kept of what the other app sends, and an export shows who is asking and lets you
+  choose. Tried with Bitwarden; needs Google Play Services.
 - **Use on a computer**: a QR button scans the code a website shows on your computer. The passkey
   itself is never sent to the computer.
 - **In step with your accounts**: when a site says it no longer accepts a passkey, PasskeyChest
@@ -114,6 +117,9 @@ who holds the phone: see [SECURITY.md](docs/SECURITY.md#editions).
 4. To use a passkey on a computer, tap the QR button on the passkey list and scan the code the
    website shows (needs Google Play Services).
 5. Export a backup from **Settings → Export backup**, and keep the 10-word passphrase safe.
+6. To bring passkeys over from another password manager, use **Settings → Import from another app**.
+   To send some to one, turn on **Settings → Allow export to other apps**, then start the import in
+   the other app and choose PasskeyChest.
 
 > [!CAUTION]
 > **Don't remove your phone's screen lock.** Removing the PIN, pattern or password permanently
